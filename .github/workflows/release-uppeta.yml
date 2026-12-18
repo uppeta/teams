@@ -62,14 +62,17 @@ jobs:
           version="$(node -p "require('./packages/superhive/package.json').version")"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [ "${{ github.event_name }}" = "push" ]; then
-            expected="v${version}-uppeta."
-            case "$GITHUB_REF_NAME" in
-              "$expected"*) ;;
+            case "$version" in
+              *-uppeta.[0-9]*) ;;
               *)
-                echo "标签 $GITHUB_REF_NAME 应该以 $expected 开头（packages/superhive/package.json 的版本是 $version）" >&2
+                echo "packages/superhive/package.json 的版本 $version 要写成 <上游版本>-uppeta.<n>" >&2
                 exit 1
                 ;;
             esac
+            if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+              echo "标签 $GITHUB_REF_NAME 应该是 v$version（hive update 会核对 tgz 里的版本）" >&2
+              exit 1
+            fi
           fi
 
       - run: pnpm test
