@@ -184,7 +184,7 @@ describe("GitHub form handoff", () => {
     const link = feedbackIssueLink(report);
     const url = new URL(link.url);
     expect(link.needsClipboard).toBe(false);
-    expect(url.origin + url.pathname).toBe("https://github.com/wangrongding/SuperHive/issues/new");
+    expect(url.origin + url.pathname).toBe("https://github.com/uppeta/tickets/issues/new");
     expect(url.searchParams.get("title")).toBe(input.title);
     expect(url.searchParams.get("template")).toBe("bug_report.yml");
     expect(url.searchParams.get("body")).toBe(report.body);
@@ -245,12 +245,12 @@ describe("approved local contribution task", () => {
   });
 
   it("only accepts existing SuperHive issue links", () => {
-    expect(contributionIssue("https://github.com/wangrongding/SuperHive/issues/123")).toBeTruthy();
+    expect(contributionIssue("https://github.com/uppeta/tickets/issues/123")).toBeTruthy();
     for (const value of [
-      "http://github.com/wangrongding/SuperHive/issues/123",
+      "http://github.com/uppeta/tickets/issues/123",
       "https://github.com/other/project/issues/123",
-      "https://github.com/wangrongding/SuperHive/issues/new",
-      "https://github.com/wangrongding/SuperHive/issues/123?token=secret",
+      "https://github.com/uppeta/tickets/issues/new",
+      "https://github.com/uppeta/tickets/issues/123?token=secret",
     ])
       expect(contributionIssue(value)).toBeUndefined();
   });
@@ -262,7 +262,7 @@ describe("approved local contribution task", () => {
       const task = buildContributionTask(
         report,
         "/Users/alice/@other-agent/$(danger)",
-        "https://github.com/wangrongding/SuperHive/issues/123",
+        "https://github.com/uppeta/tickets/issues/123",
       );
       expect(task).toContain("hive_ask_human");
       expect(task).toContain("gh --version");

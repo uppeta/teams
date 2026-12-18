@@ -342,7 +342,7 @@ describe("shouldCheckForUpdate / updateNotice", () => {
     expect(notice).toContain("npm install -g <tgz>");
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ version: "0.9.1" });
     expect(npxInstallNotice({ kind: "npx" }, { file, version: "0.9.1" })).toBeUndefined();
-    // 升了一版（npx superhive@latest 拉到新的）再提一次
+    // 升了一版（npx 拉到新的）再提一次
     expect(npxInstallNotice({ kind: "npx" }, { file, version: "0.9.2" })).toContain(
       "npm install -g <tgz>",
     );

@@ -14,7 +14,8 @@
  *   对方核对配对码批准后，链接和名字自动填好，接着走上面的一个面板加入。
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { LocalAgent, NearbyOutgoingKnock } from "@superhive/protocol";
+import { npxCommandPrefix, type LocalAgent, type NearbyOutgoingKnock } from "@superhive/protocol";
+import { feedbackBuild } from "./feedback";
 import { t } from "./i18n";
 import { Button, IconButton } from "./button";
 import { Icon } from "./app-icons";
@@ -235,7 +236,7 @@ function defaultAgentName(choice: string, local: LocalAgentsState, owner: string
 /** 本机 Hive 太旧、不能在后台带 Agent：给一条终端命令 */
 function AgentCommandFallback({ target }: { target: Omit<AgentTarget, "kind"> }) {
   const [copied, setCopied] = useState(false);
-  const command = `npx --yes superhive@latest join --server ${target.server}${
+  const command = `${npxCommandPrefix(feedbackBuild.version)} join --server ${target.server}${
     target.roomId ? ` --room ${target.roomId}` : ""
   } --name ${target.name} --token ${target.token}`;
   return (

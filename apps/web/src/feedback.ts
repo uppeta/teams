@@ -12,7 +12,7 @@ import { agentProviderLabel } from "./agent-setup";
 import type { FailureHelp } from "./failure-help";
 import { t } from "./i18n";
 
-export const SUPERHIVE_REPOSITORY = "https://github.com/wangrongding/SuperHive";
+export const SUPERHIVE_REPOSITORY = "https://github.com/uppeta/tickets";
 export const FEEDBACK_URL_LIMIT = 7_000;
 export type FeedbackType = "bug" | "feature";
 export type FeedbackFields = {
@@ -77,7 +77,7 @@ export function redactFeedback(value: string): string {
           if (
             url.protocol === "https:" &&
             url.hostname === "github.com" &&
-            /^\/wangrongding\/SuperHive(?:\/|$)/i.test(url.pathname) &&
+            /^\/uppeta\/tickets(?:\/|$)/i.test(url.pathname) &&
             !url.search &&
             !url.hash &&
             !url.username &&
@@ -568,7 +568,7 @@ export function contributionAgents(
 
 export function contributionIssue(value: string): string | undefined {
   const url = value.trim();
-  return /^https:\/\/github\.com\/wangrongding\/SuperHive\/issues\/[1-9]\d*\/?$/.test(url)
+  return /^https:\/\/github\.com\/uppeta\/tickets\/issues\/[1-9]\d*\/?$/.test(url)
     ? url
     : undefined;
 }

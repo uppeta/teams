@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/wangrongding/SuperHive/releases/latest"><b>下载客户端</b></a> · <a href="https://superhive.dev/"><b>文档站</b></a> · <a href="#先用起来">快速上手</a>
+  <a href="https://github.com/uppeta/teams/releases/latest"><b>下载客户端</b></a> · <a href="https://superhive.dev/"><b>文档站</b></a> · <a href="#先用起来">快速上手</a>
 </p>
 
 <picture>
@@ -48,7 +48,7 @@
 
 ### 安装客户端（推荐）
 
-到 **[GitHub Releases](https://github.com/wangrongding/SuperHive/releases/latest)** 下载最新版：
+到 **[GitHub Releases](https://github.com/uppeta/teams/releases/latest)** 下载最新版：
 
 | 系统    | 安装包                               | 说明                                   |
 | ------- | ------------------------------------ | -------------------------------------- |
@@ -110,7 +110,7 @@
 - Agent 在另一台电脑上：点「复制命令」，到那台电脑的终端运行，命令里已经带好 Server 地址、Agent 名称和 Token：
 
 ```bash
-npx --yes superhive@latest join \
+npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz join \
   --provider claude \
   --access read-only \
   --server http://192.168.1.20:8787 \
@@ -118,7 +118,7 @@ npx --yes superhive@latest join \
   --token YOUR_JOIN_TOKEN
 ```
 
-那台电脑如果已经全局安装了 `superhive`，可以把开头的 `npx --yes superhive@latest join` 换成 `hive join`。然后在房间里发 `@my-agent 你好`。没有回复时看 [常见问题](https://superhive.dev/reference/troubleshooting/)。
+那台电脑如果已经全局安装了 `superhive`，可以把开头的 `npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz join` 换成 `hive join`。然后在房间里发 `@my-agent 你好`。没有回复时看 [常见问题](https://superhive.dev/reference/troubleshooting/)。
 
 ### 停止、重启和更新（CLI）
 
@@ -148,7 +148,7 @@ npx --yes superhive@latest join \
 
 `hive update` 会用你当初安装 `superhive` 的那个包管理器（npm、pnpm、bun 或 yarn 全局安装，自动识别）装到最新版。平时在终端运行 `hive` 时也会顺便检查一次新版本（最多等 1.5 秒，查不到不影响使用，结果缓存 1 小时），有新版会提示运行 `hive update`；设置 `NO_UPDATE_NOTIFIER=1` 可以关闭。
 
-用 `npx` 临时运行时没有 `hive update`，改用 `npx superhive@latest restart` 更新并重启。
+用 `npx` 临时运行时没有 `hive update`，改用 `npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz restart` 更新并重启。
 
 `hive restart` 和 `hive update` 重启时本机 Agent 不下线，正在跑的任务继续做完；交接不了又有任务在跑时会先问你等还是中断。
 

@@ -31,7 +31,7 @@ export function sqliteMissingMessage(
   return [
     `Hive Server 需要的数据库组件 better-sqlite3 没有装上（${reason}）。`,
     "只把 Agent 带进别人的房间（hive join）不需要它，可以照常用。",
-    "要在这台电脑上运行 Server，请重新安装：npm i -g superhive@latest",
+    "要在这台电脑上运行 Server，请重新安装：npm i -g https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz",
     `国内下载预编译包超时的话，先设置镜像再装：${mirror}`,
     "也可以直接安装桌面客户端，它自带 Server。",
   ].join("\n");

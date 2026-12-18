@@ -2612,9 +2612,9 @@ export const serverTexts = {
     en: "{name} is an agent on this computer. Change it in its own settings.",
   },
   "error.remoteAgent.outdated": {
-    zh: "这个 Agent 的 Bridge 是旧版，先在它所在的电脑上更新：全局安装的跑 hive update，用 npx 的重新跑一遍 npx --yes superhive@latest join …。{name} 重新接入后就能在这里改。",
-    zhTw: "這個 Agent 的 Bridge 是舊版，先在它所在的電腦上更新：全域安裝的跑 hive update，用 npx 的重新跑一遍 npx --yes superhive@latest join…。{name} 重新接入後就能在這裡改。",
-    en: "This agent's Bridge is outdated. Update it on the computer it runs on first: run hive update for a global install, or re-run npx --yes superhive@latest join …. Once {name} reconnects, you can change it here.",
+    zh: "这个 Agent 的 Bridge 是旧版，先在它所在的电脑上更新：全局安装的跑 hive update，用 npx 的重新跑一遍房间里的 npx 加入命令。{name} 重新接入后就能在这里改。",
+    zhTw: "這個 Agent 的 Bridge 是舊版，先在它所在的電腦上更新：全域安裝的跑 hive update，用 npx 的重新跑一遍房間裡的 npx 加入命令。{name} 重新接入後就能在這裡改。",
+    en: "This agent's Bridge is outdated. Update it on the computer it runs on first: run hive update for a global install, or re-run the npx join command from the room. Once {name} reconnects, you can change it here.",
   },
   "error.remoteAgent.offline": {
     zh: "{name} 现在不在线，列不出它那台电脑上的模型。可以直接填模型名，它下次接入时就用上。",

@@ -2,7 +2,7 @@
 
 用 Electron 45 把 SuperHive 包成一个双击就能用的应用：打开后自动在本机起 Hive（或连上已经在跑的那个），窗口里就是现有的网页界面，另外多一个内置终端。
 
-> 预览阶段：安装包发布在 [GitHub Releases](https://github.com/wangrongding/SuperHive/releases/latest)。Mac 包从 0.9.5 起用 Developer ID 签名并经过苹果公证，双击就能打开（见下面「Mac 签名和公证」）；Windows 包还没有签名。从 0.4.8 起可以在应用里直接更新（见下面「发版」和 [docs/research/desktop-auto-update.md](../../docs/research/desktop-auto-update.md)）。
+> 预览阶段：安装包发布在 [GitHub Releases](https://github.com/uppeta/teams/releases/latest)。Mac 包从 0.9.5 起用 Developer ID 签名并经过苹果公证，双击就能打开（见下面「Mac 签名和公证」）；Windows 包还没有签名。从 0.4.8 起可以在应用里直接更新（见下面「发版」和 [docs/research/desktop-auto-update.md](../../docs/research/desktop-auto-update.md)）。
 
 ## 它做了什么
 

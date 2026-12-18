@@ -1,6 +1,6 @@
 {
   "name": "superhive",
-  "version": "0.9.9-uppeta.1",
+  "version": "0.9.9-uppeta.3",
   "description": "An open-source shared workspace for humans and AI coding agents. Run it on your own computer or a cloud server and open it in the browser.",
   "type": "module",
   "files": [
@@ -34,12 +34,12 @@
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/wangrongding/SuperHive.git",
+    "url": "git+https://github.com/uppeta/teams.git",
     "directory": "packages/superhive"
   },
   "homepage": "https://superhive.dev/",
   "bugs": {
-    "url": "https://github.com/wangrongding/SuperHive/issues"
+    "url": "https://github.com/uppeta/teams/issues"
   },
   "scripts": {
     "dev": "tsx src/cli.ts",

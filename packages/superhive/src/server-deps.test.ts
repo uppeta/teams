@@ -21,7 +21,7 @@ describe("sqliteMissingMessage", () => {
     const win = sqliteMissingMessage("boom", "win32");
     expect(win).toContain("boom");
     expect(win).toContain("hive join");
-    expect(win).toContain("npm i -g superhive@latest");
+    expect(win).toContain("npm i -g https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz");
     expect(win).toContain("set npm_config_better_sqlite3_binary_host_mirror=");
     expect(sqliteMissingMessage("boom", "darwin")).toContain(
       "export npm_config_better_sqlite3_binary_host_mirror=",

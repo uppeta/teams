@@ -2810,6 +2810,7 @@ function runApp(): void {
         reason: takeover.reason,
         cliAutostart: info.cliAutostart === true,
         dataDir: isolated ? dataDir : undefined,
+        version: app.getVersion(),
       };
       tellMessage("updateHiveFailedTitle", (language) => updateHiveBlockedText(language, input));
       return;

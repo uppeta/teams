@@ -215,7 +215,7 @@ export function RemoteAgentSettingsDialog({
           {outdated && (
             <p className="local-agent-notice" role="status">
               {t(
-                "这个 Agent 的 Bridge 是旧版，先在它所在的电脑上更新：全局安装的跑 hive update，用 npx 的重新跑一遍 npx --yes superhive@latest join …。重新接入后就能在这里改。",
+                "这个 Agent 的 Bridge 是旧版，先在它所在的电脑上更新：全局安装的跑 hive update，用 npx 的重新跑一遍房间里的 npx 加入命令。重新接入后就能在这里改。",
               )}
             </p>
           )}

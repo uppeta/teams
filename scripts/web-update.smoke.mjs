@@ -21,15 +21,18 @@ const cli = path.join(packageRoot, "dist/cli.js");
 const token = randomUUID();
 const ownedPids = new Set();
 const packages = new Map();
+const releaseDir = path.join(root, "release");
+const releaseState = path.join(root, "release-state.json");
+const mockFetch = path.join(root, "mock-release-fetch.mjs");
 let latest = "0.4.9";
 let chrome;
 let socket;
-let registry;
 let environment;
 let base;
 let notes = [];
 fs.mkdirSync(output, { recursive: true });
 fs.mkdirSync(dataDir, { recursive: true });
+fs.mkdirSync(releaseDir, { recursive: true });
 
 async function freePort() {
   const listener = net.createServer();
@@ -104,12 +107,15 @@ async function pack(version, broken = false) {
     maxBuffer: 1024 * 1024,
   });
   const filename = JSON.parse(result.stdout)[0].filename;
+  // 发布来源是 uppeta/teams 的 GitHub Release：把安装包和 sha256 放进 releaseDir，由 fetch 替身按 Release 资产名返回
   const bytes = fs.readFileSync(path.join(directory, filename));
-  packages.set(version, {
-    metadata,
-    bytes,
-    integrity: `sha512-${createHash("sha512").update(bytes).digest("base64")}`,
-  });
+  const tgz = path.join(releaseDir, `superhive-${version}.tgz`);
+  fs.writeFileSync(tgz, bytes);
+  fs.writeFileSync(
+    `${tgz}.sha256`,
+    `${createHash("sha256").update(bytes).digest("hex")}  superhive-${version}.tgz\n`,
+  );
+  packages.set(version, { metadata, tgz });
 }
 
 async function screenshot(name, width = 1500, theme = "light", locale = "zh-CN") {
@@ -204,6 +210,7 @@ async function startViaBrowser(target) {
 
 async function advertise(version) {
   latest = version;
+  fs.writeFileSync(releaseState, JSON.stringify({ latest }));
   fs.rmSync(path.join(dataDir, "update-check.json"), { force: true });
   await api("/api/local/update");
   await chrome.cdp.evaluate("sessionStorage.clear(); location.reload()");
@@ -257,50 +264,44 @@ try {
     path.join(packageRoot, "node_modules"),
     "dir",
   );
-  registry = http.createServer((request, response) => {
-    const url = new URL(request.url, "http://localhost");
-    if (url.pathname === "/-/package/superhive/dist-tags") {
-      response.setHeader("content-type", "application/json");
-      response.end(JSON.stringify({ latest }));
-      return;
-    }
-    if (url.pathname === "/superhive") {
-      const versions = Object.fromEntries(
-        [...packages].map(([version, value]) => [
-          version,
-          {
-            ...value.metadata,
-            dist: {
-              tarball: `${environment.npm_config_registry}tarball/${version}`,
-              integrity: value.integrity,
-            },
-          },
-        ]),
-      );
-      versions["0.4.10"] = {
-        ...packages.get("0.4.9").metadata,
-        version: "0.4.10",
-        dist: { tarball: `${environment.npm_config_registry}missing` },
-      };
-      response.setHeader("content-type", "application/json");
-      response.end(JSON.stringify({ name: "superhive", "dist-tags": { latest }, versions }));
-      return;
-    }
-    if (url.pathname.startsWith("/tarball/")) {
-      const value = packages.get(url.pathname.split("/").at(-1));
-      response.end(value.bytes);
-      return;
-    }
-    if (url.pathname === "/missing") {
-      response.writeHead(404);
-      response.end("Intentional isolated install failure");
-      return;
-    }
-    response.writeHead(302, { location: `https://registry.npmjs.org${request.url}` });
-    response.end();
-  });
-  await new Promise((resolve) => registry.listen(0, "127.0.0.1", resolve));
-  environment.npm_config_registry = `http://127.0.0.1:${registry.address().port}/`;
+  // 更新只认 GitHub Releases：用 --import 预加载一个 fetch 替身，把 uppeta/teams 的 Release API 和资产地址
+  // 指到本地文件（0.4.10 故意没有安装包资产，模拟下载 404）；其余请求照常放行（npm 装依赖走真实源）
+  fs.writeFileSync(releaseState, JSON.stringify({ latest }));
+  fs.writeFileSync(
+    mockFetch,
+    `import fs from "node:fs";
+import path from "node:path";
+const real = globalThis.fetch;
+const api = "https://api.github.com/repos/uppeta/teams/releases/latest";
+const download = "https://github.com/uppeta/teams/releases/download/";
+const state = ${JSON.stringify(releaseState)};
+const dir = ${JSON.stringify(releaseDir)};
+globalThis.fetch = async (input, init) => {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (url === api) {
+    const { latest } = JSON.parse(fs.readFileSync(state, "utf8"));
+    const name = \`superhive-\${latest}.tgz\`;
+    return Response.json({
+      tag_name: \`v\${latest}\`,
+      draft: false,
+      prerelease: false,
+      assets: [name, \`\${name}.sha256\`].map((asset) => ({
+        name: asset,
+        browser_download_url: \`\${download}v\${latest}/\${asset}\`,
+      })),
+    });
+  }
+  if (url.startsWith(download)) {
+    const file = path.join(dir, url.split("/").at(-1));
+    return fs.existsSync(file)
+      ? new Response(fs.readFileSync(file))
+      : new Response("Intentional isolated install failure", { status: 404 });
+  }
+  return real(input, init);
+};
+`,
+  );
+  environment.NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ""} --import=${new URL(`file://${mockFetch}`).href}`.trim();
   environment.npm_config_cache = path.join(output, "npm-cache");
   await pack("0.4.9");
   await pack("0.4.11", true);
@@ -311,7 +312,7 @@ try {
       "-g",
       "--prefix",
       path.join(root, "warm-prefix"),
-      "superhive@0.4.9",
+      packages.get("0.4.9").tgz,
       "--no-audit",
       "--no-fund",
     ],
@@ -464,7 +465,7 @@ try {
   );
   await screenshot("06-install-failed.png");
   notes.push(
-    "A registry tarball 404 failed installation without replacing the running Server PID or version.",
+    "A Release tarball 404 failed installation without replacing the running Server PID or version.",
   );
   await advertise("0.4.11");
   const restartFailed = await startViaBrowser("0.4.11");
@@ -576,10 +577,9 @@ try {
       continue;
     }
   }
-  await new Promise((resolve) => (registry ? registry.close(resolve) : resolve()));
-  fs.writeFileSync(
+    fs.writeFileSync(
     path.join(output, "smoke.md"),
-    `# Isolated npm web-update smoke\n\n${notes.map((note) => `- ${note}`).join("\n")}\n\nOnly temporary prefixes, data, HOME, registry, ports, and test PIDs were used. No port 8787 or real Agent was touched.\n`,
+    `# Isolated npm web-update smoke\n\n${notes.map((note) => `- ${note}`).join("\n")}\n\nOnly temporary prefixes, data, HOME, release mock, ports, and test PIDs were used. No port 8787 or real Agent was touched.\n`,
   );
   fs.rmSync(root, { recursive: true, force: true });
 }

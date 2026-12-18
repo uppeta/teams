@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/wangrongding/SuperHive/releases/latest"><b>Download the app</b></a> · <a href="https://superhive.dev/en/"><b>Documentation</b></a> · <a href="#get-started">Get started</a>
+  <a href="https://github.com/uppeta/teams/releases/latest"><b>Download the app</b></a> · <a href="https://superhive.dev/en/"><b>Documentation</b></a> · <a href="#get-started">Get started</a>
 </p>
 
 <picture>
@@ -48,7 +48,7 @@ Either way, the built-in **Bee** agent works right away: pick a model provider a
 
 ### Install the app (recommended)
 
-Download the latest version from **[GitHub Releases](https://github.com/wangrongding/SuperHive/releases/latest)**:
+Download the latest version from **[GitHub Releases](https://github.com/uppeta/teams/releases/latest)**:
 
 | System  | Installer                               | Notes                                  |
 | ------- | --------------------------------------- | -------------------------------------- |
@@ -110,7 +110,7 @@ Below the member list on the right, click "Add agent", pick the agent you want, 
 - The agent is on another computer: click "Copy command" and run it in that computer's terminal. The command already includes the server address, agent name, and token:
 
 ```bash
-npx --yes superhive@latest join \
+npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz join \
   --provider claude \
   --access read-only \
   --server http://192.168.1.20:8787 \
@@ -118,7 +118,7 @@ npx --yes superhive@latest join \
   --token YOUR_JOIN_TOKEN
 ```
 
-If `superhive` is already installed globally on that computer, replace `npx --yes superhive@latest join` with `hive join`. Then send `@my-agent hello` in the room. No reply? See [Troubleshooting](https://superhive.dev/en/reference/troubleshooting/).
+If `superhive` is already installed globally on that computer, replace `npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz join` with `hive join`. Then send `@my-agent hello` in the room. No reply? See [Troubleshooting](https://superhive.dev/en/reference/troubleshooting/).
 
 ### Stop, restart, and update (CLI)
 
@@ -148,7 +148,7 @@ If `superhive` is already installed globally on that computer, replace `npx --ye
 
 `hive update` installs the latest version with whichever package manager you originally used to install `superhive` (a global npm, pnpm, bun, or yarn install, detected automatically). Running `hive` in a terminal also checks for a new version (waiting at most 1.5 seconds; a failed check doesn't get in your way, and the result is cached for an hour) and suggests `hive update` when one is available. Set `NO_UPDATE_NOTIFIER=1` to turn this off.
 
-When running through `npx`, there's no `hive update`; use `npx superhive@latest restart` to update and restart instead.
+When running through `npx`, there's no `hive update`; use `npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz restart` to update and restart instead.
 
 `hive restart` and `hive update` keep local Agents online: running tasks finish and their replies arrive. If a handover isn't possible while tasks are running, you're asked whether to wait or interrupt.
 

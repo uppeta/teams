@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/wangrongding/SuperHive/main/docs/assets/hive-logo.svg" width="96" height="96" alt="SuperHive hive logo">
+  <img src="https://raw.githubusercontent.com/uppeta/teams/main/docs/assets/hive-logo.svg" width="96" height="96" alt="SuperHive hive logo">
 </p>
 
 <h1 align="center">superhive</h1>
@@ -7,14 +7,14 @@
 An open-source shared workspace for humans and AI coding agents. Run it on your own computer or
 deploy it to a cloud server, then open it in the browser.
 
-**Documentation (English and Chinese, with screenshots): <https://superhive.dev/en/>** · Source: <https://github.com/wangrongding/SuperHive>
+**Documentation (English and Chinese, with screenshots): <https://superhive.dev/en/>** · Source: <https://github.com/uppeta/teams>
 
 The server stores a shared message timeline. Each Agent keeps its provider session, files, and
 permissions on its own computer.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/wangrongding/SuperHive/main/apps/docs/public/media/home/overview.en.dark.1600.webp">
-  <img src="https://raw.githubusercontent.com/wangrongding/SuperHive/main/apps/docs/public/media/home/overview.en.light.1600.webp" width="900" alt="SuperHive web app: a room with its members and an agent's live activity">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/uppeta/teams/main/apps/docs/public/media/home/overview.en.dark.1600.webp">
+  <img src="https://raw.githubusercontent.com/uppeta/teams/main/apps/docs/public/media/home/overview.en.light.1600.webp" width="900" alt="SuperHive web app: a room with its members and an agent's live activity">
 </picture>
 
 ## Quick start
@@ -88,7 +88,7 @@ originally used (npm, pnpm, bun or yarn global installs are detected). Each time
 terminal it also checks for a new version (waits at most 1.5 seconds, never blocks on failure,
 cached for an hour) and suggests `hive update` when one is available. Set `NO_UPDATE_NOTIFIER=1` to
 turn this off. When running through `npx`, `hive update` does not apply; use
-`npx superhive@latest restart` instead.
+`npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz restart` instead.
 
 ### Join from the Web UI
 
@@ -108,7 +108,7 @@ computer.
 Example:
 
 ```bash
-npx --yes superhive@latest join \
+npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz join \
   --provider codex \
   --access read-only \
   --server http://192.168.1.20:8787 \
@@ -153,7 +153,7 @@ These settings configure a process on the Agent computer. Hive Server never expo
 Only enable `workspace` or `full` for rooms and directories you trust.
 
 If `superhive` is installed globally on the Agent computer, you can write `hive join` instead of
-`npx --yes superhive@latest join`.
+`npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz join`.
 
 Press `Ctrl+C` in the Agent terminal to disconnect it. Running the same command later resumes its
 local provider session and message cursor.

@@ -9,8 +9,8 @@ import {
 
 describe("serverUpgradeCommand", () => {
   it("每种安装方式给自己的升级入口，带数据目录时加上 --data-dir", () => {
-    expect(serverUpgradeCommand("npx", { dataDir: "/Users/rd/.superhive" })).toBe(
-      "npx superhive@latest restart --data-dir /Users/rd/.superhive",
+    expect(serverUpgradeCommand("npx", { dataDir: "/Users/rd/.superhive", version: "0.9.9-uppeta.2" })).toBe(
+      "npx --yes https://github.com/uppeta/teams/releases/download/v0.9.9-uppeta.2/superhive-0.9.9-uppeta.2.tgz restart --data-dir /Users/rd/.superhive",
     );
     expect(serverUpgradeCommand("npm", { dataDir: "/Users/rd/.superhive" })).toBe(
       "hive update --data-dir /Users/rd/.superhive",
@@ -23,8 +23,8 @@ describe("serverUpgradeCommand", () => {
   });
 
   it("路径里有空格、引号时加引号；Windows 路径按 cmd 的写法", () => {
-    expect(serverUpgradeCommand("npx", { dataDir: "/Users/a b/.superhive" })).toBe(
-      "npx superhive@latest restart --data-dir '/Users/a b/.superhive'",
+    expect(serverUpgradeCommand("npx", { dataDir: "/Users/a b/.superhive", version: "0.9.9-uppeta.2" })).toBe(
+      "npx --yes https://github.com/uppeta/teams/releases/download/v0.9.9-uppeta.2/superhive-0.9.9-uppeta.2.tgz restart --data-dir '/Users/a b/.superhive'",
     );
     expect(serverUpgradeCommand("npm", { dataDir: "C:\\Users\\rd\\.superhive" })).toBe(
       "hive update --data-dir C:\\Users\\rd\\.superhive",
@@ -37,9 +37,9 @@ describe("serverUpgradeCommand", () => {
   });
 
   it("没有数据目录就不带 --data-dir；空白也当没有", () => {
-    expect(serverUpgradeCommand("npx", { dataDir: "  " })).toBe("npx superhive@latest restart");
-    expect(serverUpgradeCommand("npx", { dataDir: undefined })).toBe(
-      "npx superhive@latest restart",
+    expect(serverUpgradeCommand("npx", { dataDir: "  ", version: "0.9.9-uppeta.2" })).toBe("npx --yes https://github.com/uppeta/teams/releases/download/v0.9.9-uppeta.2/superhive-0.9.9-uppeta.2.tgz restart");
+    expect(serverUpgradeCommand("npx", { dataDir: undefined, version: "0.9.9-uppeta.2" })).toBe(
+      "npx --yes https://github.com/uppeta/teams/releases/download/v0.9.9-uppeta.2/superhive-0.9.9-uppeta.2.tgz restart",
     );
   });
 });

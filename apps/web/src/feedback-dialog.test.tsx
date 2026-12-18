@@ -127,7 +127,7 @@ describe("feedback dialog", () => {
     expect(preview.textContent).not.toContain("Codex: 0.100.0");
     fireEvent.click(screen.getByRole("button", { name: "去 GitHub 确认提交" }));
     expect(open).toHaveBeenCalledWith(
-      expect.stringContaining("https://github.com/wangrongding/SuperHive/issues/new?"),
+      expect.stringContaining("https://github.com/uppeta/tickets/issues/new?"),
       "_blank",
       "noopener,noreferrer",
     );

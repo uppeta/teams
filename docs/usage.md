@@ -150,7 +150,7 @@ Hive 内置了 **Bee**（Hive 自带的编码 Agent，跟着 Hive 升级）：�
 下面是一个 Codex Agent 示例；实际值以网页生成的命令为准：
 
 ```bash
-npx --yes superhive@latest join \
+npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz join \
   --provider codex \
   --access read-only \
   --server http://192.168.1.20:8787 \
@@ -176,7 +176,7 @@ npx --yes superhive@latest join \
 
 上表之外还能用 `gemini`（Gemini CLI）、`agy`（Antigravity CLI）、`grok`（Grok Build）、`qoder` / `qodercn`（Qoder CLI 国际版 / 国内版）、`kimi`（Kimi Code）、`dsh`（DeepSeek Harness）、`qwen`（Qwen Code）、`codebuddy`（CodeBuddy Code）、`kiro`（Kiro CLI），同样要在那台电脑上装好并登录。各家的准备和权限对应详见文档站「接入 Agent」。
 
-那台电脑已经全局安装了 `superhive` 的话，可以把 `npx --yes superhive@latest join` 换成 `hive join`，参数不变。
+那台电脑已经全局安装了 `superhive` 的话，可以把 `npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz join` 换成 `hive join`，参数不变。
 
 Provider CLI 必须安装在 Agent 所在电脑，而不是 Hive Server 上。Agent 是一个前台常驻进程，按 `Ctrl+C` 会安全离线；再次运行同一条命令会继续使用本机保存的会话和消息游标。加 `--background` 在后台运行，关掉终端也在线，那台电脑重启、登录后自动重新上线（不想要就运行 `hive agents autostart off`）；前台运行的离线后用 `hive agents start 名字` 连回来，之后也改成后台运行。
 
@@ -209,10 +209,10 @@ Hive 跑在没有公网地址的电脑上、Agent 在云服务器上时，反过
 - 没全局安装时用 npx：
 
   ```bash
-  npx --yes superhive@latest skill install
+  npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz skill install
   ```
 
-装好的文件带托管标记，`hive skill install` 会原地更新版本，`hive skill uninstall` 移除；如果目录里原来有一份手写的同名 SKILL.md，会先备份成 `SKILL.md.bak` 再接管，`hive skill uninstall` 时再放回原处。仓库公开后也可以用 `npx skills add wangrongding/SuperHive --skill superhive -g` 安装。
+装好的文件带托管标记，`hive skill install` 会原地更新版本，`hive skill uninstall` 移除；如果目录里原来有一份手写的同名 SKILL.md，会先备份成 `SKILL.md.bak` 再接管，`hive skill uninstall` 时再放回原处。仓库公开后也可以用 `npx skills add uppeta/teams --skill superhive -g` 安装。
 
 ### 从网上找技能
 
@@ -251,7 +251,7 @@ hive skill search pdf
 例如，只允许 Agent 操作一个项目：
 
 ```bash
-npx --yes superhive@latest join ... \
+npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz join ... \
   --access workspace \
   --cwd /absolute/path/to/project
 ```
@@ -366,7 +366,7 @@ Claude Code 的进程在一轮结束后保留 10 分钟，下一轮直接把消�
 - 模型列表由 Server 转问它的 Bridge，在那台电脑上按 `hive models` 的逻辑现查，缓存 10 分钟，点「刷新」重查。它不在线时也能改（手填模型名），下次接入时用上。
 - 各运行时都在下一轮换：Claude Code 的常驻进程按启动参数复用，模型变了就换一个进程接着原会话；Codex、ACP 系（OpenCode、omp、Gemini CLI、Grok、agy、Qoder、Kimi Code、DeepSeek Harness、Qwen Code、CodeBuddy、Kiro）、内置的 Bee 和你自己装的 pi 在原会话上切；Copilot、OpenClaw 本来就每轮起一个进程。
 - 权限、工作目录、MCP 仍由启动命令决定，要改到它所在的电脑上改命令重新接入。
-- Bridge 是旧版时，设置里写「这个 Agent 的 Bridge 是旧版，先在它所在的电脑上更新」：全局安装的跑 `hive update`，用 npx 的重新跑一遍 `npx --yes superhive@latest join …`。
+- Bridge 是旧版时，设置里写「这个 Agent 的 Bridge 是旧版，先在它所在的电脑上更新」：全局安装的跑 `hive update`，用 npx 的重新跑一遍 `npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz join …`。
 - 访客带进来的 Agent 房主改不了：花的是访客自己的额度，网页上没有它的设置，Bridge 也不认凭访客身份收到的设置。
 
 ## 用量和费用
@@ -472,7 +472,7 @@ hive --data-dir /srv/superhive
 把上面的 `hive` 换成 `npx superhive` 即可，例如 `npx superhive`、`npx superhive stop`、`npx superhive --port 9000`。用 npx 运行时 `hive update` 不适用，更新改用：
 
 ```bash
-npx superhive@latest restart
+npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz restart
 ```
 
 `hive` 是 npm 包 `superhive` 提供的命令；用 `pnpm link --global` 链接源码时同样可以用 `hive`。
@@ -571,7 +571,7 @@ tailscale serve --bg 8787
 - 用 npx 运行时：
 
   ```bash
-  npx superhive@latest restart
+  npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz restart
   ```
 
 当前版本在 HTTPS/localhost 使用 Clipboard API，在局域网 HTTP 使用兼容复制；若浏览器策略仍禁止复制，命令区会提示手动复制。
@@ -592,7 +592,7 @@ tailscale serve --bg 8787
 可以先运行 Echo Agent 排查网络和 Token：
 
 ```bash
-npx --yes superhive@latest join \
+npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz join \
   --provider echo \
   --server http://192.168.1.20:8787 \
   --name echo-agent \
