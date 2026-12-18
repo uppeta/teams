@@ -15,7 +15,7 @@ import type {
 import { Icon } from "./app-icons";
 import { Button } from "./button";
 import { DocsLink } from "./docs-link";
-import { localized, t } from "./i18n";
+import { localized, t, type Locale } from "./i18n";
 import type { LocalAgentsState } from "./local-agents";
 import { SettingsSwitch } from "./settings-switch";
 import { UpdateCornerPortal } from "./update-card";
@@ -79,8 +79,9 @@ export function reportDesktopUpdate(outcome: "success" | "failure", reason?: str
 }
 
 /** 本机房主网页的界面语言（公共字段 locale） */
-export function reportTelemetryLocale(locale: "zh-CN" | "en"): void {
-  post({ locale, events: [] });
+export function reportTelemetryLocale(locale: Locale): void {
+  // 遥测只区分中文和英文，繁体算中文
+  post({ locale: locale === "en" ? "en" : "zh-CN", events: [] });
 }
 
 /** 测试之间清空 */

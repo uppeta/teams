@@ -13,6 +13,7 @@ import {
   zhText,
   type ServerTextEntry,
 } from "./server-text.js";
+import { simplifiedIn } from "./simplified-chars.test-data.js";
 
 /** 汉字、全角标点：英文文案里不该出现 */
 const CJK = /[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/;
@@ -28,6 +29,20 @@ describe("serverTexts", () => {
         expect(placeholders(en), key).toEqual(placeholders(entry.zh));
       }
     }
+  });
+
+  it("has Traditional Chinese for every key, with the same placeholders and no Simplified characters", () => {
+    for (const [key, entry] of entries) {
+      expect(entry.zhTw?.trim(), key).toBeTruthy();
+      expect(placeholders(entry.zhTw!), key).toEqual(placeholders(entry.zh));
+      expect(simplifiedIn(entry.zhTw!), `${key}: ${entry.zhTw}`).toBe("");
+    }
+  });
+
+  it("renders zh-TW from zhTw", () => {
+    const text = serverText("todo.handoff", { title: "A" });
+    expect(renderServerText(text, "zh-TW")).toBe("請處理待辦：A");
+    expect(renderServerText(text, "zh-CN")).toBe("请处理待办：A");
   });
 
   it("keeps Chinese out of the English texts", () => {

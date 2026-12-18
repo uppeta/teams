@@ -328,7 +328,8 @@ export function ImDialog({
         channel,
         ownerName,
         // 机器人先说和网页一样的语言，之后可以在这里或 IM 里用 /lang 改
-        locale: getLocale(),
+        // IM 卡片文案还没有繁体，繁体界面先按简体
+        locale: getLocale() === "en" ? "en" : "zh-CN",
         ...(channel === "wechat" ? { acceptRisk } : {}),
         ...(upgradeId ? { upgradeId } : {}),
       });
@@ -670,7 +671,7 @@ function ConnectionCard({
             aria-label={t("机器人语言")}
             value={locale}
             options={LOCALE_OPTIONS.flatMap((option) =>
-              option.value === "system"
+              option.value === "system" || option.value === "zh-TW"
                 ? []
                 : [
                     {

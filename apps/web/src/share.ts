@@ -1,9 +1,9 @@
 import type { ChatMessage } from "@superhive/protocol";
-import { t } from "./i18n";
+import { getLocale, t } from "./i18n";
 import { mailPlainText } from "./mail-notice";
 
 export function formatShareTimestamp(iso: string): string {
-  return new Date(iso).toLocaleString("zh-CN", {
+  return new Date(iso).toLocaleString(getLocale() === "zh-TW" ? "zh-TW" : "zh-CN", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

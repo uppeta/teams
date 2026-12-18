@@ -15,9 +15,10 @@ import { SaveStatus, useAutoSave } from "./auto-save";
 
 /** 20 万 token / 200k tokens：按界面语言写 token 数 */
 export function compactWindowLabel(tokens: number): string {
-  return getLocale() === "en"
-    ? `${(tokens / 1000).toLocaleString("en")}k tokens`
-    : `${(tokens / 10_000).toLocaleString("zh-CN")} 万 token`;
+  const locale = getLocale();
+  if (locale === "en") return `${(tokens / 1000).toLocaleString("en")}k tokens`;
+  if (locale === "zh-TW") return `${(tokens / 10_000).toLocaleString("zh-TW")} 萬 token`;
+  return `${(tokens / 10_000).toLocaleString("zh-CN")} 万 token`;
 }
 
 const CUSTOM = "custom";

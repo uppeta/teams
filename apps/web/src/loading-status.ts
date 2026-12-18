@@ -1,4 +1,5 @@
 import en from "./i18n/en.json";
+import zhTW from "./i18n/zh-TW.json";
 
 export type LoadingPhase = "starting" | "connecting" | "joining" | "messages";
 export type LoadingStatus = { phase: LoadingPhase; error?: string; retrying?: boolean };
@@ -26,9 +27,10 @@ const slowHints: Record<LoadingPhase, string> = {
 };
 
 function translate(source: string, doc: Document): string {
-  return doc.documentElement.lang === "en"
-    ? ((en as Record<string, string>)[source] ?? source)
-    : source;
+  const lang = doc.documentElement.lang;
+  if (lang === "en") return (en as Record<string, string>)[source] ?? source;
+  if (lang === "zh-TW") return (zhTW as Record<string, string>)[source] ?? source;
+  return source;
 }
 
 export function mountLoadingStatus(root: HTMLElement, initial: LoadingStatus, elapsedMs = 0) {
