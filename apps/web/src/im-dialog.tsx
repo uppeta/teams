@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { confirmAction } from "./confirm-dialog";
 import { FeishuLogo } from "./feishu-logo";
 import { WechatLogo } from "./wechat-logo";
+import { SlackLogo } from "./slack-logo";
 import type { ImChannel, ImChannelsInfo, ImConnection, ImLoginView } from "@superhive/protocol";
 import {
   IM_CHANNEL_LABELS,
@@ -69,7 +70,13 @@ function BackGlyph() {
 function ChannelMark({ channel }: { channel: ImChannel }) {
   return (
     <span className={`im-channel-mark ${channel}`} aria-hidden="true">
-      {channel === "feishu" ? <FeishuLogo size={24} /> : <WechatLogo size={22} />}
+      {channel === "feishu" ? (
+        <FeishuLogo size={24} />
+      ) : channel === "slack" ? (
+        <SlackLogo size={22} />
+      ) : (
+        <WechatLogo size={22} />
+      )}
     </span>
   );
 }
@@ -85,6 +92,7 @@ const loginHints: Partial<Record<ImLoginView["status"], string>> = localized(() 
 const channelIntros: Record<ImChannel, string> = localized(() => ({
   feishu: t("官方开放平台，支持卡片、按钮、图片和文件；适合长期使用"),
   wechat: t("经腾讯 iLink 通道，只有文字，有封号风险；默认不启用"),
+  slack: t("官方 Socket Mode，支持按钮、图片和文件；回复贴在同一个讨论串里"),
 }));
 
 const scanGuides: Record<ImChannel, string> = localized(() => ({
@@ -92,6 +100,9 @@ const scanGuides: Record<ImChannel, string> = localized(() => ({
     "用飞书扫码，按页面提示新建或选择一个应用并确认权限。扫码的人就是房主身份：之后私聊这个机器人，消息会以你的名义发进房间。",
   ),
   wechat: t("用微信扫码并在手机上确认登录。之后在微信里给这个账号发消息，会以你的名义发进房间。"),
+  slack: t(
+    "在 Slack 里建一个 App（Socket Mode），把它的 bot token 和 app token 贴在下面，再填你自己的成员 ID。之后在频道里 @ 机器人，工作区的正式成员都能叫 Agent；访客和外部组织的人会被忽略。",
+  ),
 }));
 
 /** 卡片上的时间，和消息流一个写法：今天的只写时分，别的天带上哪天（昨天 14:31），跟 12/24 小时制 */
@@ -301,6 +312,8 @@ export function ImDialog({
 
   const scanning = Boolean(login && !LOGIN_DONE.includes(login.status));
   const wechatEnabled = channels?.wechat.enabled ?? false;
+  const slackEnabled = channels?.slack?.enabled ?? false;
+  const [slackForm, setSlackForm] = useState({ botToken: "", appToken: "", ownerUserId: "" });
 
   function openAdd(next: ImChannel = channel, upgrade?: string) {
     setError(undefined);
@@ -330,8 +343,20 @@ export function ImDialog({
         // 机器人先说和网页一样的语言，之后可以在这里或 IM 里用 /lang 改
         locale: getLocale(),
         ...(channel === "wechat" ? { acceptRisk } : {}),
+        ...(channel === "slack"
+          ? {
+              slack: {
+                botToken: slackForm.botToken.trim(),
+                appToken: slackForm.appToken.trim(),
+                ownerUserId: slackForm.ownerUserId.trim(),
+              },
+            }
+          : {}),
         ...(upgradeId ? { upgradeId } : {}),
       });
+      // 令牌只用这一次：发出去就从输入框里清掉
+      if (channel === "slack")
+        setSlackForm({ botToken: "", appToken: "", ownerUserId: slackForm.ownerUserId });
       setLogin(started);
     } catch (reason) {
       fail(reason);
@@ -410,7 +435,11 @@ export function ImDialog({
             connections === undefined ? (
               <p className="im-loading">{t("正在加载…")}</p>
             ) : list.length === 0 ? (
-              <EmptyState wechatEnabled={wechatEnabled} onAdd={openAdd} />
+              <EmptyState
+                wechatEnabled={wechatEnabled}
+                slackEnabled={slackEnabled}
+                onAdd={openAdd}
+              />
             ) : (
               <ul className="im-cards" aria-label={t("我的 IM 连接")} ref={cardsRef}>
                 {list.map((connection) => (
@@ -465,6 +494,9 @@ export function ImDialog({
                   }
                 : {})}
               wechatEnabled={wechatEnabled}
+              slackEnabled={slackEnabled}
+              slackForm={slackForm}
+              onSlackForm={setSlackForm}
               acceptRisk={acceptRisk}
               login={login}
               scanning={scanning}
@@ -495,9 +527,11 @@ export function ImDialog({
 
 function EmptyState({
   wechatEnabled,
+  slackEnabled,
   onAdd,
 }: {
   wechatEnabled: boolean;
+  slackEnabled: boolean;
   onAdd: (channel: ImChannel) => void;
 }) {
   return (
@@ -505,6 +539,7 @@ function EmptyState({
       <div className="im-empty-marks" aria-hidden="true">
         <ChannelMark channel="feishu" />
         <ChannelMark channel="wechat" />
+        {slackEnabled && <ChannelMark channel="slack" />}
       </div>
       <strong>{t("还没有连接 IM")}</strong>
       <p>
@@ -514,6 +549,7 @@ function EmptyState({
       </p>
       <div className="dialog-actions center im-empty-actions">
         {wechatEnabled && <Button onClick={() => onAdd("wechat")}>{t("连接个人微信")}</Button>}
+        {slackEnabled && <Button onClick={() => onAdd("slack")}>{t("连接 Slack")}</Button>}
         <Button variant="primary" onClick={() => onAdd("feishu")}>
           {t("连接飞书")}
         </Button>
@@ -773,10 +809,15 @@ function ConnectionCard({
   );
 }
 
+type SlackForm = { botToken: string; appToken: string; ownerUserId: string };
+
 function AddConnection({
   channel,
   upgrade,
   wechatEnabled,
+  slackEnabled,
+  slackForm,
+  onSlackForm,
   acceptRisk,
   login,
   scanning,
@@ -794,6 +835,9 @@ function AddConnection({
   /** 更新授权：只认这个已有的机器人，不让选渠道 */
   upgrade?: { label: string; missing: string[] };
   wechatEnabled: boolean;
+  slackEnabled: boolean;
+  slackForm: SlackForm;
+  onSlackForm: (value: SlackForm) => void;
   acceptRisk: boolean;
   login: ImLoginView | undefined;
   scanning: boolean;
@@ -807,8 +851,11 @@ function AddConnection({
   onDone: () => void;
   onBack: () => void;
 }) {
-  const channels = (["feishu", "wechat"] as const).filter(
-    (item) => item === "feishu" || wechatEnabled,
+  const channels = (["feishu", "wechat", "slack"] as const).filter(
+    (item) =>
+      item === "feishu" ||
+      (item === "wechat" && wechatEnabled) ||
+      (item === "slack" && slackEnabled),
   );
   if (login?.status === "succeeded" && upgrade) {
     return (
@@ -838,7 +885,9 @@ function AddConnection({
         <p>
           {login.channel === "wechat"
             ? t("先在微信里给机器人发一条消息（比如 /help），之后才收得到推送。")
-            : t("在飞书里私聊机器人发 /help 看看能做什么。")}
+            : login.channel === "slack"
+              ? t("先在 Slack 频道里邀请机器人（/invite @机器人），再到房间设置里绑定这个频道。")
+              : t("在飞书里私聊机器人发 /help 看看能做什么。")}
         </p>
         <div className="dialog-actions center">
           <Button variant="primary" onClick={onDone}>
@@ -891,6 +940,51 @@ function AddConnection({
         </>
       )}
 
+      {channel === "slack" && (
+        <div className="im-slack-form">
+          <label>
+            {t("Bot token（xoxb- 开头）")}
+            <Input
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={slackForm.botToken}
+              disabled={scanning}
+              placeholder="xoxb-…"
+              onChange={(event) => onSlackForm({ ...slackForm, botToken: event.target.value })}
+            />
+          </label>
+          <label>
+            {t("App token（xapp- 开头，需要 connections:write）")}
+            <Input
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={slackForm.appToken}
+              disabled={scanning}
+              placeholder="xapp-…"
+              onChange={(event) => onSlackForm({ ...slackForm, appToken: event.target.value })}
+            />
+          </label>
+          <label>
+            {t("你的 Slack 成员 ID")}
+            <Input
+              autoComplete="off"
+              spellCheck={false}
+              value={slackForm.ownerUserId}
+              disabled={scanning}
+              placeholder="U0123ABCD"
+              onChange={(event) => onSlackForm({ ...slackForm, ownerUserId: event.target.value })}
+            />
+            <small>
+              {t(
+                "在 Slack 里点自己的头像 → 个人资料 → 「⋮」→ 复制成员 ID。只有这个人的消息以房主身份进房间。",
+              )}
+            </small>
+          </label>
+        </div>
+      )}
+
       {channel === "wechat" && (
         <div className="im-risk" role="note">
           <strong>{t("个人微信有风险，默认不启用")}</strong>
@@ -927,9 +1021,11 @@ function AddConnection({
             ) : (
               <>
                 <strong>
-                  {login.status === "waiting_scan"
-                    ? t("请用{0}扫描二维码", { 0: IM_CHANNEL_LABELS[login.channel] })
-                    : loginHints[login.status]}
+                  {login.channel === "slack"
+                    ? t("正在验证令牌并连接…")
+                    : login.status === "waiting_scan"
+                      ? t("请用{0}扫描二维码", { 0: IM_CHANNEL_LABELS[login.channel] })
+                      : loginHints[login.status]}
                 </strong>
                 {login.qrUrl && login.channel === "feishu" && (
                   <small>
@@ -974,20 +1070,32 @@ function AddConnection({
       {/* 底部操作区：主要按钮在最右；扫码进行中只剩「取消扫码」 */}
       <div className="dialog-actions">
         {scanning ? (
-          <Button onClick={onCancel}>{t("取消扫码")}</Button>
+          <Button onClick={onCancel}>{channel === "slack" ? t("取消") : t("取消扫码")}</Button>
         ) : (
           <>
             <Button onClick={onBack}>{t("返回")}</Button>
             <Button
               variant="primary"
-              disabled={channel === "wechat" && !acceptRisk}
+              disabled={
+                (channel === "wechat" && !acceptRisk) ||
+                (channel === "slack" &&
+                  !(
+                    slackForm.botToken.trim() &&
+                    slackForm.appToken.trim() &&
+                    slackForm.ownerUserId.trim()
+                  ))
+              }
               onClick={onBegin}
             >
-              {login?.status === "failed"
-                ? t("重新扫码")
-                : upgrade
-                  ? t("扫码更新授权")
-                  : t("扫码连接{0}", { 0: IM_CHANNEL_LABELS[channel] })}
+              {channel === "slack"
+                ? login?.status === "failed"
+                  ? t("重新连接")
+                  : t("连接 Slack")
+                : login?.status === "failed"
+                  ? t("重新扫码")
+                  : upgrade
+                    ? t("扫码更新授权")
+                    : t("扫码连接{0}", { 0: IM_CHANNEL_LABELS[channel] })}
             </Button>
           </>
         )}

@@ -8,6 +8,8 @@ import type {
 import { localized, t } from "./i18n";
 import { Button } from "./button";
 import { FeishuLogo } from "./feishu-logo";
+import { SlackLogo } from "./slack-logo";
+import { bindImChat, listAllImConnections, listImChats } from "./im-api";
 import { Select } from "./select";
 import { confirmAction } from "./confirm-dialog";
 import { serverError } from "./server-text";
@@ -96,6 +98,7 @@ export function RoomImGroups({
         setData({
           groups: Array.isArray(result?.groups) ? result.groups : [],
           feishu: Boolean(result?.feishu),
+          ...(result?.slack ? { slack: true } : {}),
           needsRescan: Boolean(result?.needsRescan),
           ...(result?.rescanConnectionId ? { rescanConnectionId: result.rescanConnectionId } : {}),
         });
@@ -108,7 +111,7 @@ export function RoomImGroups({
   useEffect(() => refresh(), [refresh]);
 
   if (!data && !error) return null;
-  if (data && !data.feishu && !data.groups.length) return null;
+  if (data && !data.feishu && !data.slack && !data.groups.length) return null;
   const key = (group: ImGroup) => `${group.connectionId}:${group.chatId}`;
 
   async function patch(group: ImGroup, change: Parameters<typeof updateImGroup>[3]) {
@@ -153,8 +156,8 @@ export function RoomImGroups({
   return (
     <section className="room-field room-im-groups" aria-labelledby="room-im-groups-title">
       <span id="room-im-groups-title" className="room-im-groups-title">
-        <FeishuLogo />
-        {t("飞书群")}
+        {data?.slack && !data.feishu ? <SlackLogo /> : <FeishuLogo />}
+        {data?.slack ? (data.feishu ? t("飞书群 / Slack 频道") : t("Slack 频道")) : t("飞书群")}
       </span>
       {data?.groups.length ? (
         <ul className="room-im-group-list">
@@ -282,13 +285,18 @@ export function RoomImGroups({
       ) : (
         <small>
           {/* 旧版扫码的机器人拉进群不会自动建房：不说「会自动建」，免得和下面的说明打架 */}
-          {data?.needsRescan
-            ? t("要把群接到这个房间，在群里 @机器人 发 /bind {0}。", { 0: roomId })
-            : t(
-                "把飞书机器人拉进群会自动建一个同名房间；要把群接到这个房间，在群里 @机器人 发 /bind {0}。",
-                { 0: roomId },
-              )}
+          {data?.slack && !data.feishu
+            ? t("先在 Slack 频道里邀请机器人（/invite @机器人），再在下面选频道绑定到这个房间。")
+            : data?.needsRescan
+              ? t("要把群接到这个房间，在群里 @机器人 发 /bind {0}。", { 0: roomId })
+              : t(
+                  "把飞书机器人拉进群会自动建一个同名房间；要把群接到这个房间，在群里 @机器人 发 /bind {0}。",
+                  { 0: roomId },
+                )}
         </small>
+      )}
+      {data?.slack && (
+        <SlackBind base={base} token={token} roomId={roomId} onBound={refresh} onError={setError} />
       )}
       {data?.needsRescan && (
         <div className="room-im-groups-upgrade">
@@ -310,5 +318,143 @@ export function RoomImGroups({
         </small>
       )}
     </section>
+  );
+}
+
+/**
+ * 把 Slack 频道绑到这个房间：列出机器人所在的频道让房主选（Slack 里输入不了 / 开头的命令，所以在网页上做）。
+ * 频道要先邀请机器人，不在频道里的收不到消息，不列出来。
+ */
+function SlackBind({
+  base,
+  token,
+  roomId,
+  onBound,
+  onError,
+}: {
+  base: string;
+  token: string;
+  roomId: string;
+  onBound: () => void;
+  onError: (message: string | undefined) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [connections, setConnections] = useState<Array<{ id: string; label: string }>>([]);
+  const [connectionId, setConnectionId] = useState("");
+  const [chats, setChats] = useState<Array<{ id: string; name: string; private?: boolean }>>();
+  const [chatId, setChatId] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const fail = (reason: unknown) =>
+    onError(reason instanceof Error ? reason.message : String(reason));
+
+  async function load(id: string) {
+    setChats(undefined);
+    setChatId("");
+    try {
+      const result = await listImChats(base, token, id);
+      setChats(result.chats);
+      setChatId(result.chats[0]?.id ?? "");
+      onError(undefined);
+    } catch (reason) {
+      fail(reason);
+    }
+  }
+
+  async function show() {
+    setOpen(true);
+    try {
+      const all = (await listAllImConnections(base, token)).filter(
+        (connection) => connection.channel === "slack",
+      );
+      const options = all.map((connection) => ({ id: connection.id, label: connection.label }));
+      setConnections(options);
+      const first = options[0]?.id ?? "";
+      setConnectionId(first);
+      if (first) await load(first);
+    } catch (reason) {
+      fail(reason);
+    }
+  }
+
+  async function bind(newRoom: boolean) {
+    setBusy(true);
+    try {
+      await bindImChat(base, token, roomId, {
+        connectionId,
+        chatId,
+        ...(newRoom ? { newRoom } : {}),
+      });
+      setOpen(false);
+      onError(undefined);
+      onBound();
+    } catch (reason) {
+      fail(reason);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <div>
+        <Button size="sm" onClick={() => void show()}>
+          {t("绑定 Slack 频道")}
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="room-im-group-settings">
+      {connections.length > 1 && (
+        <div className="room-im-group-field">
+          <span aria-hidden="true">{t("工作区")}</span>
+          <Select
+            value={connectionId}
+            options={connections.map((connection) => ({
+              value: connection.id,
+              label: connection.label,
+            }))}
+            aria-label={t("工作区")}
+            onChange={(id) => {
+              setConnectionId(id);
+              void load(id);
+            }}
+          />
+        </div>
+      )}
+      {chats && chats.length === 0 ? (
+        <small>{t("机器人还没在任何频道里：先在频道里 /invite 它。")}</small>
+      ) : (
+        <div className="room-im-group-field">
+          <span aria-hidden="true">{t("频道")}</span>
+          <Select
+            value={chatId}
+            options={(chats ?? []).map((chat) => ({
+              value: chat.id,
+              label: `${chat.private ? "🔒 " : "#"}${chat.name}`,
+            }))}
+            aria-label={t("频道")}
+            onChange={setChatId}
+          />
+        </div>
+      )}
+      <div className="room-im-group-head">
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={busy || !chatId}
+          onClick={() => void bind(false)}
+        >
+          {t("绑定到这个房间")}
+        </Button>
+        <Button size="sm" disabled={busy || !chatId} onClick={() => void bind(true)}>
+          {t("用频道名新建房间")}
+        </Button>
+        <Button size="sm" onClick={() => setOpen(false)}>
+          {t("取消")}
+        </Button>
+      </div>
+    </div>
   );
 }

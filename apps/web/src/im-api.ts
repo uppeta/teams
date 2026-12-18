@@ -2,6 +2,8 @@ import {
   defaultImDeliveryLevel,
   type ImChannel,
   type ImChannelsInfo,
+  type ImChatList,
+  type ImGroup,
   type ImConnection,
   type ImDeliveryLevel,
   type ImLocale,
@@ -39,6 +41,7 @@ async function call<T>(url: string, token: string, init: RequestInit = {}): Prom
 export const IM_CHANNEL_LABELS: Record<ImChannel, string> = localized(() => ({
   feishu: t("飞书"),
   wechat: t("个人微信"),
+  slack: "Slack",
 }));
 
 export function fetchImChannels(base: string, token: string): Promise<ImChannelsInfo> {
@@ -80,9 +83,38 @@ export function startImLogin(
   base: string,
   token: string,
   roomId: string,
-  input: { channel: ImChannel; ownerName: string; acceptRisk?: boolean; locale?: ImLocale },
+  input: {
+    channel: ImChannel;
+    ownerName: string;
+    acceptRisk?: boolean;
+    locale?: ImLocale;
+    /** Slack：两把令牌和房主的成员 ID */
+    slack?: { botToken: string; appToken: string; ownerUserId: string };
+  },
 ): Promise<ImLoginView> {
   return call(`${base}/api/rooms/${encodeURIComponent(roomId)}/im/login`, token, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+/** Slack：机器人所在的频道（绑到房间时选） */
+export function listImChats(
+  base: string,
+  token: string,
+  connectionId: string,
+): Promise<ImChatList> {
+  return call(`${base}/api/im/connections/${connectionId}/chats`, token);
+}
+
+/** 把频道绑到房间（newRoom：用频道名新建一个房间） */
+export function bindImChat(
+  base: string,
+  token: string,
+  roomId: string,
+  input: { connectionId: string; chatId: string; newRoom?: boolean },
+): Promise<ImGroup> {
+  return call(`${base}/api/rooms/${encodeURIComponent(roomId)}/im/groups`, token, {
     method: "POST",
     body: JSON.stringify(input),
   });

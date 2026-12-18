@@ -181,6 +181,26 @@
   background: #07c160;
 }
 
+.im-channel-mark.slack {
+  background: #4a154b;
+}
+
+.im-slack-form {
+  display: grid;
+  gap: 10px;
+}
+
+.im-slack-form label {
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.im-slack-form small {
+  color: var(--text-tertiary);
+}
+
 .im-cards {
   display: grid;
   gap: 12px;

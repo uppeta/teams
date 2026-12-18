@@ -295,6 +295,58 @@ describe("我的 IM 连接", () => {
     },
   );
 
+  it("Slack 没有扫码：贴 bot token、app token 和自己的成员 ID 才能连接；令牌发出去后清空输入框", async () => {
+    const calls = mockServer((route) => {
+      if (route.url === "/api/im/channels")
+        return { feishu: { enabled: true }, wechat: { enabled: false }, slack: { enabled: true } };
+      if (route.url === "/api/im/connections") return { connections: [] };
+      if (route.url.endsWith("/im/login"))
+        return {
+          id: "44444444-4444-4444-8444-444444444444",
+          channel: "slack",
+          roomId: "build",
+          status: "starting",
+        };
+      return {};
+    });
+    renderDialog();
+    fireEvent.click(await screen.findByRole("button", { name: "连接 Slack" }));
+    const slackOption = screen.getByRole("radio", { name: /Slack/ });
+    expect(slackOption.getAttribute("aria-checked")).toBe("true");
+    expect(slackOption.querySelector(".im-channel-mark.slack .slack-logo")).toBeTruthy();
+    // 没有二维码，也没有微信的风险确认
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    const start = screen.getByRole("button", { name: "连接 Slack" });
+    expect(start).toHaveProperty("disabled", true);
+    const bot = screen.getByLabelText(/Bot token/);
+    const app = screen.getByLabelText(/App token/);
+    const owner = screen.getByLabelText(/成员 ID/);
+    expect(bot.getAttribute("type")).toBe("password");
+    expect(app.getAttribute("type")).toBe("password");
+    fireEvent.change(bot, { target: { value: "xoxb-1234567890" } });
+    fireEvent.change(app, { target: { value: "xapp-1-1234567890" } });
+    expect(start).toHaveProperty("disabled", true);
+    fireEvent.change(owner, { target: { value: "U0123ABCD" } });
+    expect(start).toHaveProperty("disabled", false);
+    fireEvent.click(start);
+    await waitFor(() => expect(calls.some((call) => call.url.endsWith("/im/login"))).toBe(true));
+    expect(calls.find((call) => call.url.endsWith("/im/login"))?.body).toEqual({
+      channel: "slack",
+      ownerName: "rd",
+      locale: "zh-CN",
+      slack: {
+        botToken: "xoxb-1234567890",
+        appToken: "xapp-1-1234567890",
+        ownerUserId: "U0123ABCD",
+      },
+    });
+    // 令牌不再留在输入框里
+    await waitFor(() =>
+      expect((screen.getByLabelText(/Bot token/) as HTMLInputElement).value).toBe(""),
+    );
+    expect((screen.getByLabelText(/App token/) as HTMLInputElement).value).toBe("");
+  });
+
   it("还没有连接时显示引导；新增连接单独一步：个人微信先确认风险再扫码", async () => {
     const calls = mockServer((route) => {
       if (route.url === "/api/im/channels")

@@ -4102,5 +4102,22 @@
   "把邮箱等外部服务接进来，Agent 就能帮你查信、读信，代发要你批准。": "Connect email and other services so agents can search and read your mail. Sending mail needs your approval.",
   "这台电脑上各个 CLI 装了哪些 MCP 和技能，在一张表里看、一起管；「发现 / 安装」里挑精选 MCP、搜技能来装。": "See and manage the MCP servers and skills of every CLI on this computer in one table. Under \"Discover / install\", pick from featured MCP servers or search for skills to install.",
   "随时重看": "See it again anytime",
-  "导览就到这里。以后想再看一遍，点这个「导览」。": "That's the tour. To see it again later, click \"Tour\" here."
+  "导览就到这里。以后想再看一遍，点这个「导览」。": "That's the tour. To see it again later, click \"Tour\" here.",
+  "官方 Socket Mode，支持按钮、图片和文件；回复贴在同一个讨论串里": "Official Socket Mode; buttons, images and files; replies stay in the same thread",
+  "在 Slack 里建一个 App（Socket Mode），把它的 bot token 和 app token 贴在下面，再填你自己的成员 ID。之后在频道里 @ 机器人，工作区的正式成员都能叫 Agent；访客和外部组织的人会被忽略。": "Create a Slack app (Socket Mode), paste its bot token and app token below, then enter your own member ID. After that, @ the bot in a channel: any full workspace member can call an agent; guests and people from other organizations are ignored.",
+  "连接 Slack": "Connect Slack",
+  "先在 Slack 频道里邀请机器人（/invite @机器人），再到房间设置里绑定这个频道。": "Invite the bot to a Slack channel first (/invite @bot), then bind that channel in the room settings.",
+  "Bot token（xoxb- 开头）": "Bot token (starts with xoxb-)",
+  "App token（xapp- 开头，需要 connections:write）": "App token (starts with xapp-, needs connections:write)",
+  "你的 Slack 成员 ID": "Your Slack member ID",
+  "在 Slack 里点自己的头像 → 个人资料 → 「⋮」→ 复制成员 ID。只有这个人的消息以房主身份进房间。": "In Slack, click your avatar, open your profile, choose the ⋮ menu and copy your member ID. Only this person's messages enter the room as the owner.",
+  "正在验证令牌并连接…": "Checking the tokens and connecting…",
+  "飞书群 / Slack 频道": "Feishu groups / Slack channels",
+  "Slack 频道": "Slack channels",
+  "先在 Slack 频道里邀请机器人（/invite @机器人），再在下面选频道绑定到这个房间。": "Invite the bot to a Slack channel first (/invite @bot), then pick the channel below to bind it to this room.",
+  "绑定 Slack 频道": "Bind a Slack channel",
+  "机器人还没在任何频道里：先在频道里 /invite 它。": "The bot isn't in any channel yet. /invite it to one first.",
+  "频道": "Channel",
+  "绑定到这个房间": "Bind to this room",
+  "用频道名新建房间": "Create a room named after the channel"
 }
