@@ -1,0 +1,18 @@
+# ops:~/github-runner-teams/。第一次：RUNNER_TOKEN=<註冊碼> docker compose up -d --build；之後不用 token。
+# ssh/ 放部署 key（id_ed25519、config、known_hosts，擁有者 uid 1001）；config 定義 Host teams-deploy → 10.0.1.52 User teams-deploy。
+# Ubuntu 那端 authorized_keys 用 restrict,command= 限定只能呼叫 uppeta-teams-ci-gate（見 ../ubuntu/）。
+# 不掛 docker.sock。
+services:
+  runner:
+    build: .
+    image: github-runner-teams:local
+    container_name: github-runner-teams
+    restart: unless-stopped
+    environment:
+      RUNNER_URL: https://github.com/uppeta/teams
+      RUNNER_NAME: ops-teams
+      RUNNER_LABELS: teams-deploy
+      RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+    volumes:
+      - ./state:/home/runner/state
+      - ./ssh:/home/runner/.ssh:ro

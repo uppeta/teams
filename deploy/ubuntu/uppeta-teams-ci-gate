@@ -1,0 +1,18 @@
+#!/bin/sh
+# teams-deploy 帳號 authorized_keys 的 forced command：
+#   restrict,command="/usr/local/sbin/uppeta-teams-ci-gate" ssh-ed25519 ... github-runner-teams@ops
+# 只放行 status、deploy <版本>、rollback；其餘一律拒絕。版本格式由 uppeta-teams-deploy 檢查。
+set -eu
+set -f
+# shellcheck disable=SC2086
+set -- ${SSH_ORIGINAL_COMMAND:-}
+case "${1:-}" in
+  status | rollback)
+    [ "$#" -eq 1 ] && exec sudo -n /usr/local/sbin/uppeta-teams-deploy "$1"
+    ;;
+  deploy)
+    [ "$#" -eq 2 ] && exec sudo -n /usr/local/sbin/uppeta-teams-deploy deploy "$2"
+    ;;
+esac
+echo "不允許的指令" >&2
+exit 1

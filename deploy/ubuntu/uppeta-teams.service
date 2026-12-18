@@ -1,0 +1,17 @@
+[Unit]
+Description=Uppeta Teams (SuperHive fork) Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=hive
+Group=hive
+Environment=HOME=/home/hive
+Environment=SUPERHIVE_TELEMETRY=0
+WorkingDirectory=/home/hive
+ExecStart=/opt/uppeta-teams/current/node_modules/.bin/hive start --foreground --host 0.0.0.0 --port 8787 --public-url http://10.0.1.52:8787 --no-open
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

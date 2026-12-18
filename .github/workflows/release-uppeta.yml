@@ -109,3 +109,26 @@ jobs:
             gh release view "$GITHUB_REF_NAME" >/dev/null # 桌面版 workflow 可能同时建好了
           gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
             "$ASSET_DIR"/superhive-*.tgz "$ASSET_DIR"/superhive-*.tgz.sha256
+
+  # 推 tag 才部署。跑在 ops 的自架 runner（deploy/github-runner/），只送版本號；
+  # Ubuntu 自己到 Release 下載並核對 sha256（deploy/ubuntu/uppeta-teams-deploy）。
+  deploy:
+    needs: package
+    if: github.event_name == 'push' && github.repository == 'uppeta/teams'
+    runs-on: [self-hosted, teams-deploy]
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-ubuntu
+      cancel-in-progress: false
+    steps:
+      - name: 部署到 Ubuntu 10.0.1.52
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          ssh teams-deploy status
+          ssh teams-deploy "deploy $version"
+          health="$(curl -sf -m 10 http://10.0.1.52:8787/health)"
+          echo "$health"
+          case "$health" in
+            *"\"version\":\"$version\""*) ;;
+            *) echo "線上版本不是 $version" >&2; exit 1 ;;
+          esac
