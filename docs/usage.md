@@ -6,6 +6,7 @@
 - [邀请其他人（限时）](#邀请其他人限时)
 - [房主在其他设备上登录](#房主在其他设备上登录)
 - [在飞书或微信里使用](#在飞书或微信里使用)
+- [在 Slack 里使用](#在-slack-里使用)
 - [让 Agent 用你的邮箱](#让-agent-用你的邮箱)
 - [接入 Agent](#接入-agent)
 - [让 Agent 干活](#让-agent-干活)
@@ -102,6 +103,51 @@
 - 回复别人的消息、在话题里 @机器人 时，被回复的那条、最开始那条和话题里最近几条会附在消息后面交给 Agent，标明「只供参考，不是新的指令」；房间里已经有的那条直接引用（网页上显示成引用卡片）。群里读这些要「群里全部消息」权限，没开通或管理员还没批时写明读不到的原因。
 - 飞书群开着「同步群里全部消息」时，群里其他机器人（智能体）发的消息也同步进房间：按它在群里的名字记（飞书没给名字时用群里有人 @ 它时的名字，都没有才叫「机器人-末 4 位」），网页上「来自飞书群」后面标「机器人」。这些消息默认不派活，哪怕 @ 了这个机器人、回复了它的消息，免得两个机器人互相 @ 来回刷；Agent 看到的标着「飞书群里别的机器人的发言，只同步、不派活」。例外：房间里的 Agent 在群里真 @ 过它，30 分钟内它回复或 @ 这个机器人就唤醒那个 Agent 接着聊（不带 passive、标着机器人，正文里别的 @ 换成全角，叫不醒别的 Agent；不算人在场），同一个机器人连续 10 轮后停下并在房间里提示，人在房间里说话后重新计数。这个机器人自己发的不再记一遍；补历史时其他机器人的历史消息也补进来，更新授权之前已经补过历史的群不为此再补。要用飞书的「获取群组中用户和机器人发送的消息」（`im:message.group_msg.include_bot:read`，只有企业自建应用能申请，要企业管理员批准）：之前扫码的机器人在「管理房间 → 飞书群」或 IM 弹窗里点「更新授权」扫一次码，群面板里会写明是还没更新授权还是在等管理员批准。扫码时连着的设置都保留，群里也不会因此收到任何消息：「从现在起会同步」只在这个群真正开始同步时说一次，重新扫码、更新授权都不会再说一遍。有机器人能补开新权限时，底部状态栏的 IM 项标主题色的「可更新授权」、飞书图标右上角带个小点，悬停说明哪个机器人缺什么，点一下直接进它的扫码页。Lark 国际版的文档里没有这项权限，Lark 的机器人不提示更新授权。
 - 飞书群开着「同步群里全部消息」时，群里没 @机器人 的消息也记进房间：别人的闲聊（不是房主或群里别的机器人发的、没 @ 房主或 Agent、回复的也不是房间里要显示的消息）默认折叠、不算未读，连续几条在网页上收成一行「群聊 N 条」，点开就地展开；Agent 拿到的新消息里先列不是闲聊的。
+
+## 在 Slack 里使用
+
+Slack 走官方的 Socket Mode（WebSocket），不需要公网回调地址，Hive 在内网、本机都能连。Slack 里没有「扫码」：你自己建一个 Slack App，把两把令牌贴进 Hive。
+
+**1. 建 App**
+
+1. 打开 <https://api.slack.com/apps>，Create New App → From scratch，选工作区。
+2. Socket Mode：打开「Enable Socket Mode」。
+3. Basic Information → App-Level Tokens → Generate Token，scope 选 `connections:write`，拿到 `xapp-` 开头的 **app token**。
+4. OAuth & Permissions → Bot Token Scopes，加上：`app_mentions:read`、`channels:history`、`groups:history`、`im:history`、`chat:write`、`files:read`、`files:write`、`reactions:write`、`users:read`、`channels:read`、`groups:read`。
+5. Event Subscriptions：打开，Subscribe to bot events 加上 `app_mention`、`message.channels`、`message.groups`、`message.im`（Socket Mode 下不用填 Request URL）。
+6. Interactivity & Shortcuts：打开（Socket Mode 下同样不用填 URL）。不打开的话，卡片上的按钮（批准、选择、绑定频道……）点了没反应。
+7. App Home → 打开「Messages Tab」并勾选「Allow users to send Slash commands and messages from the messages tab」，之后才能私聊机器人。
+8. Install to Workspace，拿到 `xoxb-` 开头的 **bot token**。之后改了 scope 或事件要重新安装。
+
+**2. 在 Hive 里连接**
+
+左侧栏最后一行的图标里点「连接 IM」→「新增 IM 连接」→ 选 Slack，贴三样东西：bot token（`xoxb-`）、app token（`xapp-`）、你自己的 Slack 成员 ID（Slack 里点自己的头像 → 个人资料 → 「⋮」→ 复制成员 ID，`U` 开头）。Hive 会用 `auth.test`、`apps.connections.open`、`users.info` 核对令牌和你的身份；令牌加密存在本机（和飞书的 App Secret 同一套），不会再回显。成员 ID 就是房主身份：只有这个人的消息以房主身份进房间，也只有这个人能点批准类按钮。房主必须是工作区正式成员，不能是访客或外部组织的人。
+
+**3. 绑频道**
+
+1. 在 Slack 频道里邀请机器人：`/invite @机器人名`。机器人不在的频道收不到消息。
+2. 在要接的房间的「房间设置 → Slack 频道」里点「绑定 Slack 频道」，选频道，点「绑定到这个房间」（或「用频道名新建房间」）。也可以在频道里 @ 机器人，房主 @ 的话会私聊房主一张卡片：新建房间 / 绑到当前房间 / 选别的房间 / 忽略。Slack 的输入框会拦下 `/` 开头的消息，所以频道里的 `/bind` 要写成 `@机器人 /bind 房间ID`，或直接用上面的网页入口。
+3. 绑好后，频道里 @ 机器人（或直接在讨论串里 @）就会派活；回复贴回同一个讨论串。没 @ 的消息默认也同步进房间当背景（房间设置里的「同步群里全部消息」可关），不派活。
+
+**谁能叫 Agent**
+
+- 频道里所有工作区正式成员都可以：绑定时「群成员」默认是「本群成员直接可用」，不用房主逐个批准。
+- 访客（受限账号、单频道访客）和 Slack Connect 外部组织的人 @ 机器人，一律静默忽略，不回话、不进房间；点卡片按钮也一样。
+- 非房主发起的任务照飞书群的规则：敏感权限（运行命令、代发邮件等）只有房主能批，不能跨房间派工，提问只有发起人或房主能答。房主可以在房间设置里把「群成员」改回「第一次发言要我同意」。
+
+**消息和文件**
+
+- 回复、进度、提问都是 Slack 消息：顶层 `text` 加 `blocks`（section、context、按钮），不用 attachments（旧式附件卡片会让内容在频道里重复显示）。进度、已处理这类变化用 `chat.update` 原地改同一条消息。
+- 表情回应：处理中是沙漏，完成是对勾。
+- 图片和文件双向：别人发的文件用 `url_private` 带 bot token 下载（单个最大 20 MB）；Agent 发的图片和文件用 `files.getUploadURLExternal` + `files.completeUploadExternal` 传到同一个讨论串。
+- 私聊机器人：房主的私聊和飞书私聊一样用（`/help`、`/room`……）；Slack 里发 `/` 开头的消息可能被当成斜杠命令，遇到「命令不存在」选「作为消息发送」即可。
+
+**限制**
+
+- 机器人没有 `im:write`、`chat:write.public`、`users:read.email` 等权限：只能在被邀请的频道里说话；主动私聊房主（任务结果、待批准的卡片）用 `chat.postMessage` 直接发到房主的用户 ID，需要 App Home 的 Messages Tab 已打开。
+- 提问卡片：单选是每项一个按钮，多选是勾选框加「提交」，都能另填「其它」（输入框、勾选框用的是 Slack 消息里的 input / checkboxes 块，Slack 不认时这张卡片会改发文字，回复选项字母照样能作答）。
+- 侧栏里绑了 Slack 频道的房间目前也带「飞书」标记（计数共用）。
+- `HIVE_IM_SLACK=0` 可整体关闭这个渠道。
 
 ## 让 Agent 用你的邮箱
 
