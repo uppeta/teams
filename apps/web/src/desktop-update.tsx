@@ -111,7 +111,7 @@ function formatDate(value: string | undefined, locale: Locale): string {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString(locale === "en" ? "en-US" : "zh-CN", {
+  return date.toLocaleDateString(locale === "en" ? "en-US" : locale, {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -305,7 +305,7 @@ export function DesktopUpdateEntry({
  */
 export function formatRetryTime(ms: number, locale: Locale, now = Date.now()): string {
   const date = new Date(Math.ceil(ms / 60_000) * 60_000);
-  const tag = locale === "en" ? "en-US" : "zh-CN";
+  const tag = locale === "en" ? "en-US" : locale;
   // 中文写 00:21、17:07，英文写 5:07 PM
   const time: Intl.DateTimeFormatOptions = {
     hour: locale === "en" ? "numeric" : "2-digit",

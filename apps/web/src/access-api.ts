@@ -7,7 +7,7 @@ import type {
   UpdateGuestRequest,
 } from "@superhive/protocol";
 import { localizeServerPayload, serverError } from "./server-text";
-import { localized, t } from "./i18n";
+import { getLocale, localized, t } from "./i18n";
 
 /** 访客会话令牌：兑换邀请后保存在本机，之后刷新、重连都靠它 */
 export const GUEST_TOKEN_KEY = "superhive.guest-token";
@@ -80,7 +80,7 @@ export function expiresSoon(expiresAt: string | null, now: number): boolean {
 export function formatDeadline(expiresAt: string | null): string {
   if (expiresAt === null) return t("永久有效");
   return t("{0} 到期", {
-    0: new Date(expiresAt).toLocaleString("zh-CN", {
+    0: new Date(expiresAt).toLocaleString(getLocale() === "zh-TW" ? "zh-TW" : "zh-CN", {
       month: "numeric",
       day: "numeric",
       hour: "2-digit",

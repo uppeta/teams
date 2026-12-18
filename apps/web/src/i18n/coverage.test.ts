@@ -4,7 +4,9 @@ import ts from "typescript";
 import { hardcodedPlurals } from "@superhive/protocol";
 import { describe, expect, it } from "vitest";
 import en from "./en.json";
-import { LOCALE_OPTIONS, setLocalePreference, t } from "./index";
+import zhTW from "./zh-TW.json";
+import simplified from "./simplified-chars.json";
+import { LOCALE_OPTIONS, setLocalePreference, systemLocale, t } from "./index";
 
 /**
  * 英文词表和界面文案对得上：
@@ -95,6 +97,68 @@ describe("English catalog", () => {
       if (placeholders(key).join() !== placeholders(value).join()) problems.push(`{n}: ${key}`);
     }
     expect(problems).toEqual([]);
+  });
+});
+
+/** 只有简体写法的字：繁体译文里出现就是漏转 */
+function simplifiedIn(text: string): string {
+  return [...new Set([...text].filter((char) => simplified.chars.includes(char)))].join("");
+}
+
+describe("Traditional Chinese catalog", () => {
+  const languageNames = new Set(LOCALE_OPTIONS.map((option) => option.label));
+  const traditional = zhTW as Record<string, string>;
+
+  it("has exactly the same keys as the English catalog", () => {
+    const keys = Object.keys(traditional);
+    expect(keys.filter((key) => !(key in catalog))).toEqual([]);
+    expect(Object.keys(catalog).filter((key) => !(key in traditional))).toEqual([]);
+  });
+
+  it("translates every t() literal and constant label", () => {
+    const missing = [...tKeys, ...literals]
+      .filter(([key]) => !(key in traditional) && !notUiText.has(key))
+      .map(([key, at]) => `${at}: ${key}`);
+    expect(missing).toEqual([]);
+  });
+
+  it("keeps every placeholder and leaves no Simplified characters or empty values", () => {
+    const problems: string[] = [];
+    const placeholders = (text: string) =>
+      [...new Set([...text.matchAll(/\{(\w+)(?:\|[^|{}]*\|[^|{}]*)?\}/g)].map((m) => m[1])),
+      ].sort();
+    for (const [key, value] of Object.entries(traditional)) {
+      if (!value.trim()) problems.push(`empty: ${key}`);
+      if (placeholders(key).join() !== placeholders(value).join()) problems.push(`{n}: ${key}`);
+      const leftover = languageNames.has(value) ? "" : simplifiedIn(value);
+      if (leftover) problems.push(`Simplified ${leftover}: ${key} => ${value}`);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it("follows the system language: Simplified for CN/SG/Hans, Traditional for other Chinese and the default", () => {
+    expect(systemLocale(["zh-CN"])).toBe("zh-CN");
+    expect(systemLocale(["zh-SG"])).toBe("zh-CN");
+    expect(systemLocale(["zh-Hans-CN"])).toBe("zh-CN");
+    expect(systemLocale(["zh-TW"])).toBe("zh-TW");
+    expect(systemLocale(["zh-HK"])).toBe("zh-TW");
+    expect(systemLocale(["zh-Hant"])).toBe("zh-TW");
+    expect(systemLocale(["zh"])).toBe("zh-TW");
+    expect(systemLocale(["en-US"])).toBe("en");
+    expect(systemLocale(["fr-FR", "zh-TW"])).toBe("zh-TW");
+    expect(systemLocale(["fr-FR"])).toBe("zh-TW");
+    expect(systemLocale([])).toBe("zh-TW");
+  });
+
+  it("offers the choice and translates through t()", () => {
+    expect(LOCALE_OPTIONS.map((option) => option.value)).toContain("zh-TW");
+    setLocalePreference("zh-TW");
+    try {
+      expect(t("设置")).toBe("設定");
+      expect(t("没有这个词条的原文")).toBe("没有这个词条的原文");
+    } finally {
+      setLocalePreference("zh-CN");
+    }
   });
 });
 

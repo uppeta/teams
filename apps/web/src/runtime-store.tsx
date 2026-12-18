@@ -61,7 +61,7 @@ type Provider = RuntimeOverview["providers"][number];
 const errorMessage = (reason: unknown) =>
   reason instanceof Error ? reason.message : String(reason);
 
-const local = (text: { zh: string; en: string }) => (getLocale() === "en" ? text.en : text.zh);
+const local = (text: { zh: string; en: string }) => (getLocale() === "en" ? text.en : t(text.zh));
 
 const CATEGORIES: Array<{ id: McpCatalogCategory | "all"; label: string }> = [
   { id: "all", label: "全部" },

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { isEnglishSingular } from "@superhive/protocol";
 import en from "./en.json";
+import zhTW from "./zh-TW.json";
 
 /**
  * 界面多语言：界面文案以中文原文作为 key（中文直接显示原文），其它语言在对应的 JSON 里按原文查译文；
@@ -9,27 +10,33 @@ import en from "./en.json";
 /** 占位符的值；null / undefined 显示为空（与 JSX 不渲染它们一致） */
 export type Params = Record<string, string | number | null | undefined>;
 
-export type Locale = "zh-CN" | "en";
+export type Locale = "zh-CN" | "zh-TW" | "en";
 export type LocalePreference = "system" | Locale;
 
 export const LOCALE_STORAGE_KEY = "superhive.locale";
 export const LOCALE_OPTIONS: Array<{ value: LocalePreference; label: string }> = [
   { value: "system", label: "跟随系统" },
   { value: "zh-CN", label: "简体中文" },
+  { value: "zh-TW", label: "繁體中文" },
   { value: "en", label: "English" },
 ];
 
-const catalogs: Record<Exclude<Locale, "zh-CN">, Record<string, string>> = { en };
+const catalogs: Record<Exclude<Locale, "zh-CN">, Record<string, string>> = {
+  en,
+  "zh-TW": zhTW,
+};
 
 export function systemLocale(languages: readonly string[] = navigatorLanguages()): Locale {
   // 测试按中文界面断言（jsdom 的系统语言是 en-US）
   if (import.meta.env?.MODE === "test" && languages === defaultLanguages) return "zh-CN";
   for (const language of languages) {
     const lower = language.toLowerCase();
-    if (lower.startsWith("zh")) return "zh-CN";
+    // 简体：zh-CN、zh-SG、zh-Hans*；其余的中文（zh-TW、zh-HK、zh-Hant*、纯 zh）按繁体
+    if (/^zh([-_](cn|sg|hans))/.test(lower)) return "zh-CN";
+    if (lower.startsWith("zh")) return "zh-TW";
     if (lower.startsWith("en")) return "en";
   }
-  return "zh-CN";
+  return "zh-TW";
 }
 
 let defaultLanguages: readonly string[] = [];
@@ -46,7 +53,9 @@ function navigatorLanguagesRaw(): readonly string[] {
 function readPreference(): LocalePreference {
   try {
     const stored = localStorage.getItem(LOCALE_STORAGE_KEY);
-    if (stored === "zh-CN" || stored === "en" || stored === "system") return stored;
+    if (stored === "zh-CN" || stored === "zh-TW" || stored === "en" || stored === "system") {
+      return stored;
+    }
   } catch {
     // 无法访问 localStorage 时按系统语言
   }
