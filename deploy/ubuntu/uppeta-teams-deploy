@@ -1,0 +1,90 @@
+#!/bin/sh
+# Uppeta Teams 在 Ubuntu（10.0.1.52）的部署腳本。以 root 執行，只由 uppeta-teams-ci-gate 經 sudo 呼叫。
+# 安裝位置：/usr/local/sbin/uppeta-teams-deploy（repo 外，改了要手動重裝，見 deploy/ubuntu/README.md）
+#   status            目前版本、上一版、/health 回報的版本
+#   deploy <版本>      自己到 GitHub Release 下載 superhive-<版本>.tgz 並核對 .sha256（不收 runner 送來的檔案）
+#                     → 安裝到 releases/v<版本> → 停服務、備份 hive.sqlite → 切換 → 啟動 → /health 版本比對，失敗退回原版
+#   rollback          切回上一版（不還原資料庫；備份在 /home/hive/.superhive/backups）
+set -eu
+BASE=/opt/uppeta-teams
+DATA=/home/hive/.superhive
+REPO=uppeta/teams
+SVC=uppeta-teams
+LOCK=/run/uppeta-teams-deploy.lock
+
+health_version() { curl -s -m 3 http://127.0.0.1:8787/health | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'; }
+wait_version() {
+  i=0
+  while [ "$i" -lt 45 ]; do
+    [ "$(health_version)" = "$1" ] && return 0
+    sleep 1; i=$((i + 1))
+  done
+  return 1
+}
+switch_to() {
+  systemctl stop "$SVC"
+  ln -sfn "$1" "$BASE/current"
+  systemctl start "$SVC"
+}
+
+case "${1:-}" in
+  status)
+    echo "current=$(readlink "$BASE/current")"
+    echo "previous=$(cat "$BASE/previous" 2>/dev/null || true)"
+    echo "health=$(health_version)"
+    ;;
+  deploy)
+    V="${2:-}"
+    echo "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+-uppeta\.[0-9]+$' || { echo "版本格式不對：$V" >&2; exit 2; }
+    exec 9>"$LOCK"
+    flock -n 9 || { echo "已有部署在跑" >&2; exit 3; }
+    R="$BASE/releases/v$V"
+    CUR=$(readlink "$BASE/current")
+    if [ "$CUR" = "$R" ]; then echo "已經是 $V"; exit 0; fi
+    TMP=$(mktemp -d)
+    trap 'rm -rf "$TMP"' EXIT
+    U="https://github.com/$REPO/releases/download/v$V"
+    curl -fsSL -m 180 -o "$TMP/p.tgz" "$U/superhive-$V.tgz"
+    curl -fsSL -m 30 -o "$TMP/p.sha256" "$U/superhive-$V.tgz.sha256"
+    WANT=$(cut -c1-64 "$TMP/p.sha256")
+    GOT=$(sha256sum "$TMP/p.tgz" | cut -c1-64)
+    [ "$WANT" = "$GOT" ] || { echo "sha256 不符" >&2; exit 4; }
+    rm -rf "$R.tmp"
+    mkdir -p "$R.tmp"
+    (cd "$R.tmp" && npm install --no-audit --no-fund --omit=dev "$TMP/p.tgz" >"$TMP/npm.log" 2>&1) || { tail -30 "$TMP/npm.log" >&2; rm -rf "$R.tmp"; exit 5; }
+    rm -rf "$R"
+    mv "$R.tmp" "$R"
+    STAMP=$(date +%Y%m%d-%H%M%S)
+    systemctl stop "$SVC"
+    mkdir -p "$DATA/backups"
+    for f in hive.sqlite hive.sqlite-wal hive.sqlite-shm; do
+      if [ -f "$DATA/$f" ]; then cp -a "$DATA/$f" "$DATA/backups/$f.$STAMP"; fi
+    done
+    ln -sfn "$R" "$BASE/current"
+    systemctl start "$SVC"
+    if wait_version "$V"; then
+      echo "$CUR" >"$BASE/previous"
+      ls -1t "$DATA"/backups/hive.sqlite.* 2>/dev/null | tail -n +11 | xargs -r rm -f
+      echo "deployed $V (prev $CUR, backup $STAMP)"
+      exit 0
+    fi
+    echo "健康檢查沒過，退回 $CUR" >&2
+    journalctl -u "$SVC" --no-pager -n 20 >&2 || true
+    switch_to "$CUR"
+    exit 6
+    ;;
+  rollback)
+    exec 9>"$LOCK"
+    flock -n 9 || { echo "已有部署在跑" >&2; exit 3; }
+    P=$(cat "$BASE/previous" 2>/dev/null || true)
+    [ -n "$P" ] && [ -d "$P" ] || { echo "沒有上一版" >&2; exit 2; }
+    CUR=$(readlink "$BASE/current")
+    switch_to "$P"
+    echo "$CUR" >"$BASE/previous"
+    echo "rolled back to $P"
+    ;;
+  *)
+    echo "用法：status | deploy <版本> | rollback" >&2
+    exit 2
+    ;;
+esac
