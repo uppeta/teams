@@ -724,7 +724,7 @@ describe("sidebar user menu", () => {
       <RoomSidebar {...props({ userMenuOpen: true, setUserMenuOpen, setMobilePanel })} />,
     );
     const download = screen.getByRole("menuitem", { name: /下载客户端/ });
-    expect(DESKTOP_DOWNLOAD_URL).toBe("https://github.com/wangrongding/SuperHive/releases/latest");
+    expect(DESKTOP_DOWNLOAD_URL).toBe("https://github.com/uppeta/teams/releases/latest");
     expect(download.getAttribute("href")).toBe(DESKTOP_DOWNLOAD_URL);
     expect(download.getAttribute("target")).toBe("_blank");
     expect(download.getAttribute("rel")).toBe("noreferrer");

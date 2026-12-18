@@ -13,6 +13,7 @@ import {
   writeFileSync,
   writeSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
@@ -24,7 +25,16 @@ import {
   type ServiceState,
 } from "./service.js";
 import { handoverBlocker, readLocalAgents, waitForIdle } from "./restart-handover.js";
-import { checkLatest, detectInstall, refreshLatest, upgradeCommand } from "./update.js";
+import {
+  checkLatest,
+  detectInstall,
+  downloadVerifiedTarball,
+  fetchLatestRelease,
+  refreshLatest,
+  RELEASES_URL_PREFIX,
+  tgzAssetName,
+  upgradeCommand,
+} from "./update.js";
 import { recordCliTelemetry } from "./telemetry-command.js";
 import type { TelemetryUpdateFailure } from "./telemetry-core.js";
 
@@ -106,6 +116,18 @@ function writableDirectory(directory: string): boolean {
   }
 }
 
+/** 手动更新用的命令：直接从 Release 的安装包地址装（地址由版本号推出，和 update.ts 的资产命名一致） */
+function manualInstallCommand(
+  install: ReturnType<typeof detectInstall>,
+  latest: string | undefined,
+) {
+  const spec = latest
+    ? `${RELEASES_URL_PREFIX}download/v${latest}/${tgzAssetName(latest)}`
+    : `${RELEASES_URL_PREFIX}latest`;
+  if (install.kind === "npx") return `npm install -g ${spec}`;
+  return upgradeCommand(install, { spec })?.display ?? `npm install -g ${spec}`;
+}
+
 export async function inspectWebUpdate(context: Context, options: { refresh?: boolean } = {}) {
   const install = detectInstall(context.packageRoot);
   const state = readServiceState(context.dataDir);
@@ -160,17 +182,15 @@ export async function inspectWebUpdate(context: Context, options: { refresh?: bo
     latest: latest ?? null,
     // 说明摘要由 Server 补（apps/server/src/release-notes.ts，和桌面端、更新后的卡片同一套解析）
     notes: [],
-    releaseUrl: latest ? `https://github.com/wangrongding/SuperHive/releases/tag/v${latest}` : null,
+    releaseUrl: latest ? `${RELEASES_URL_PREFIX}tag/v${latest}` : null,
     canUpdate: blocker === null,
     blocker,
     manualCommand:
       install.kind === "source"
         ? "git pull && pnpm build"
-        : install.kind === "npx"
-          ? `npx superhive@latest restart${dataArg}`
-          : blocker === "external"
-            ? `${upgradeCommand(install)?.display ?? "npm install -g superhive@latest"}\n# Restart with your service manager`
-            : `hive update${dataArg}`,
+        : install.kind === "npx" || blocker === "external"
+          ? `${manualInstallCommand(install, latest)}\n# Restart with your service manager`
+          : `hive update${dataArg}`,
     busyAgents: readLocalAgents(path.join(context.dataDir, "hive.sqlite"))?.busy ?? [],
     canHandover,
     ...(checked.failed ? { checkFailed: true } : {}),
@@ -237,6 +257,7 @@ async function performUpdate(context: Context, job: Job, choice: string | undefi
   const lock = path.join(context.dataDir, "web-update.lock");
   const logFd = openSync(path.join(context.dataDir, "web-update.log"), "a", 0o600);
   let staging: string | undefined;
+  let downloads: string | undefined;
   const phase = (value: Job["phase"]) => {
     job.phase = value;
     saveJob(context.dataDir, job);
@@ -254,7 +275,12 @@ async function performUpdate(context: Context, job: Job, choice: string | undefi
       throw new Error("Update eligibility changed; check the version again");
     step = "install_failed";
     staging = mkdtempSync(path.join(path.dirname(context.packageRoot), ".superhive-update-"));
-    const command = upgradeCommand({ kind: "npm", prefix: staging }, { version: job.target })!;
+    downloads = mkdtempSync(path.join(tmpdir(), "superhive-update-dl-"));
+    const release = await fetchLatestRelease(30_000);
+    if (!release || release.version !== job.target)
+      throw new Error("The release to install is no longer the confirmed version");
+    const tarball = await downloadVerifiedTarball(release, downloads);
+    const command = upgradeCommand({ kind: "npm", prefix: staging }, { spec: tarball })!;
     const npmCli = path.join(path.dirname(process.execPath), "node_modules/npm/bin/npm-cli.js");
     await runChecked(
       existsSync(npmCli) ? process.execPath : command.file,
@@ -348,6 +374,7 @@ async function performUpdate(context: Context, job: Job, choice: string | undefi
   } finally {
     closeSync(logFd);
     if (staging) rmSync(staging, { recursive: true, force: true });
+    if (downloads) rmSync(downloads, { recursive: true, force: true });
     if (existsSync(lock) && readFileSync(lock, "utf8") === job.id) rmSync(lock, { force: true });
   }
 }

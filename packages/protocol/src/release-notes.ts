@@ -6,7 +6,7 @@
  * 网页按界面语言取一半（apps/web/src/desktop-update.tsx 的 noteForLocale）。
  */
 
-export const RELEASE_REPO = { owner: "wangrongding", name: "SuperHive" } as const;
+export const RELEASE_REPO = { owner: "uppeta", name: "teams" } as const;
 const RELEASES_PAGE = `https://github.com/${RELEASE_REPO.owner}/${RELEASE_REPO.name}/releases`;
 
 /** 说明摘要最多几条、每条多长：只是提示，完整说明点「完整发布说明」去看 */

@@ -10,7 +10,7 @@ const info: NpmUpdateInfo = {
   current: "0.4.8",
   latest: "0.4.9",
   notes: ["Fixes"],
-  releaseUrl: "https://github.com/wangrongding/SuperHive/releases/tag/v0.4.9",
+  releaseUrl: "https://github.com/uppeta/teams/releases/tag/v0.4.9",
   canUpdate: true,
   blocker: null,
   manualCommand: "hive update",
