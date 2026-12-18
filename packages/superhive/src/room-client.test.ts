@@ -58,6 +58,24 @@ describe("RoomClient", () => {
     ]);
   });
 
+  it("keeps the server URL's path prefix when asking for the rules", async () => {
+    const fetchMock = vi.fn(async () => new Response("rules"));
+    vi.stubGlobal("fetch", fetchMock);
+    client = new RoomClient(
+      {
+        serverUrl: "https://proxy.test/hive",
+        roomId: "general",
+        username: "test-agent",
+        token: "test-token",
+      },
+      { onSnapshot: () => undefined, onMention: () => undefined, onError: () => undefined },
+    );
+    await client.fetchInstructions();
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toBe(
+      "https://proxy.test/hive/agent.md?lang=zh-TW",
+    );
+  });
+
   it("reads a receipt result at its exact sequence without truncating the content", async () => {
     const message = {
       id: "00000000-0000-4000-8000-000000000001",

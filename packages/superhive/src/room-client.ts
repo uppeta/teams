@@ -299,9 +299,10 @@ export class RoomClient {
 
   /** 服务器的 Agent 规则；lang 是房间语言，服务端据此回繁体或简体版（旧 Server 不认这个参数，照旧回简体） */
   async fetchInstructions(lang: RoomLang = DEFAULT_ROOM_LANG): Promise<string> {
-    const url = new URL("/agent.md", this.options.serverUrl);
-    url.searchParams.set("lang", lang);
-    const response = await fetch(url);
+    // 和其他请求一样直接拼在 serverUrl 后面：serverUrl 可能带路径前缀，new URL("/agent.md", …) 会把前缀吃掉
+    const response = await fetch(
+      `${this.options.serverUrl}/agent.md?lang=${encodeURIComponent(lang)}`,
+    );
     if (!response.ok) throw new Error(`无法获取服务器 Agent 规则 (${response.status})`);
     return response.text();
   }
