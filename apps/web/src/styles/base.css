@@ -306,18 +306,15 @@ kbd {
 .hive-logo svg {
   width: 100%;
   height: 100%;
-  stroke: currentColor;
-  stroke-width: 2.4;
-  stroke-linejoin: round;
 }
 
-.hive-logo svg path:nth-child(2) {
-  opacity: 0.45;
+/* uppeta 標誌：品牌藍底板＋白色「u」，深淺色主題都用同一組顏色 */
+.hive-logo-tile {
+  fill: #124168;
 }
 
-.hive-logo svg circle {
-  fill: currentColor;
-  stroke: none;
+.hive-logo-mark {
+  fill: #ffffff;
 }
 
 /* 头像：人类按名字散列色相，Agent 统一中性底色 */

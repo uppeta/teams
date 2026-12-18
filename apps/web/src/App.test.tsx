@@ -1850,7 +1850,7 @@ describe("App mention autocomplete", () => {
     localStorage.setItem("superhive.username", "SavedUser");
     render(<App />);
 
-    expect(screen.queryByText("进入 SuperHive")).toBeNull();
+    expect(screen.queryByText("进入 Uppeta Teams")).toBeNull();
     await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
     const socket = FakeWebSocket.instances[0]!;
     act(() => socket.open());
@@ -1873,7 +1873,7 @@ describe("App mention autocomplete", () => {
     await user.click(screen.getByRole("button", { name: "用户菜单" }));
     await user.click(screen.getByRole("menuitem", { name: /退出/ }));
     expect(localStorage.getItem("superhive.username")).toBeNull();
-    expect(screen.getByText("进入 SuperHive")).toBeTruthy();
+    expect(screen.getByText("进入 Uppeta Teams")).toBeTruthy();
   });
 
   it("focuses the username field and explains invalid names inline before joining", async () => {

@@ -366,10 +366,13 @@ export function ThemeSwitcher({
 export function HiveLogo({ compact = false }: { compact?: boolean }) {
   return (
     <span className={`hive-logo ${compact ? "compact" : ""}`} aria-hidden="true">
-      <svg viewBox="0 0 48 48" width="40" height="40" fill="none">
-        <path d="m24 3 18 10.5v21L24 45 6 34.5v-21L24 3Z" />
-        <path d="m24 12 10 6v12l-10 6-10-6V18l10-6Z" />
-        <circle cx="24" cy="24" r="2.75" />
+      <svg viewBox="0 0 48 48" width="40" height="40">
+        <rect className="hive-logo-tile" width="48" height="48" rx="11" />
+        <path
+          className="hive-logo-mark"
+          transform="translate(11.16 5.54) scale(0.532)"
+          d="M38.71,35a20.15,20.15,0,0,1-1,6.32,17.77,17.77,0,0,1-2.89,5.49,14.42,14.42,0,0,1-4.59,3.9,13.77,13.77,0,0,1-6.13,1.58A19.43,19.43,0,0,1,18,51.22a12.74,12.74,0,0,1-4.54-2.75,11.8,11.8,0,0,1-2.84-4.29,16.15,16.15,0,0,1-1-5.76v-30H0v30a24.7,24.7,0,0,0,1.71,9.29,19.94,19.94,0,0,0,4.88,7.12C10.9,58.85,17,61,24.15,61a20.47,20.47,0,0,0,14.56-6.35V61h9.57V31.6c0-.21,0-.43,0-.65V8.37H38.71Z"
+        />
       </svg>
     </span>
   );

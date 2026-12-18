@@ -317,7 +317,7 @@ export function RoomSidebar({
       <div className="sidebar-header">
         <div className="brand">
           <HiveLogo compact />
-          <strong>SuperHive</strong>
+          <strong>Uppeta Teams</strong>
         </div>
         <Tooltip
           content={

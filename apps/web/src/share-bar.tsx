@@ -263,7 +263,7 @@ export function ShareBar({
             })}
             <footer className="share-card-footer">
               <span>{t("导出于 {0}", { 0: formatShareTimestamp(new Date().toISOString()) })}</span>
-              <span>SuperHive</span>
+              <span>Uppeta Teams</span>
             </footer>
           </div>
         </div>
