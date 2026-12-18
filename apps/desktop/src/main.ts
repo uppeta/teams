@@ -228,7 +228,7 @@ import { createWhatsNew } from "./whats-new.js";
 
 const CLI_FLAG = "--superhive-cli";
 const DOCS_URL = "https://superhive.dev/";
-const ISSUES_URL = "https://github.com/wangrongding/SuperHive/issues";
+const ISSUES_URL = `https://github.com/${RELEASE_REPO.owner}/${RELEASE_REPO.name}/issues`;
 const RELEASES_URL = `https://github.com/${RELEASE_REPO.owner}/${RELEASE_REPO.name}/releases/`;
 /** 启动后等一会儿再查新版，不和本机 Hive 启动、网页加载抢 */
 const UPDATE_FIRST_CHECK_DELAY_MS = 20_000;

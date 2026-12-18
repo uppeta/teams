@@ -23,7 +23,7 @@ import {
 // 发布说明的解析和 Server（更新后的「已更新到 x」卡片、网页版更新弹窗）共用一份
 export { summarizeNotes };
 
-export const RELEASE_REPO = { owner: "wangrongding", name: "SuperHive" } as const;
+export const RELEASE_REPO = { owner: "uppeta", name: "teams" } as const;
 export const LATEST_RELEASE_API = `https://api.github.com/repos/${RELEASE_REPO.owner}/${RELEASE_REPO.name}/releases/latest`;
 /** 网页上的 Release：被 API 限流时从这里查，不占 API 的匿名限额 */
 const RELEASES_PAGE = `https://github.com/${RELEASE_REPO.owner}/${RELEASE_REPO.name}/releases`;
@@ -58,6 +58,18 @@ export function compareVersions(a: string, b: string): number {
   for (let i = 0; i < 3; i += 1) {
     const diff = left.core[i]! - right.core[i]!;
     if (diff !== 0) return Math.sign(diff);
+  }
+  // -uppeta.<n> 是我们在上游版本上的修订号：比同号上游正式版新，n 越大越新；其他预发布后缀仍比正式版旧
+  const fork = (pre: string[]) =>
+    pre.length === 2 && pre[0] === "uppeta" && /^\d+$/.test(pre[1]!) ? Number(pre[1]) : undefined;
+  const leftFork = fork(left.pre);
+  const rightFork = fork(right.pre);
+  if (leftFork !== undefined || rightFork !== undefined) {
+    const rank = (pre: string[], forkNumber: number | undefined) =>
+      forkNumber !== undefined ? forkNumber : pre.length ? -1 : 0;
+    const diff = rank(left.pre, leftFork) - rank(right.pre, rightFork);
+    if (diff !== 0) return Math.sign(diff);
+    if (leftFork !== undefined && rightFork !== undefined) return 0;
   }
   // 1.0.0-beta < 1.0.0
   if (!left.pre.length && !right.pre.length) return 0;

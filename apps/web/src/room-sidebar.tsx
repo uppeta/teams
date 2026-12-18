@@ -66,7 +66,7 @@ import { Pressable } from "./pressable";
 import { UnseenDoneMark, isUnseenDoneClick, unseenDoneTitle } from "./unseen-done";
 
 /** 浏览器里「下载客户端」指向的地方：GitHub Releases 最新版（有 Windows 安装包和 macOS dmg） */
-export const DESKTOP_DOWNLOAD_URL = "https://github.com/wangrongding/SuperHive/releases/latest";
+export const DESKTOP_DOWNLOAD_URL = "https://github.com/uppeta/teams/releases/latest";
 
 /** 分组的右键菜单（和「⋯」）要用到的：组在置顶顺序里的写法、组里的房间、折叠没有和折叠开关 */
 export type RoomGroupMenuTarget = {

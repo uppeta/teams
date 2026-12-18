@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -7,8 +8,14 @@ import {
   checkLatest,
   compareVersions,
   detectInstall,
+  downloadVerifiedTarball,
+  fetchLatestRelease,
   fetchLatestVersion,
-  npmRegistry,
+  isAllowedReleaseUrl,
+  parseRelease,
+  parseSha256,
+  sha256AssetName,
+  tgzAssetName,
   npxInstallNotice,
   refreshLatest,
   shouldCheckForUpdate,
@@ -56,9 +63,12 @@ describe("detectInstall", () => {
 
 describe("upgradeCommand", () => {
   it("pins web updates to the confirmed version and preserves the data directory", () => {
-    expect(upgradeCommand({ kind: "npm", prefix: "/stage" }, { version: "0.4.9" })?.args).toContain(
-      "superhive@0.4.9",
-    );
+    expect(
+      upgradeCommand(
+        { kind: "npm", prefix: "/stage" },
+        { spec: "/tmp/superhive-0.9.9-uppeta.1.tgz" },
+      )?.args,
+    ).toContain("/tmp/superhive-0.9.9-uppeta.1.tgz");
     expect(restartArgsFor({ wait: true, "data-dir": "/isolated" })).toEqual([
       "restart",
       "--wait",
@@ -69,7 +79,12 @@ describe("upgradeCommand", () => {
   it("npm 用 node 旁边的 npm 并锁定原来的全局目录", () => {
     const command = upgradeCommand(
       { kind: "npm", prefix: "/Users/a/my npm" },
-      { execPath: "/opt/node/bin/node", platform: "darwin", exists: () => true },
+      {
+        execPath: "/opt/node/bin/node",
+        platform: "darwin",
+        exists: () => true,
+        spec: "/tmp/superhive-0.9.9-uppeta.1.tgz",
+      },
     );
     expect(command?.file).toBe("/opt/node/bin/npm");
     expect(command?.args).toEqual([
@@ -77,10 +92,10 @@ describe("upgradeCommand", () => {
       "-g",
       "--prefix",
       "/Users/a/my npm",
-      "superhive@latest",
+      "/tmp/superhive-0.9.9-uppeta.1.tgz",
     ]);
     expect(command?.display).toBe(
-      "/opt/node/bin/npm install -g --prefix '/Users/a/my npm' superhive@latest",
+      "/opt/node/bin/npm install -g --prefix '/Users/a/my npm' /tmp/superhive-0.9.9-uppeta.1.tgz",
     );
   });
 
@@ -91,11 +106,12 @@ describe("upgradeCommand", () => {
         { platform: "darwin", exists: () => false },
       )?.file,
     ).toBe("npm");
-    expect(upgradeCommand({ kind: "pnpm" }, { platform: "darwin" })?.display).toBe(
-      "pnpm add -g superhive@latest",
+    const spec = "/tmp/superhive-0.9.9-uppeta.1.tgz";
+    expect(upgradeCommand({ kind: "pnpm" }, { platform: "darwin", spec })?.display).toBe(
+      `pnpm add -g ${spec}`,
     );
-    expect(upgradeCommand({ kind: "bun" })?.display).toBe("bun add -g superhive@latest");
-    expect(upgradeCommand({ kind: "yarn" })?.display).toBe("yarn global add superhive@latest");
+    expect(upgradeCommand({ kind: "bun" }, { spec })?.display).toBe(`bun add -g ${spec}`);
+    expect(upgradeCommand({ kind: "yarn" }, { spec })?.display).toBe(`yarn global add ${spec}`);
     expect(upgradeCommand({ kind: "npx" })).toBeUndefined();
     expect(upgradeCommand({ kind: "source" })).toBeUndefined();
   });
@@ -108,38 +124,140 @@ describe("compareVersions", () => {
     expect(compareVersions("1.0.0-beta.1", "1.0.0")).toBeLessThan(0);
     expect(compareVersions("0.4.0", "v0.3.9")).toBeGreaterThan(0);
   });
-});
-
-describe("npmRegistry", () => {
-  it("环境变量 > ~/.npmrc > 官方源", () => {
-    const home = mkdtempSync(path.join(tmpdir(), "hive-npmrc-"));
-    expect(npmRegistry({}, home)).toBe("https://registry.npmjs.org/");
-    writeFileSync(
-      path.join(home, ".npmrc"),
-      "fund=false\nregistry=https://registry.npmmirror.com\n",
-    );
-    expect(npmRegistry({}, home)).toBe("https://registry.npmmirror.com/");
-    expect(npmRegistry({ npm_config_registry: "https://r.example.com/npm/" }, home)).toBe(
-      "https://r.example.com/npm/",
-    );
+  it("-uppeta.<n> 修订比同号上游版新，n 越大越新，升上游号后仍更新", () => {
+    expect(compareVersions("0.9.9-uppeta.1", "0.9.9")).toBeGreaterThan(0);
+    expect(compareVersions("0.9.9", "0.9.9-uppeta.1")).toBeLessThan(0);
+    expect(compareVersions("0.9.9-uppeta.2", "0.9.9-uppeta.1")).toBeGreaterThan(0);
+    expect(compareVersions("0.9.9-uppeta.10", "0.9.9-uppeta.9")).toBeGreaterThan(0);
+    expect(compareVersions("0.9.9-uppeta.1", "0.9.9-uppeta.1")).toBe(0);
+    expect(compareVersions("0.9.10-uppeta.1", "0.9.9-uppeta.7")).toBeGreaterThan(0);
+    expect(compareVersions("0.9.9-uppeta.1", "0.9.9-beta.1")).toBeGreaterThan(0);
   });
 });
 
-describe("fetchLatestVersion", () => {
-  it("读 dist-tags 的 latest，出错或格式不对返回 undefined", async () => {
-    const ok = vi.fn(async () => Response.json({ latest: "0.4.0", next: "0.5.0-beta.1" }));
-    await expect(
-      fetchLatestVersion(100, { registry: "https://r.example.com/npm/", fetchImpl: ok }),
-    ).resolves.toBe("0.4.0");
-    expect(String((ok.mock.calls[0] as unknown[])[0])).toBe(
-      "https://r.example.com/npm/-/package/superhive/dist-tags",
+const V = "0.9.9-uppeta.1";
+const BASE = "https://github.com/uppeta/teams/releases/download/v" + V + "/";
+const releaseBody = (overrides: Record<string, unknown> = {}) => ({
+  tag_name: `v${V}`,
+  draft: false,
+  prerelease: false,
+  assets: [
+    { name: tgzAssetName(V), browser_download_url: BASE + tgzAssetName(V) },
+    { name: sha256AssetName(V), browser_download_url: BASE + sha256AssetName(V) },
+  ],
+  ...overrides,
+});
+
+describe("isAllowedReleaseUrl", () => {
+  it("只放行 uppeta/teams 的 Releases", () => {
+    expect(isAllowedReleaseUrl(BASE + "x.tgz")).toBe(true);
+    expect(isAllowedReleaseUrl("https://github.com/uppeta/teams/releases/tag/v1.0.0")).toBe(true);
+    expect(
+      isAllowedReleaseUrl("https://github.com/wangrongding/SuperHive/releases/download/v1/x.tgz"),
+    ).toBe(false);
+    expect(
+      isAllowedReleaseUrl("https://github.com/uppeta/teams-evil/releases/download/v1/x.tgz"),
+    ).toBe(false);
+    expect(isAllowedReleaseUrl("https://github.com/uppeta/teams/issues/1")).toBe(false);
+    expect(isAllowedReleaseUrl("http://github.com/uppeta/teams/releases/x")).toBe(false);
+    expect(isAllowedReleaseUrl("https://github.com.evil.com/uppeta/teams/releases/x")).toBe(false);
+    expect(isAllowedReleaseUrl("https://registry.npmjs.org/superhive/-/superhive-0.9.9.tgz")).toBe(
+      false,
     );
+    expect(isAllowedReleaseUrl("https://github.com/uppeta/teams/releases/..%2f..%2fx")).toBe(false);
+  });
+});
+
+describe("parseRelease / fetchLatestRelease / fetchLatestVersion", () => {
+  it("读最新 Release 的版本号和两个资产", async () => {
+    const ok = vi.fn(async () => Response.json(releaseBody()));
+    await expect(fetchLatestVersion(100, { fetchImpl: ok })).resolves.toBe(V);
+    expect(String((ok.mock.calls[0] as unknown[])[0])).toBe(
+      "https://api.github.com/repos/uppeta/teams/releases/latest",
+    );
+    await expect(fetchLatestRelease(100, { fetchImpl: ok })).resolves.toEqual({
+      version: V,
+      tgzUrl: BASE + tgzAssetName(V),
+      sha256Url: BASE + sha256AssetName(V),
+      pageUrl: "https://github.com/uppeta/teams/releases/tag/v" + V,
+    });
+  });
+  it("找不到资产、地址不在白名单、预发布、格式不对都安静返回 undefined", async () => {
+    const quiet = async (body: unknown, status = 200) =>
+      fetchLatestVersion(100, { fetchImpl: vi.fn(async () => Response.json(body, { status })) });
+    await expect(quiet(releaseBody({ assets: [] }))).resolves.toBeUndefined();
+    await expect(
+      quiet(
+        releaseBody({
+          assets: [{ name: tgzAssetName(V), browser_download_url: BASE + tgzAssetName(V) }],
+        }),
+      ),
+    ).resolves.toBeUndefined();
+    await expect(
+      quiet(
+        releaseBody({
+          assets: [
+            {
+              name: tgzAssetName(V),
+              browser_download_url:
+                "https://github.com/wangrongding/SuperHive/releases/download/v1/x.tgz",
+            },
+            { name: sha256AssetName(V), browser_download_url: BASE + sha256AssetName(V) },
+          ],
+        }),
+      ),
+    ).resolves.toBeUndefined();
+    await expect(quiet(releaseBody({ prerelease: true }))).resolves.toBeUndefined();
+    await expect(quiet(releaseBody({ tag_name: "<script>" }))).resolves.toBeUndefined();
+    await expect(quiet({ message: "rate limited" }, 403)).resolves.toBeUndefined();
+    expect(parseRelease(null)).toBeUndefined();
     const broken = vi.fn(async () => {
       throw new Error("offline");
     });
     await expect(fetchLatestVersion(100, { fetchImpl: broken })).resolves.toBeUndefined();
-    const weird = vi.fn(async () => Response.json({ latest: "<script>" }));
-    await expect(fetchLatestVersion(100, { fetchImpl: weird })).resolves.toBeUndefined();
+  });
+});
+
+describe("downloadVerifiedTarball", () => {
+  const release = {
+    version: V,
+    tgzUrl: BASE + tgzAssetName(V),
+    sha256Url: BASE + sha256AssetName(V),
+    pageUrl: "https://github.com/uppeta/teams/releases/tag/v" + V,
+  };
+  const data = Buffer.from("pretend tarball");
+  const digest = createHash("sha256").update(data).digest("hex");
+  const fetchWith = (sum: string) =>
+    vi.fn(async (url: string | URL | Request) =>
+      String(url).endsWith(".sha256")
+        ? new Response(`${sum}  ${tgzAssetName(V)}\n`)
+        : new Response(new Uint8Array(data)),
+    ) as unknown as typeof fetch;
+  it("sha256 对得上才落盘", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "hive-dl-"));
+    const file = await downloadVerifiedTarball(release, dir, { fetchImpl: fetchWith(digest) });
+    expect(file).toBe(path.join(dir, tgzAssetName(V)));
+    expect(readFileSync(file)).toEqual(data);
+  });
+  it("sha256 不符、地址不在白名单都抛错且不落盘", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "hive-dl-"));
+    await expect(
+      downloadVerifiedTarball(release, dir, { fetchImpl: fetchWith("0".repeat(64)) }),
+    ).rejects.toThrow(/sha256/);
+    await expect(
+      downloadVerifiedTarball(
+        { ...release, tgzUrl: "https://registry.npmjs.org/superhive/-/x.tgz" },
+        dir,
+        {
+          fetchImpl: fetchWith(digest),
+        },
+      ),
+    ).rejects.toThrow(/Releases/);
+    expect(() => readFileSync(path.join(dir, tgzAssetName(V)))).toThrow();
+  });
+  it("parseSha256 认 sha256sum 格式", () => {
+    expect(parseSha256(`${"A".repeat(64)}  f.tgz`)).toBe("a".repeat(64));
+    expect(parseSha256("nope")).toBeUndefined();
   });
 });
 
@@ -213,7 +331,7 @@ describe("shouldCheckForUpdate / updateNotice", () => {
       "hive update",
     );
     expect(updateNotice("0.3.1", "0.4.0", { kind: "npx" })).toContain(
-      "npx superhive@latest restart",
+      "https://github.com/uppeta/teams/releases/",
     );
     expect(updateNotice("0.3.1", "0.4.0", { kind: "source" })).toContain("git pull");
   });
@@ -221,12 +339,12 @@ describe("shouldCheckForUpdate / updateNotice", () => {
   it("npx 里跑的每个版本只提一次全局安装，记在数据目录里；别的安装方式不提", () => {
     const file = path.join(mkdtempSync(path.join(tmpdir(), "hive-npx-notice-")), "npx-notice.json");
     const notice = npxInstallNotice({ kind: "npx" }, { file, version: "0.9.1" });
-    expect(notice).toContain("npm i -g superhive");
+    expect(notice).toContain("npm install -g <tgz>");
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ version: "0.9.1" });
     expect(npxInstallNotice({ kind: "npx" }, { file, version: "0.9.1" })).toBeUndefined();
     // 升了一版（npx superhive@latest 拉到新的）再提一次
     expect(npxInstallNotice({ kind: "npx" }, { file, version: "0.9.2" })).toContain(
-      "npm i -g superhive",
+      "npm install -g <tgz>",
     );
     expect(
       npxInstallNotice({ kind: "npm", prefix: "/usr/local" }, { file, version: "0.9.2" }),

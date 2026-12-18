@@ -63,7 +63,7 @@ function setup(options: Setup = {}) {
       return Response.json({
         version,
         notes: value,
-        releaseUrl: `https://github.com/wangrongding/SuperHive/releases/tag/v${version}`,
+        releaseUrl: `https://github.com/uppeta/teams/releases/tag/v${version}`,
       });
     }
     return Response.json({ update: null });
@@ -132,7 +132,7 @@ describe("更新后右下角的「已更新到 x」", () => {
     expect(screen.getByText("修了几处")).toBeTruthy();
     const link = screen.getByRole("link", { name: "看完整说明" });
     expect(link.getAttribute("href")).toBe(
-      "https://github.com/wangrongding/SuperHive/releases/tag/v0.9.8",
+      "https://github.com/uppeta/teams/releases/tag/v0.9.8",
     );
     expect(link.getAttribute("target")).toBe("_blank");
     // 展开看过一次就算看过：记在 Hive 上，这台设备也记一份；卡片还在，等人自己关

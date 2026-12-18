@@ -25,7 +25,7 @@ import {
   type UpdateFetch,
 } from "./update-check.js";
 
-const BASE = "https://github.com/wangrongding/SuperHive/releases";
+const BASE = "https://github.com/uppeta/teams/releases";
 
 function release(version: string, extra: Record<string, unknown> = {}) {
   return {
@@ -105,6 +105,13 @@ function setup(options: {
 describe("compareVersions", () => {
   it("按数字逐段比较，前缀 v 不影响", () => {
     expect(compareVersions("0.4.8", "0.4.7")).toBe(1);
+    // 0.4.8-uppeta.<n> 是 0.4.8 之后的修订，n 越大越新
+    expect(compareVersions("0.4.8-uppeta.1", "0.4.8")).toBe(1);
+    expect(compareVersions("0.4.8", "0.4.8-uppeta.1")).toBe(-1);
+    expect(compareVersions("0.4.8-uppeta.10", "0.4.8-uppeta.9")).toBe(1);
+    expect(compareVersions("0.4.8-uppeta.2", "0.4.8-uppeta.2")).toBe(0);
+    expect(compareVersions("0.4.9-uppeta.1", "0.4.8-uppeta.5")).toBe(1);
+    expect(compareVersions("0.4.8-uppeta.1", "0.4.8-beta.1")).toBe(1);
     expect(compareVersions("v0.4.10", "0.4.9")).toBe(1);
     expect(compareVersions("0.10.0", "0.9.9")).toBe(1);
     expect(compareVersions("1.0.0", "v1.0.0")).toBe(0);
@@ -133,16 +140,18 @@ describe("isAllowedReleaseUrl", () => {
   });
 
   it.each([
-    "http://github.com/wangrongding/SuperHive/releases/tag/v1.0.0",
-    "https://github.com.evil.com/wangrongding/SuperHive/releases/tag/v1.0.0",
-    "https://evil.com/wangrongding/SuperHive/releases/tag/v1.0.0",
+    "http://github.com/uppeta/teams/releases/tag/v1.0.0",
+    "https://github.com.evil.com/uppeta/teams/releases/tag/v1.0.0",
+    "https://evil.com/uppeta/teams/releases/tag/v1.0.0",
     "https://github.com/someone/SuperHive/releases/tag/v1.0.0",
-    "https://github.com/wangrongding/SuperHive/issues/1",
-    "https://github.com/wangrongding/SuperHive/releases/../../../evil/repo",
-    "https://github.com/wangrongding/SuperHive/releases%2F..%2F..%2Fevil",
-    "https://github.com/wangrongding/SuperHive/releases/download/v1/a%2F..%2Fb",
-    "https://user:pass@github.com/wangrongding/SuperHive/releases/tag/v1",
-    "https://github.com:8443/wangrongding/SuperHive/releases/tag/v1",
+    "https://github.com/wangrongding/SuperHive/releases/tag/v1.0.0",
+    "https://github.com/uppeta/teams-evil/releases/tag/v1.0.0",
+    "https://github.com/uppeta/teams/issues/1",
+    "https://github.com/uppeta/teams/releases/../../../evil/repo",
+    "https://github.com/uppeta/teams/releases%2F..%2F..%2Fevil",
+    "https://github.com/uppeta/teams/releases/download/v1/a%2F..%2Fb",
+    "https://user:pass@github.com/uppeta/teams/releases/tag/v1",
+    "https://github.com:8443/uppeta/teams/releases/tag/v1",
     "file:///etc/passwd",
     "javascript:alert(1)",
     "",
@@ -647,8 +656,8 @@ describe("被 GitHub 限流", () => {
       `<clipboard-copy aria-label="Copy to clipboard digest for RELEASES" value="sha256:${SHA_B}"></clipboard-copy>`,
       // 别的 Release、跑出下载目录的、源码包
       listingItem("v0.6.1", "SuperHive-0.6.1-arm64.dmg", SHA_B),
-      `<a href="/wangrongding/SuperHive/releases/download/v0.7.0/../../x" rel="nofollow">x</a>`,
-      `<a href="/wangrongding/SuperHive/archive/refs/tags/v0.7.0.zip" rel="nofollow">Source code</a>`,
+      `<a href="/uppeta/teams/releases/download/v0.7.0/../../x" rel="nofollow">x</a>`,
+      `<a href="/uppeta/teams/archive/refs/tags/v0.7.0.zip" rel="nofollow">Source code</a>`,
     ].join("\n");
     expect([...parseAssetListing(html, "v0.7.0")]).toEqual([
       ["SuperHive-darwin-arm64-0.7.0.zip", SHA_A],
@@ -828,7 +837,7 @@ describe("被 GitHub 限流", () => {
       : "";
     return `<li data-view-component="true" class="Box-row d-flex flex-column flex-md-row">      <div data-view-component="true" class="d-flex flex-justify-start flex-items-center col-12 col-md-6">
         <span class="d-flex flex-items-start">
-          <a href="/wangrongding/SuperHive/releases/download/${tag}/${name}" rel="nofollow" data-turbo="false" class="wb-break-all">
+          <a href="/uppeta/teams/releases/download/${tag}/${name}" rel="nofollow" data-turbo="false" class="wb-break-all">
             <span class="text-bold">${name}</span>
           </a>
         </span>
@@ -845,7 +854,7 @@ describe("被 GitHub 限流", () => {
     const tag = `v${version}`;
     const replies: Record<string, Reply> = {
       [LATEST_RELEASE_PAGE]: {
-        json: { id: 1, tag_name: tag, update_url: `/wangrongding/SuperHive/releases/tag/${tag}` },
+        json: { id: 1, tag_name: tag, update_url: `/uppeta/teams/releases/tag/${tag}` },
       },
       [`${BASE}/expanded_assets/${tag}`]: {
         text: files.map(([name, sha256]) => listingItem(tag, name, sha256)).join("\n"),

@@ -116,7 +116,7 @@ describe("ReleaseNotes：某个版本的说明摘要，和桌面端更新弹窗�
     const fetch = vi.fn<FetchFn>(async () => release(BODY));
     const notes = await new ReleaseNotes({ fetch }).get("0.9.8");
     expect(fetch).toHaveBeenCalledWith(
-      "https://api.github.com/repos/wangrongding/SuperHive/releases/tags/v0.9.8",
+      "https://api.github.com/repos/uppeta/teams/releases/tags/v0.9.8",
       expect.objectContaining({ headers: expect.objectContaining({ "user-agent": "SuperHive" }) }),
     );
     expect(notes).toHaveLength(8);
@@ -287,7 +287,7 @@ describe("/api/meta 的 whatsNew、GET / PUT /api/whats-new", () => {
       expect(owner.statusCode).toBe(200);
       expect(owner.json()).toMatchObject({
         version: HIVE_VERSION,
-        releaseUrl: `https://github.com/wangrongding/SuperHive/releases/tag/v${HIVE_VERSION}`,
+        releaseUrl: `https://github.com/uppeta/teams/releases/tag/v${HIVE_VERSION}`,
       });
       expect(owner.json().notes).toHaveLength(8);
 
@@ -299,7 +299,7 @@ describe("/api/meta 的 whatsNew、GET / PUT /api/whats-new", () => {
       });
       expect(client.json().version).toBe("0.9.8");
       expect(fetch).toHaveBeenLastCalledWith(
-        "https://api.github.com/repos/wangrongding/SuperHive/releases/tags/v0.9.8",
+        "https://api.github.com/repos/uppeta/teams/releases/tags/v0.9.8",
         expect.anything(),
       );
       // 版本号要拼进地址：不是版本号的一律 400
