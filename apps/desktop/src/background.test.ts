@@ -165,7 +165,7 @@ describe("托盘里的版本偏差", () => {
   it("换不了：说为什么，给终端里的命令（开着自启、systemd 拉起的给三步）", () => {
     const plain = updateHiveBlockedText("zh", { reason: "no-handover", cliAutostart: false });
     expect(plain).toContain("不支持交接");
-    expect(plain).toContain("npx superhive@latest restart");
+    expect(plain).toContain("npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz restart");
     expect(plain).toContain("hive update");
     const steps = updateHiveBlockedText("zh", {
       reason: "systemd",

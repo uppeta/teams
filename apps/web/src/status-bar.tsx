@@ -19,6 +19,7 @@ import type {
   Participant,
 } from "@superhive/protocol";
 import { LOCALE_OPTIONS, setLocalePreference, t, type LocalePreference } from "./i18n";
+import { feedbackBuild } from "./feedback";
 import { Icon, ThemeGlyph, type IconName } from "./app-icons";
 import {
   messageNotificationOptions,
@@ -585,7 +586,13 @@ export function StatusBar(props: StatusBarProps) {
   // 在终端里升级的命令：一条，或几步（老 Server 不说安装方式、npx 起的又开着 hive autostart）
   const upgrade =
     skew.kind === "server-behind"
-      ? upgradeSteps(serverInfo, install, meta?.feedback?.runMode, desktop?.platform)
+      ? upgradeSteps(
+          serverInfo,
+          install,
+          meta?.feedback?.runMode,
+          desktop?.platform,
+          serverInfo?.appVersion ?? feedbackBuild.version,
+        )
       : { steps: [] };
   const connectionTone =
     connectionState !== "online"

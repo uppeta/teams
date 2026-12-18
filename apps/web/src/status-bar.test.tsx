@@ -831,7 +831,7 @@ describe("StatusBar", () => {
       expect(within(panel).getByText("npx 临时运行")).toBeTruthy();
       expect(within(panel).getByText(/带自定义配置/)).toBeTruthy();
       expect(
-        within(panel).getByText("npx superhive@latest restart --data-dir /Users/rd/.superhive"),
+        within(panel).getByText("npx --yes https://github.com/uppeta/teams/releases/download/v0.9.2/superhive-0.9.2.tgz restart --data-dir /Users/rd/.superhive"),
       ).toBeTruthy();
       expect(within(panel).queryByRole("button", { name: /换成桌面端自带/ })).toBeNull();
     });
@@ -903,13 +903,13 @@ describe("StatusBar", () => {
       renderBar({ meta: metaWith({ version: "0.9.1", runMode: "npm", install: "npx" }) });
       fireEvent.click(await screen.findByRole("button", { name: "Hive 连接：已连接" }));
       const panel = screen.getByRole("dialog", { name: /Hive 连接/ });
-      // npx superhive@latest restart 不改自启文件：要先全局安装、重新开自启、再用全局那份重启
-      expect(await within(panel).findByText("npm i -g superhive")).toBeTruthy();
+      // npx restart 不改自启文件：要先全局安装、重新开自启、再用全局那份重启
+      expect(await within(panel).findByText("npm i -g https://github.com/uppeta/teams/releases/download/v0.9.2/superhive-0.9.2.tgz")).toBeTruthy();
       expect(within(panel).getByText("hive restart --data-dir /Users/rd/.superhive")).toBeTruthy();
       expect(
         within(panel).getByText("hive autostart on --data-dir /Users/rd/.superhive"),
       ).toBeTruthy();
-      expect(within(panel).queryByText(/npx superhive@latest restart/)).toBeNull();
+      expect(within(panel).queryByText(/npx --yes .* restart/)).toBeNull();
       fireEvent.click(
         within(panel).getByRole("button", {
           name: "换成桌面端自带的 Server 0.9.2（Agent 不下线）",
@@ -1004,7 +1004,7 @@ describe("StatusBar", () => {
       expect(within(panel).getByText("npm 安装")).toBeTruthy();
       expect(within(panel).getByText("npx 起的：")).toBeTruthy();
       expect(
-        within(panel).getByText("npx superhive@latest restart --data-dir /Users/rd/.superhive"),
+        within(panel).getByText("npx --yes https://github.com/uppeta/teams/releases/download/v0.9.2/superhive-0.9.2.tgz restart --data-dir /Users/rd/.superhive"),
       ).toBeTruthy();
       expect(within(panel).getByText("hive update --data-dir /Users/rd/.superhive")).toBeTruthy();
       expect(within(panel).queryByText(/换成桌面端自带的 Server/)).toBeNull();

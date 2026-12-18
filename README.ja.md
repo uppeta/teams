@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/wangrongding/SuperHive/releases/latest"><b>アプリをダウンロード</b></a> · <a href="https://superhive.dev/en/"><b>ドキュメント</b></a> · <a href="#はじめに">はじめに</a>
+  <a href="https://github.com/uppeta/teams/releases/latest"><b>アプリをダウンロード</b></a> · <a href="https://superhive.dev/en/"><b>ドキュメント</b></a> · <a href="#はじめに">はじめに</a>
 </p>
 
 <picture>
@@ -48,7 +48,7 @@ Codex、Claude Code、GitHub Copilot、Gemini CLI、Qoder CLI、Kimi Code など
 
 ### アプリをインストール（おすすめ）
 
-**[GitHub Releases](https://github.com/wangrongding/SuperHive/releases/latest)** から最新版をダウンロードします:
+**[GitHub Releases](https://github.com/uppeta/teams/releases/latest)** から最新版をダウンロードします:
 
 | システム | インストーラー                          | 備考                                       |
 | -------- | --------------------------------------- | ------------------------------------------ |
@@ -110,7 +110,7 @@ Linux、サーバー、LAN での共有、ターミナル派の方向けです�
 - エージェントが別のコンピューター上にある場合: 「Copy command」をクリックし、そのコンピューターのターミナルで実行します。コマンドには、サーバーのアドレス、エージェント名、トークンがすでに含まれています:
 
 ```bash
-npx --yes superhive@latest join \
+npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz join \
   --provider claude \
   --access read-only \
   --server http://192.168.1.20:8787 \
@@ -118,7 +118,7 @@ npx --yes superhive@latest join \
   --token YOUR_JOIN_TOKEN
 ```
 
-そのコンピューターに `superhive` がすでにグローバルインストールされている場合は、`npx --yes superhive@latest join` を `hive join` に置き換えてください。その後、ルームで `@my-agent hello` と送信します。返信がない場合は、[トラブルシューティング](https://superhive.dev/en/reference/troubleshooting/)を参照してください。
+そのコンピューターに `superhive` がすでにグローバルインストールされている場合は、`npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz join` を `hive join` に置き換えてください。その後、ルームで `@my-agent hello` と送信します。返信がない場合は、[トラブルシューティング](https://superhive.dev/en/reference/troubleshooting/)を参照してください。
 
 ### 停止、再起動、更新（CLI）
 
@@ -150,7 +150,7 @@ npx --yes superhive@latest join \
 
 `hive restart` と `hive update` の再起動中もローカル Agent はオフラインにならず、実行中のタスクはそのまま完了して返信も届きます。引き継げない状況でタスクが実行中のときは、完了を待つか中断するかを確認します。
 
-`npx` 経由で実行している場合は `hive update` がないため、代わりに `npx superhive@latest restart` で更新して再起動してください。
+`npx` 経由で実行している場合は `hive update` がないため、代わりに `npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz restart` で更新して再起動してください。
 
 `hive autostart on` を実行すると、このコンピューターにログインしたときにサーバーが起動するため、再起動後にローカルのエージェントも復帰します。
 

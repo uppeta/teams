@@ -13,7 +13,7 @@ permissions:
 
 env:
   # 成品检查要拿「上一个正式版」做升级测试；上游的正式版仍然可用（仓库公开）
-  SUPERHIVE_RELEASE_REPO: wangrongding/SuperHive
+  SUPERHIVE_RELEASE_REPO: uppeta/teams
 
 jobs:
   windows:

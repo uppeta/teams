@@ -22,7 +22,7 @@ SuperHive 是一个开源的多人、多 Agent 协作房间，可以跑在自己
 命令的形状：
 
 ```bash
-npx --yes superhive@latest join \
+npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz join \
   --server http://192.168.1.20:8787 \
   --token YOUR_JOIN_TOKEN \
   --name frontend-agent \

@@ -12,6 +12,14 @@
  */
 import { text, type Lang, type TextKey } from "./texts.js";
 import type { TakeoverBlocker } from "./version-skew.js";
+import { RELEASE_REPO } from "../../../packages/protocol/src/release-notes.js";
+
+/** uppeta/teams 该版本 Release 的安装包地址（同 packages/protocol 的 releaseTgzUrl，桌面端只引 release-notes 以免带进 zod） */
+function releaseTgzUrl(version: string | undefined): string {
+  const raw = version?.trim().replace(/^v/, "") ?? "";
+  const v = /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(raw) ? raw : "<版本>";
+  return `https://github.com/${RELEASE_REPO.owner}/${RELEASE_REPO.name}/releases/download/v${v}/superhive-${v}.tgz`;
+}
 
 /**
  * 为什么退出：user=人点了退出（Cmd+Q、菜单、托盘）；update=「重启以更新」；
@@ -220,18 +228,25 @@ export function updateHiveConfirmTexts(
  */
 export function updateHiveBlockedText(
   lang: Lang,
-  input: { reason: TakeoverBlocker; cliAutostart: boolean; dataDir?: string | undefined },
+  input: {
+    reason: TakeoverBlocker;
+    cliAutostart: boolean;
+    dataDir?: string | undefined;
+    /** 桌面端自己的版本：升级命令要用它拼出 Release 里的安装包地址 */
+    version?: string | undefined;
+  },
 ): string {
   const suffix = input.dataDir ? ` --data-dir ${quoteArg(input.dataDir)}` : "";
   // systemd 拉起的：先用新版重新开一次自启（改好 KillMode），再换代重启
   const commands =
     input.cliAutostart || input.reason === "systemd"
       ? text(lang, "updateHiveStepsAutostart", {
+          install: `npm i -g ${releaseTgzUrl(input.version)}`,
           autostart: `hive autostart on${suffix}`,
           restart: `hive restart${suffix}`,
         })
       : text(lang, "updateHiveSteps", {
-          npx: `npx superhive@latest restart${suffix}`,
+          npx: `npx --yes ${releaseTgzUrl(input.version)} restart${suffix}`,
           global: `hive update${suffix}`,
         });
   const reason = text(lang, BLOCKER_TEXTS[input.reason]);

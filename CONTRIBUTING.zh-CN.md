@@ -6,7 +6,7 @@
 
 ## 开发环境
 
-需要 Node.js **22.12+**、pnpm **10**（确切版本见 `package.json`）和 Git。让 Agent 帮忙时，先安装并登录对应 CLI；`gh` 只用于命令行创建 PR，没有也能在网页提交。没有上游写权限时，先 fork [wangrongding/SuperHive](https://github.com/wangrongding/SuperHive)。
+需要 Node.js **22.12+**、pnpm **10**（确切版本见 `package.json`）和 Git。让 Agent 帮忙时，先安装并登录对应 CLI；`gh` 只用于命令行创建 PR，没有也能在网页提交。没有上游写权限时，先 fork [uppeta/teams](https://github.com/uppeta/teams)。
 
 ```sh
 git clone https://github.com/YOUR_ACCOUNT/SuperHive.git
@@ -42,7 +42,7 @@ pnpm docs:verify
 gh --version
 gh auth status
 git push -u origin YOUR_BRANCH
-gh pr create --repo wangrongding/SuperHive --head YOUR_ACCOUNT:YOUR_BRANCH --title 'fix: ...' --body-file pr-body.md
+gh pr create --repo uppeta/teams --head YOUR_ACCOUNT:YOUR_BRANCH --title 'fix: ...' --body-file pr-body.md
 ```
 
 只创建**普通、非 Draft 的 PR**，不加 `--draft`、`Draft:` 或 `WIP:`。通过测试不等于获准合入，等维护者 review，不自动合入。没有 `gh` 时，在获准 push 后去 GitHub compare 页手动创建。

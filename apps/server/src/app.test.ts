@@ -117,7 +117,7 @@ describe("Hive WebSocket protocol", () => {
       wsUrl: "wss://hive.example.com/ws",
       mcpUrl: "https://hive.example.com/mcp",
       agentCommand: expect.stringMatching(
-        /^npx --yes superhive@latest join --server https:\/\/hive\.example\.com/,
+        /^npx --yes https:\/\/github\.com\/uppeta\/teams\/releases\/download\/v.+\.tgz join --server https:\/\/hive\.example\.com/,
       ),
     });
   });

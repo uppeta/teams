@@ -26,6 +26,7 @@ import {
   resolveAgentAvatar,
   FEDERATION_FEATURES,
   FEDERATION_V,
+  npxCommandPrefix,
 } from "@superhive/protocol";
 import { errorText, hiveErrorBody, wsText } from "./texts.js";
 import { safeLogDetail, withSafeErrorLogging } from "./log-safety.js";
@@ -3142,7 +3143,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     session: AccessSession,
     token: string,
   ) {
-    const prefix = options.agentCommandPrefix ?? "npx --yes superhive@latest";
+    const prefix = options.agentCommandPrefix ?? npxCommandPrefix(feedback?.version);
     return `${prefix} join --server ${linkBase(request)} --room ${session.roomId} --name ${session.username} --token ${token}`;
   }
 
@@ -8786,7 +8787,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   app.get("/api/meta", async (request) => {
     const httpUrl = linkBase(request);
     const wsUrl = httpUrl.replace(/^http/, "ws") + "/ws";
-    const agentCommandPrefix = options.agentCommandPrefix ?? "npx --yes superhive@latest";
+    const agentCommandPrefix = options.agentCommandPrefix ?? npxCommandPrefix(feedback?.version);
     return {
       name: "SuperHive",
       roomId: "general",

@@ -290,8 +290,8 @@ const texts = {
     en: "Upgrade from a terminal: if it runs with npx, run {npx}; if it's installed globally, run {global}.",
   },
   updateHiveStepsAutostart: {
-    zh: "在终端里依次运行：npm i -g superhive（全局安装最新版）→ {autostart}（让开机自启改用全局安装的）→ {restart}（换代重启，Agent 不下线）。",
-    en: "Run these in a terminal, in order: npm i -g superhive (install the latest globally) → {autostart} (point autostart at it) → {restart} (restart on it; agents stay online).",
+    zh: "在终端里依次运行：{install}（全局安装最新版）→ {autostart}（让开机自启改用全局安装的）→ {restart}（换代重启，Agent 不下线）。",
+    en: "Run these in a terminal, in order: {install} (install the latest globally) → {autostart} (point autostart at it) → {restart} (restart on it; agents stay online).",
   },
   updateHiveBlockedDev: {
     zh: "这是开发版 Hive（pnpm dev），由开发环境管。",

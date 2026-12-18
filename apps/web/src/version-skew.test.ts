@@ -134,7 +134,7 @@ describe("状态栏怎么标", () => {
 
   it("终端里的命令按安装方式给，带上数据目录；老 Server 没说安装方式就没有", () => {
     expect(serverCommand(connected, "npx")).toBe(
-      "npx superhive@latest restart --data-dir /Users/rd/.superhive",
+      "npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz restart --data-dir /Users/rd/.superhive",
     );
     expect(serverCommand(connected, "npm")).toBe("hive update --data-dir /Users/rd/.superhive");
     expect(serverCommand({ ...connected, dataDir: undefined }, "npm")).toBe("hive update");
@@ -151,14 +151,14 @@ describe("状态栏怎么标", () => {
     expect(legacy).toEqual([
       {
         label: "npx 起的：",
-        command: "npx superhive@latest restart --data-dir /Users/rd/.superhive",
+        command: "npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz restart --data-dir /Users/rd/.superhive",
       },
       { label: "全局安装的：", command: "hive update --data-dir /Users/rd/.superhive" },
     ]);
     expect(legacyServerCommands(connected, "source")).toEqual([]);
     expect(legacyServerCommands(connected, undefined)).toEqual([]);
     expect(legacyServerCommands(undefined, "npm").map((item) => item.command)).toEqual([
-      "npx superhive@latest restart",
+      "npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz restart",
       "hive update",
     ]);
   });
@@ -167,7 +167,7 @@ describe("状态栏怎么标", () => {
     const withCli = { ...connected, cliAutostart: true };
     expect(upgradeSteps(withCli, "npx", "npm")).toEqual({
       steps: [
-        { label: "1. 全局安装最新版：", command: "npm i -g superhive" },
+        { label: "1. 全局安装最新版：", command: "npm i -g https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz" },
         // 自启先改：Linux 上老版本的 systemd 服务没有 KillMode=process，先改好再重启 Agent 才不会被一起结束
         {
           label: "2. 让开机自启改用全局安装的：",
@@ -186,13 +186,13 @@ describe("状态栏怎么标", () => {
     });
     // 没开自启：照旧一条
     expect(upgradeSteps(connected, "npx", "npm")).toEqual({
-      command: "npx superhive@latest restart --data-dir /Users/rd/.superhive",
+      command: "npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz restart --data-dir /Users/rd/.superhive",
       steps: [],
     });
     // 老 Server 不说安装方式：npx 那份换成三步，全局装的照旧
     expect(upgradeSteps(withCli, undefined, "npm").steps.map((step) => step.command)).toEqual([
       undefined,
-      "npm i -g superhive",
+      "npm i -g https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz",
       "hive autostart on --data-dir /Users/rd/.superhive",
       "hive restart --data-dir /Users/rd/.superhive",
       "hive update --data-dir /Users/rd/.superhive",
@@ -208,13 +208,13 @@ describe("状态栏怎么标", () => {
     const commands = (install: Parameters<typeof upgradeSteps>[1]) =>
       upgradeSteps(systemd, install, "npm").steps.map((step) => step.command);
     expect(commands("npm")).toEqual([
-      "npm i -g superhive",
+      "npm i -g https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz",
       "hive autostart on --data-dir /Users/rd/.superhive",
       "hive restart --data-dir /Users/rd/.superhive",
     ]);
-    expect(commands("pnpm")[0]).toBe("pnpm add -g superhive");
-    expect(commands(undefined)[0]).toBe("npm i -g superhive");
-    expect(commands("npx")[0]).toBe("npm i -g superhive");
+    expect(commands("pnpm")[0]).toBe("pnpm add -g https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz");
+    expect(commands(undefined)[0]).toBe("npm i -g https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz");
+    expect(commands("npx")[0]).toBe("npm i -g https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz");
   });
 
   it("运行方式：Server 报了按它，老 Server 只分 npm / 源码", () => {

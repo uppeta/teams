@@ -104,7 +104,7 @@ export async function ownerCommand(args: string[]): Promise<void> {
   };
   if (response.status === 404) {
     throw new Error(
-      "正在运行的 Server 版本太旧，不支持房主密码。先运行 npx superhive@latest update。",
+      "正在运行的 Server 版本太旧，不支持房主密码。先升级 Server：全局安装的运行 hive update，npx 起的用 Release 里的安装包重新启动。",
     );
   }
   if (!response.ok) throw new Error(payload.error ?? `Server 返回 ${response.status}`);

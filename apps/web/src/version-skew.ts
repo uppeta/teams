@@ -12,6 +12,8 @@
  * 开发版（pnpm dev）的 Server 版本跟仓库走，没有对应的客户端发布版，不进这套比较。
  */
 import {
+  npxCommandPrefix,
+  releaseTgzUrl,
   serverUpgradeCommand,
   shellQuote,
   versionSkew,
@@ -125,10 +127,12 @@ export function serverCommand(
   info: DesktopServerInfo | undefined,
   install: InstallKind | undefined,
   platform?: string,
+  version?: string,
 ): string | undefined {
   if (!install) return undefined;
   return serverUpgradeCommand(install, {
     dataDir: dataDirOf(info),
+    version,
     ...(platform ? { platform: platform as NodeJS.Platform } : {}),
   });
 }
@@ -140,6 +144,7 @@ export function legacyServerCommands(
   info: DesktopServerInfo | undefined,
   runMode: "source" | "npm" | undefined,
   platform?: string,
+  version?: string,
 ): { label: string; command: string }[] {
   if (runMode !== "npm") return [];
   const dataDir = dataDirOf(info);
@@ -147,20 +152,28 @@ export function legacyServerCommands(
     ? ` --data-dir ${shellQuote(dataDir.trim(), platform as NodeJS.Platform)}`
     : "";
   return [
-    { label: t("npx 起的："), command: `npx superhive@latest restart${suffix}` },
+    { label: t("npx 起的："), command: `${npxCommandPrefix(version)} restart${suffix}` },
     { label: t("全局安装的："), command: `hive update${suffix}` },
   ];
 }
 
 /** 用哪个包管理器全局装的，就用它装最新版（npx、不知道的用 npm） */
-const GLOBAL_INSTALL: Partial<Record<InstallKind, string>> = {
-  pnpm: "pnpm add -g superhive",
-  bun: "bun add -g superhive",
-  yarn: "yarn global add superhive",
-};
+function globalInstallCommand(install: InstallKind, version?: string): string {
+  const spec = releaseTgzUrl(version);
+  switch (install) {
+    case "pnpm":
+      return `pnpm add -g ${spec}`;
+    case "bun":
+      return `bun add -g ${spec}`;
+    case "yarn":
+      return `yarn global add ${spec}`;
+    default:
+      return `npm i -g ${spec}`;
+  }
+}
 
 /**
- * npx 起的、终端又开着 hive autostart：自启文件记的是 npx 缓存里那份的路径，`npx superhive@latest restart`
+ * npx 起的、终端又开着 hive autostart：自启文件记的是 npx 缓存里那份的路径，`npx --yes <Release tgz> restart`
  * 不会改它，下次登录还是旧版。要先全局安装，重新开一次自启让它指向全局安装的，再用全局那份换代重启
  * （hive update 看到已是最新会直接返回，不重启）。自启放在重启前面：Linux 上老版本写的 systemd 服务没有
  * KillMode=process，旧 Server 交接退出时 systemd 会把本机 Agent 一起结束；新版 hive autostart on 先把它改好
@@ -169,13 +182,14 @@ export function npxAutostartSteps(
   info: DesktopServerInfo | undefined,
   platform?: string,
   install: InstallKind | undefined = "npx",
+  version?: string,
 ): { label: string; command: string }[] {
   const dataDir = dataDirOf(info);
   const suffix = dataDir?.trim()
     ? ` --data-dir ${shellQuote(dataDir.trim(), platform as NodeJS.Platform)}`
     : "";
   return [
-    { label: t("1. 全局安装最新版："), command: GLOBAL_INSTALL[install] ?? "npm i -g superhive" },
+    { label: t("1. 全局安装最新版："), command: globalInstallCommand(install, version) },
     { label: t("2. 让开机自启改用全局安装的："), command: `hive autostart on${suffix}` },
     { label: t("3. 用全局安装的新版换代重启（Agent 不下线）："), command: `hive restart${suffix}` },
   ];
@@ -190,23 +204,24 @@ export function upgradeSteps(
   install: InstallKind | undefined,
   runMode: "source" | "npm" | undefined,
   platform?: string,
+  version?: string,
 ): { command?: string; steps: { label: string; command?: string }[] } {
   const cliAutostart = info?.kind === "connected" && info.cliAutostart === true;
-  if (install === "npx" && cliAutostart) return { steps: npxAutostartSteps(info, platform) };
+  if (install === "npx" && cliAutostart) return { steps: npxAutostartSteps(info, platform, "npx", version) };
   // Linux 上老版本 hive autostart 的 systemd 服务：hive update 直接换代重启的话 systemd 会把 Agent 一起结束，
   // 全局装的也要先装新版、用新版重新开一次自启（改好 KillMode），再换代重启
   const systemd =
     info?.kind === "connected" && info.takeover?.ok === false && info.takeover.reason === "systemd";
   if (systemd && install !== "source" && install !== "desktop")
-    return { steps: npxAutostartSteps(info, platform, install) };
-  const command = serverCommand(info, install, platform);
+    return { steps: npxAutostartSteps(info, platform, install, version) };
+  const command = serverCommand(info, install, platform, version);
   if (command) return { command, steps: [] };
-  const legacy = legacyServerCommands(info, runMode, platform);
+  const legacy = legacyServerCommands(info, runMode, platform, version);
   if (!cliAutostart || !legacy.length) return { steps: legacy };
   return {
     steps: [
       { label: t("npx 起的（依次执行）：") },
-      ...npxAutostartSteps(info, platform),
+      ...npxAutostartSteps(info, platform, "npx", version),
       ...legacy.filter((item) => !item.command.startsWith("npx ")),
     ],
   };

@@ -1,7 +1,7 @@
 // 必须最先加载：给 Node 24 自带 fetch 的 setTypeOfService 崩溃打补丁
 import "./socket-tos-guard.js";
 import { remoteJoinsDir } from "./remote-joins.js";
-import { serverText } from "@superhive/protocol";
+import { npxCommandPrefix, serverText } from "@superhive/protocol";
 import { errorText } from "./texts.js";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -94,7 +94,8 @@ const webUrl = configuredWebUrl
 // 开发模式（tsx 直接运行 src/）默认生成仓库本地命令；构建产物（dist/）默认生成已发布的 npx 命令。
 const isDevRuntime = import.meta.dirname.endsWith(`${path.sep}src`);
 const agentCommandPrefix =
-  process.env.HIVE_AGENT_COMMAND ?? (isDevRuntime ? "pnpm agent" : "npx --yes superhive@latest");
+  process.env.HIVE_AGENT_COMMAND ??
+  (isDevRuntime ? "pnpm agent" : npxCommandPrefix((await feedbackInfo())?.version));
 mkdirSync(path.dirname(databasePath), { recursive: true });
 
 /**

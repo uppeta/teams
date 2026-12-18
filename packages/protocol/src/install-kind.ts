@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { compareVersions } from "./agent-version.js";
+import { RELEASE_REPO } from "./release-notes.js";
 
 /**
  * 这份 superhive 是怎么装的。Server 按自己包所在的位置判断（规则同 packages/superhive/src/update.ts 的
@@ -25,20 +26,41 @@ export function shellQuote(value: string, platform?: NodeJS.Platform): string {
 }
 
 /**
+ * npx / 全局安装用的安装包地址：uppeta/teams 该版本 Release 的 superhive-<版本>.tgz
+ * （资产命名同 packages/superhive/src/update.ts 的 tgzAssetName；Bridge 不依赖 protocol，所以两边各一份）。
+ * 不认识版本时写 <版本> 占位，让人照着发布页补，不会退回去拉上游 npm 的 superhive
+ */
+export function releaseTgzUrl(version?: string): string {
+  const raw = version?.trim().replace(/^v/, "") ?? "";
+  const v = /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(raw) ? raw : "<版本>";
+  return `https://github.com/${RELEASE_REPO.owner}/${RELEASE_REPO.name}/releases/download/v${v}/superhive-${v}.tgz`;
+}
+
+/** npx 直接运行 Release 里的安装包：npx --yes <tgz 地址> */
+export function npxCommandPrefix(version?: string): string {
+  return `npx --yes ${releaseTgzUrl(version)}`;
+}
+
+/**
  * 把 Server 升到最新版的命令：在跑 Server 的那台电脑的终端里执行，沿用原来的启动配置换代重启
- * （本机 Agent 不下线）。npx 缓存不会自己更新，所以是 `npx superhive@latest restart`；全局安装的走 `hive update`；
+ * （本机 Agent 不下线）。npx 缓存不会自己更新，所以是 `npx --yes <Release tgz> restart`；全局安装的走 `hive update`；
  * 源码运行只能拉代码重新构建；桌面端自带的由桌面端自己管，老 Server 没说安装方式时都给不了
  */
 export function serverUpgradeCommand(
   kind: InstallKind | undefined,
-  options: { dataDir?: string | undefined; platform?: NodeJS.Platform } = {},
+  options: {
+    dataDir?: string | undefined;
+    platform?: NodeJS.Platform;
+    /** 要升到的版本（客户端自己的版本）：npx 要用它拼出 Release 里的安装包地址 */
+    version?: string | undefined;
+  } = {},
 ): string | undefined {
   const dataDir = options.dataDir?.trim()
     ? ` --data-dir ${shellQuote(options.dataDir.trim(), options.platform)}`
     : "";
   switch (kind) {
     case "npx":
-      return `npx superhive@latest restart${dataDir}`;
+      return `${npxCommandPrefix(options.version)} restart${dataDir}`;
     case "npm":
     case "pnpm":
     case "bun":

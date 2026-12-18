@@ -8,7 +8,7 @@ SuperHive welcomes bug fixes, features, tests and documentation. For larger feat
 
 - Node.js **22.12 or newer**, pnpm **10** (the exact pinned version is in `package.json`), Git.
 - An installed and signed-in Agent CLI if you want an Agent to help. GitHub CLI (`gh`) is optional; it is only needed for CLI-based PR creation.
-- Fork [wangrongding/SuperHive](https://github.com/wangrongding/SuperHive) if you do not have upstream write access.
+- Fork [uppeta/teams](https://github.com/uppeta/teams) if you do not have upstream write access.
 
 ```sh
 git clone https://github.com/YOUR_ACCOUNT/SuperHive.git
@@ -44,7 +44,7 @@ Use concise, scoped commit messages such as `fix(web): preserve feedback preview
 gh --version
 gh auth status
 git push -u origin YOUR_BRANCH
-gh pr create --repo wangrongding/SuperHive --head YOUR_ACCOUNT:YOUR_BRANCH --title 'fix: ...' --body-file pr-body.md
+gh pr create --repo uppeta/teams --head YOUR_ACCOUNT:YOUR_BRANCH --title 'fix: ...' --body-file pr-body.md
 ```
 
 Create an **ordinary, non-draft PR**; do not use `--draft`, `Draft:` or `WIP:`. Passing checks does not authorize merging. Wait for maintainer review; do not auto-merge. Without `gh`, push an approved branch and open GitHub's compare page to create the PR manually.
