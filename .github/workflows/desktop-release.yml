@@ -1,23 +1,26 @@
+# 桌面版发版：推 v*-uppeta.* 标签时构建 Windows（Squirrel .exe）和 macOS（.dmg 与应用内更新用 zip），
+# 上传到 uppeta/teams 的同一个 GitHub Release（superhive 的 tgz 由 release-uppeta.yml 传）。
+# 手动运行（workflow_dispatch）只构建，产物放进 Actions artifact，不建 Release。
 name: Desktop release assets
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*-uppeta.*"]
   workflow_dispatch:
-    inputs:
-      source_run_id:
-        description: "上传已有 Windows artifact 的 run ID；留空则只构建"
-        type: string
-        default: ""
 
 permissions:
   contents: read
 
+env:
+  # 成品检查要拿「上一个正式版」做升级测试；上游的正式版仍然可用（仓库公开）
+  SUPERHIVE_RELEASE_REPO: wangrongding/SuperHive
+
 jobs:
   windows:
-    if: github.event_name != 'workflow_dispatch' || inputs.source_run_id == ''
     runs-on: windows-latest
     timeout-minutes: 40
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -54,39 +57,67 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  upload:
-    if: github.event_name == 'workflow_dispatch' && inputs.source_run_id != ''
-    runs-on: windows-latest
-    timeout-minutes: 15
+      - name: Upload to GitHub Release
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "superhive ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag || \
+            gh release view "$GITHUB_REF_NAME" >/dev/null
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber apps/desktop/out/release/*/*
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 60
     permissions:
-      actions: read
       contents: write
     steps:
       - uses: actions/checkout@v4
 
-      - name: Read release version
-        id: version
-        run: |
-          $version = (Get-Content packages/superhive/package.json | ConvertFrom-Json).version
-          "version=$version" >> $env:GITHUB_OUTPUT
+      - uses: pnpm/action-setup@v4
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/setup-node@v4
         with:
-          name: desktop-win32-x64-v${{ steps.version.outputs.version }}
-          path: release-assets
-          run-id: ${{ inputs.source_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          node-version: 24
+          cache: pnpm
 
-      - name: Upload Windows assets to existing Release
+      - run: pnpm install --frozen-lockfile
+
+      - uses: actions/cache@v4
+        with:
+          path: apps/desktop/.cache/node
+          key: bundled-node-${{ runner.os }}-${{ hashFiles('apps/desktop/scripts/node-runtime.mjs') }}
+
+      - name: Stage desktop distribution
+        run: pnpm --filter @superhive/desktop exec node scripts/stage.mjs --rebuild
+
+      # TODO(uppeta): Mac 的 Developer ID 签名和公证还没接。接上时在这一步加签名环境变量
+      # （见 apps/desktop/README.md「Mac 签名和公证」和 scripts/mac-sign.cjs），
+      # 并去掉下面 release-assets 的 --allow-unsigned。现在发出去的 dmg/zip 是未签名的，
+      # 用户首次打开要去「隐私与安全性」点「仍要打开」。
+      - name: Build macOS dmg and update zip (unsigned)
+        run: pnpm --filter @superhive/desktop exec node scripts/forge.mjs make --arch arm64 --platform darwin --targets @electron-forge/maker-dmg,@electron-forge/maker-zip
+
+      - name: Check packaged app and collect assets
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: pnpm --filter @superhive/desktop release-assets darwin --allow-unsigned
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-darwin-arm64-${{ github.ref_name }}
+          path: apps/desktop/out/release/*/*
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload to GitHub Release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $version = $env:RELEASE_VERSION
-          $assets = @("SuperHive-$version-win-x64-Setup.exe", "RELEASES", "SuperHive-$version-full.nupkg") | ForEach-Object { Join-Path (Join-Path release-assets $version) $_ }
-          foreach ($asset in $assets) {
-            $hash = (Get-FileHash $asset -Algorithm SHA256).Hash.ToLower()
-            Write-Output "$hash  $asset"
-          }
-          gh release upload "v$version" @assets
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "superhive ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag || \
+            gh release view "$GITHUB_REF_NAME" >/dev/null
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber apps/desktop/out/release/*/*
