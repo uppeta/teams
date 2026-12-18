@@ -124,7 +124,7 @@ export async function matchesAsset(file, asset) {
 }
 
 async function getPrevious() {
-  const repo = "wangrongding/SuperHive";
+  const repo = process.env.SUPERHIVE_RELEASE_REPO || "wangrongding/SuperHive";
   const releases = JSON.parse(
     execFileSync(
       "gh",

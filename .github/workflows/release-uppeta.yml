@@ -1,0 +1,108 @@
+# Uppeta 分支发版：推 v<包版本>-uppeta.<序号> 标签（例如 v0.9.9-uppeta.1）时，测试、打包 superhive，
+# 把 tgz 和 sha256 传到 uppeta/teams 的 GitHub Release。不发布到 npm，也不部署上游文档站。
+# 手动运行（workflow_dispatch）只做空跑：测试、打包、校验，产物放进 Actions artifact，不建 Release。
+# 桌面版（Windows .exe、macOS .dmg/zip）由 desktop-release.yml 在同一个标签上传到同一个 Release。
+# 资产命名：superhive-<版本>.tgz 与 superhive-<版本>.tgz.sha256（<版本> 取自 packages/superhive/package.json）。
+name: Uppeta release
+
+on:
+  push:
+    tags: ["v*-uppeta.*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "只测试和打包，不建 Release（目前只支持空跑）"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write # 创建 Release、上传资产
+
+concurrency:
+  group: release-uppeta-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 仓库里不能有会发布到 npm 或部署上游文档站的 workflow
+        run: |
+          if [ -e .github/workflows/release.yml ] || [ -e .github/workflows/docs.yml ]; then
+            echo "上游的 release.yml / docs.yml 不应该存在（合并上游后请再删掉）" >&2
+            exit 1
+          fi
+          if grep -rEn 'npm publis[h]|pnpm publis[h]' .github/workflows; then
+            echo "workflow 里出现了发布到 npm 的命令" >&2
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # 测试里有真实 git 仓库的集成测试，需要提交身份
+      - run: |
+          git config --global user.name "Uppeta CI"
+          git config --global user.email "ci@uppeta.invalid"
+
+      - name: 标签必须和包版本一致
+        id: version
+        run: |
+          version="$(node -p "require('./packages/superhive/package.json').version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            expected="v${version}-uppeta."
+            case "$GITHUB_REF_NAME" in
+              "$expected"*) ;;
+              *)
+                echo "标签 $GITHUB_REF_NAME 应该以 $expected 开头（packages/superhive/package.json 的版本是 $version）" >&2
+                exit 1
+                ;;
+            esac
+          fi
+
+      - run: pnpm test
+
+      - name: 打包并检查 npm 包
+        working-directory: packages/superhive
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist"
+          npm pack --pack-destination "$RUNNER_TEMP/dist"
+          package="$RUNNER_TEMP/dist/superhive-${{ steps.version.outputs.version }}.tgz"
+          test -f "$package"
+          node scripts/check-packed.mjs "$package"
+          (cd "$RUNNER_TEMP/dist" && sha256sum "$(basename "$package")" > "$(basename "$package").sha256" && cat ./*.sha256)
+          echo "ASSET_DIR=$RUNNER_TEMP/dist" >> "$GITHUB_ENV"
+
+      - name: 空跑：保留产物供检查
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: superhive-${{ steps.version.outputs.version }}-dry-run
+          path: |
+            ${{ env.ASSET_DIR }}/superhive-*.tgz
+            ${{ env.ASSET_DIR }}/superhive-*.tgz.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: 上传到 GitHub Release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "superhive ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag || \
+            gh release view "$GITHUB_REF_NAME" >/dev/null # 桌面版 workflow 可能同时建好了
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
+            "$ASSET_DIR"/superhive-*.tgz "$ASSET_DIR"/superhive-*.tgz.sha256
