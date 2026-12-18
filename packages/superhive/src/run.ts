@@ -771,6 +771,7 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
         cwd: workspace.cwd,
         ...(room.workspace ? { roomWorkspace: room.workspace } : {}),
         ...(room.leadAgent ? { roomLeadAgent: room.leadAgent } : {}),
+        ...(room.lang ? { roomLang: room.lang } : {}),
         ...(workspace.note ? { workspaceNote: workspace.note } : {}),
         ...(provider === "claude" && access === "workspace" && !claudeWorkspaceSandboxed()
           ? { noSandbox: true }

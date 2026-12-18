@@ -1572,6 +1572,11 @@ export const roomIdSchema = z
   .max(64)
   .regex(/^[A-Za-z0-9_-]+$/);
 
+/** 房间语言：决定发给 Agent 的房间规则、Hive 工具说明和 Bridge 提示词用哪种中文；没设的房间按默认的繁体中文 */
+export const roomLangSchema = z.enum(["zh-TW", "zh-CN"]);
+export type RoomLang = z.infer<typeof roomLangSchema>;
+export const DEFAULT_ROOM_LANG: RoomLang = "zh-TW";
+
 export const roomSummarySchema = z.object({
   id: roomIdSchema,
   name: z.string().min(1).max(64),
@@ -1592,6 +1597,8 @@ export const roomSummarySchema = z.object({
    * manual=房主手动设的或手动取消的（自动逻辑不再改它）。没有这个字段且没有 leadAgent 时，下一个加入的 Agent 会自动成为主 Agent
    */
   leadMode: z.enum(["auto", "manual"]).optional(),
+  /** 房间语言（Agent 看到的规则用哪种中文）；老 Server 不发这个字段，按 DEFAULT_ROOM_LANG 处理 */
+  lang: roomLangSchema.optional(),
   /**
    * 老版本 Server 才有：房主在房间设置里允许访客只读查看工作区文件与 git 变更。
    * 现在按每次邀请设（访客会话上的 showFiles），新 Server 不再发这个字段；网页只在对方 Server 没给 showFiles 时看它
@@ -1985,6 +1992,8 @@ export const updateRoomRequestSchema = z.object({
   leadAgent: z.string().trim().min(1).max(32).nullable().optional(),
   /** 改回「自动」：交给服务端挑（在线的本机 Agent 优先），之后被删除或移出时自动顺延；不能和 leadAgent 一起给 */
   leadMode: z.literal("auto").optional(),
+  /** 房间语言：Agent 拿到的规则、工具说明和 Bridge 提示词用哪种中文 */
+  lang: roomLangSchema.optional(),
 });
 
 export const onboardingStateSchema = z.enum(["pending", "done"]);

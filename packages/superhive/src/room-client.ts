@@ -1,14 +1,16 @@
-import type {
-  AgentQuotaEvent,
-  ChatMessage,
-  Invocation,
-  InvocationReport,
-  MessagesResponse,
-  Participant,
-  RoomSummary,
-  ServerEvent,
-  TraceStep,
-  WhiteboardEntry,
+import {
+  DEFAULT_ROOM_LANG,
+  type AgentQuotaEvent,
+  type ChatMessage,
+  type Invocation,
+  type InvocationReport,
+  type MessagesResponse,
+  type Participant,
+  type RoomLang,
+  type RoomSummary,
+  type ServerEvent,
+  type TraceStep,
+  type WhiteboardEntry,
 } from "./hive-protocol.js";
 import WebSocket from "ws";
 import { runningCodeVersion, type AgentCodeVersion } from "./code-version.js";
@@ -295,8 +297,11 @@ export class RoomClient {
     return ((await response.json()) as { participants: Participant[] }).participants;
   }
 
-  async fetchInstructions(): Promise<string> {
-    const response = await fetch(`${this.options.serverUrl}/agent.md`);
+  /** 服务器的 Agent 规则；lang 是房间语言，服务端据此回繁体或简体版（旧 Server 不认这个参数，照旧回简体） */
+  async fetchInstructions(lang: RoomLang = DEFAULT_ROOM_LANG): Promise<string> {
+    const url = new URL("/agent.md", this.options.serverUrl);
+    url.searchParams.set("lang", lang);
+    const response = await fetch(url);
     if (!response.ok) throw new Error(`无法获取服务器 Agent 规则 (${response.status})`);
     return response.text();
   }

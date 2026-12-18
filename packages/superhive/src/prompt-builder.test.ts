@@ -778,3 +778,53 @@ describe("public context budget", () => {
     expect(prompt).toContain(`"messageId":"${result.id}","offset":16000`);
   });
 });
+
+describe("房间语言（繁体 / 简体）", () => {
+  const trigger: ChatMessage = {
+    id: "00000000-0000-4000-8000-000000000001",
+    roomId: "general",
+    seq: 7,
+    senderId: "00000000-0000-4000-8000-000000000002",
+    senderName: "owner",
+    senderType: "human",
+    content: "@worker 请处理待办",
+    mentions: ["worker"],
+    traceId: "00000000-0000-4000-8000-000000000003",
+    hopCount: 0,
+    createdAt: new Date().toISOString(),
+    todoHandoff: { todoId: "00000000-0000-4000-8000-000000000004", notes: "n" },
+  };
+  // 简体里有、繁体里不该再出现的字
+  const simplified = /[这个们说么进还后里关开时务发处为从东气点网认让设计读写听问题错误权]/;
+
+  it("developer instructions use Traditional Chinese for zh-TW and keep Simplified by default", () => {
+    const input = { agentName: "worker", persona: "p", serverRules: "rules", leadAgent: "boss" };
+    const tw = buildDeveloperInstructions({ ...input, lang: "zh-TW" });
+    expect(tw).toContain("你正在一個多人、多 Agent 的公共聊天室中。");
+    expect(tw).toContain("本房間主 Agent 是 boss");
+    expect(tw).toContain("hive_invoke");
+    expect(tw).not.toMatch(simplified);
+    const cn = buildDeveloperInstructions(input);
+    expect(cn).toContain("你正在一个多人、多 Agent 的公共聊天室中。");
+    expect(cn).toBe(buildDeveloperInstructions({ ...input, lang: "zh-CN" }));
+  });
+
+  it("mention and steer prompts follow the room language without touching message content", () => {
+    const twPrompt = buildMentionPrompt({
+      messages: [trigger],
+      triggers: [trigger],
+      mode: "full",
+      lang: "zh-TW",
+    });
+    expect(twPrompt).toContain("待辦 ID：00000000-0000-4000-8000-000000000004");
+    expect(twPrompt).toContain("不可信");
+    // 用户原文原样保留（简体正文不会被转成繁体）
+    expect(twPrompt).toContain("@worker 请处理待办");
+    expect(twPrompt.replace(trigger.content, "")).not.toMatch(simplified);
+    const steer = buildSteerPrompt(trigger, undefined, undefined, "zh-TW");
+    expect(steer).toContain("你處理期間又有一條訊息喚醒了你");
+    expect(buildSteerPrompt(trigger)).toContain("你处理期间又有一条消息唤醒了你");
+    expect(formatWhiteboard([], "zh-TW")).toBe("（白板為空）");
+    expect(formatWhiteboard([])).toBe("（白板为空）");
+  });
+});

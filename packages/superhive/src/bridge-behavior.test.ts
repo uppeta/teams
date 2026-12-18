@@ -112,8 +112,10 @@ class FakeRoom {
   setTyping(active: boolean) {
     this.typing.push(active);
   }
-  async fetchInstructions() {
-    return "server rules";
+  instructionLangs: string[] = [];
+  async fetchInstructions(lang?: string) {
+    this.instructionLangs.push(String(lang));
+    return lang === "zh-TW" ? "伺服器規則" : "server rules";
   }
   async fetchMessages(afterSeq: number) {
     this.offline();
@@ -282,6 +284,8 @@ describe("AgentBridge", () => {
   /** startBridge 用的运行时，默认 codex */
   let bridgeProvider: string | undefined;
   let bridgeLead: string | undefined;
+  /** 既有用例断言简体原文；房间语言默认繁体，所以这里显式用 zh-CN，繁体另有用例 */
+  let bridgeLang: "zh-CN" | "zh-TW" | undefined = "zh-CN";
   let extraTuning: ConstructorParameters<typeof AgentBridge>[0]["tuning"];
 
   /** Bridge 写进日志的行（每个用例自己清空再看） */
@@ -298,6 +302,7 @@ describe("AgentBridge", () => {
         persona: "p",
         provider: bridgeProvider ?? "codex",
         ...(bridgeLead ? { roomLeadAgent: bridgeLead } : {}),
+        ...(bridgeLang ? { roomLang: bridgeLang } : {}),
         token: "t",
         ...(settingsFile ? { settingsFile } : {}),
         ...(remote ? { remote } : {}),
@@ -377,6 +382,7 @@ describe("AgentBridge", () => {
     taskWorkspace = undefined;
     bridgeProvider = undefined;
     bridgeLead = undefined;
+    bridgeLang = "zh-CN";
     extraTuning = undefined;
   });
 
@@ -392,6 +398,7 @@ describe("AgentBridge", () => {
       {
         ...identity,
         persona: "p",
+        roomLang: "zh-CN",
         provider: "claude",
         token: "t",
         access: "read-only",
@@ -420,7 +427,7 @@ describe("AgentBridge", () => {
     const logs: string[] = [];
     const onArchived = vi.fn();
     bridge = new AgentBridge(
-      { ...identity, persona: "p", provider: "codex", token: "t", onArchived },
+      { ...identity, persona: "p", roomLang: "zh-CN", provider: "codex", token: "t", onArchived },
       store,
       responder,
       (line) => logs.push(line),
@@ -452,6 +459,7 @@ describe("AgentBridge", () => {
       {
         ...identity,
         persona: "p",
+        roomLang: "zh-CN",
         provider: "claude",
         token: "t",
         access: "workspace",
@@ -497,6 +505,7 @@ describe("AgentBridge", () => {
         {
           ...identity,
           persona: "p",
+          roomLang: "zh-CN",
           provider: "claude",
           token: "t",
           access: "read-only",
@@ -532,7 +541,14 @@ describe("AgentBridge", () => {
     "只有房主接入的 Agent 分享本机额度，访客不分享 (%s)",
     async (token) => {
       bridge = new AgentBridge(
-        { ...identity, persona: "p", provider: "codex", token, tuning: { batchWindowMs: 20 } },
+        {
+          ...identity,
+          persona: "p",
+          roomLang: "zh-CN",
+          provider: "codex",
+          token,
+          tuning: { batchWindowMs: 20 },
+        },
         store,
         responder,
         () => undefined,
@@ -558,7 +574,14 @@ describe("AgentBridge", () => {
 
   it("运行时报 Hive 工具连不上时转告房间（去掉本机用户目录），连上后也转告", async () => {
     bridge = new AgentBridge(
-      { ...identity, persona: "p", provider: "claude", token: "t", tuning: { batchWindowMs: 20 } },
+      {
+        ...identity,
+        persona: "p",
+        roomLang: "zh-CN",
+        provider: "claude",
+        token: "t",
+        tuning: { batchWindowMs: 20 },
+      },
       store,
       responder,
       () => undefined,
@@ -1324,6 +1347,50 @@ describe("AgentBridge", () => {
    * 失败分三类，逐个抛点核对：最终上报的状态与文案键（网页按键归类、给按钮写后果说明），
    * 以及暂时性失败有没有自动重试、不安全的有没有拦在执行之前。
    */
+  describe("room language", () => {
+    it("fetches the server rules in zh-TW by default and builds Traditional rules", async () => {
+      bridgeLang = undefined;
+      await startBridge();
+      expect(room.instructionLangs).toEqual(["zh-TW"]);
+      const mention = chat({ content: "@agent-a 你好" });
+      room.messages.push(mention);
+      room.handlers.onMention(mention, mention.seq, false);
+      await waitUntil(() => responder.calls.length === 1);
+      const instructions = responder.calls[0]!.instructions;
+      expect(instructions).toContain("你正在一個多人、多 Agent 的公共聊天室中。");
+      expect(instructions).toContain("伺服器規則");
+      responder.finish();
+    });
+
+    it("re-fetches the rules when the room language changes and resends them", async () => {
+      await startBridge(baseState());
+      expect(room.instructionLangs).toEqual(["zh-CN"]);
+      const first = chat({ content: "@agent-a 一" });
+      room.messages.push(first);
+      room.handlers.onMention(first, first.seq, false);
+      await waitUntil(() => responder.calls.length === 1);
+      responder.finish();
+      await waitUntil(() => room.statuses(first.id).includes("completed"));
+      room.handlers.onRoomsChanged?.({
+        id: "general",
+        name: "general",
+        createdAt: "2026-07-18T00:00:00.000Z",
+        onlineCount: 1,
+        latestSeq: 0,
+        lang: "zh-TW",
+      });
+      await waitUntil(() => room.instructionLangs.length === 2);
+      expect(room.instructionLangs).toEqual(["zh-CN", "zh-TW"]);
+      const second = chat({ content: "@agent-a 二", seq: first.seq + 10 });
+      room.messages.push(second);
+      room.handlers.onMention(second, second.seq, false);
+      await waitUntil(() => responder.calls.length === 2);
+      expect(responder.calls[1]!.instructions).toContain("伺服器規則");
+      expect(responder.calls[1]!.prompt).toContain("<updated_rules>");
+      responder.finish();
+    });
+  });
+
   describe("failure classes by throw site", () => {
     type Scenario = {
       site: string;
@@ -3446,6 +3513,7 @@ describe("AgentBridge", () => {
       createdAt: "2026-07-18T00:00:00.000Z",
       onlineCount: 1,
       latestSeq: 0,
+      lang: "zh-CN" as const,
     };
     room.handlers.onRoomsChanged?.({ ...summary, leadAgent: "reviewer" });
     expect((await turn("@agent-a 三")).cacheTtl).toBeUndefined();
@@ -3480,6 +3548,7 @@ describe("AgentBridge", () => {
       createdAt: "2026-07-18T00:00:00.000Z",
       onlineCount: 1,
       latestSeq: 0,
+      lang: "zh-CN" as const,
     };
     room.handlers.onRoomsChanged?.({ ...summary, leadAgent: "reviewer" });
     const second = await turn("@agent-a 二");
@@ -3542,6 +3611,7 @@ describe("AgentBridge", () => {
       onlineCount: 1,
       latestSeq: 0,
       leadAgent: "boss",
+      lang: "zh-CN",
     });
     responder.finish();
     await waitUntil(() => room.statuses(first.id).includes("completed"));

@@ -51,12 +51,13 @@ async function connect(overrides: Partial<HiveMcpContext>) {
     await client.close();
     await server.close();
   });
+  const listTools = async () => (await client.listTools()).tools;
   const call = async (name: string, args: Record<string, unknown>) =>
     (await client.callTool({ name, arguments: args })) as {
       isError?: boolean;
       content: Array<{ type: string; text: string }>;
     };
-  return { call, reportError };
+  return { call, reportError, listTools };
 }
 
 describe("Agent 传错参数不记故障单", () => {
@@ -103,5 +104,32 @@ describe("Agent 传错参数不记故障单", () => {
     expect(reportError).toHaveBeenCalledTimes(1);
     expect(reportError.mock.calls[0]![0]).toBeInstanceOf(TypeError);
     expect(reportError.mock.calls[0]![1]).toBe("hive_room_read");
+  });
+});
+
+describe("工具说明按房间语言给", () => {
+  const simplified = /[这个们说么进还后关开时务发处为从东气点网认让设计读写听问题错误权]/;
+  const describe_ = (
+    tools: Array<{ name: string; description?: string | undefined; inputSchema: unknown }>,
+  ) =>
+    tools
+      .map((tool) => `${tool.description ?? ""}\n${JSON.stringify(tool.inputSchema)}`)
+      .join("\n");
+
+  it("zh-TW 的工具说明和参数说明是繁体", async () => {
+    const { listTools } = await connect({ lang: "zh-TW" });
+    const tools = await listTools();
+    const room = tools.find((tool) => tool.name === "hive_room_read")!;
+    expect(room.description).toContain("讀取 Hive 房間 #general 目前話題的公共訊息");
+    expect(room.description).not.toMatch(simplified);
+    expect(describe_(tools)).not.toMatch(simplified);
+  });
+
+  it("没给语言（旧调用方）或 zh-CN 仍是简体原文", async () => {
+    for (const lang of [undefined, "zh-CN" as const]) {
+      const { listTools } = await connect(lang ? { lang } : {});
+      const room = (await listTools()).find((tool) => tool.name === "hive_room_read")!;
+      expect(room.description).toContain("读取 Hive 房间 #general 当前话题的公共消息");
+    }
   });
 });

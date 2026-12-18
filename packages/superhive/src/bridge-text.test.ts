@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 // 这个包不依赖 protocol；测试直接读源码核对两边的键和中文模板一致
 import { serverTexts } from "../../protocol/src/server-text.js";
-import { BRIDGE_TEXTS, bridgeText, said } from "./bridge-text.js";
+import { BRIDGE_TEXTS, BRIDGE_TEXTS_ZH_TW, bridgeText, said } from "./bridge-text.js";
 
 describe("bridge texts", () => {
   it("match the server text catalog, key for key", () => {
@@ -9,6 +9,24 @@ describe("bridge texts", () => {
     for (const [key, zh] of Object.entries(BRIDGE_TEXTS)) {
       expect(catalog[key]?.zh, key).toBe(zh);
     }
+  });
+
+  it("keeps the Traditional table identical to the server zhTw, key for key", () => {
+    const catalog = serverTexts as Record<string, { zh: string; zhTw?: string }>;
+    expect(Object.keys(BRIDGE_TEXTS_ZH_TW).sort()).toEqual(Object.keys(BRIDGE_TEXTS).sort());
+    for (const [key, zhTw] of Object.entries(BRIDGE_TEXTS_ZH_TW)) {
+      expect(catalog[key]?.zhTw, key).toBe(zhTw);
+    }
+  });
+
+  it("renders the detail in the room language, nested texts included", () => {
+    const why = bridgeText("bridge.upstreamExhausted", { count: 2 });
+    const text = bridgeText("bridge.upstreamFailed", { reason: "API Error: 429", why });
+    expect(said(text, 500, "zh-TW").detail).toBe(
+      "上游模型服務出錯：API Error: 429。已自動繼續 2 次仍未成功；點「繼續」會接著原會話從中斷處往下做，不需要了點「忽略」。",
+    );
+    expect(said(text, 500, "zh-TW").detailText).toEqual(text);
+    expect(said(text).detail).toBe(said(text, 500, "zh-CN").detail);
   });
 
   it("reports the Chinese detail together with the structured text", () => {

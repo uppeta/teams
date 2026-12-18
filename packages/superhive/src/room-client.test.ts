@@ -37,6 +37,27 @@ describe("RoomClient", () => {
     vi.unstubAllGlobals();
   });
 
+  it("asks for the server rules in the room language, zh-TW unless told otherwise", async () => {
+    const fetchMock = vi.fn(async () => new Response("rules"));
+    vi.stubGlobal("fetch", fetchMock);
+    client = new RoomClient(
+      {
+        serverUrl: "http://hive.test:8787",
+        roomId: "general",
+        username: "test-agent",
+        token: "test-token",
+      },
+      { onSnapshot: () => undefined, onMention: () => undefined, onError: () => undefined },
+    );
+    expect(await client.fetchInstructions()).toBe("rules");
+    expect(await client.fetchInstructions("zh-CN")).toBe("rules");
+    const urls = fetchMock.mock.calls.map((call) => String((call as unknown[])[0]));
+    expect(urls).toEqual([
+      "http://hive.test:8787/agent.md?lang=zh-TW",
+      "http://hive.test:8787/agent.md?lang=zh-CN",
+    ]);
+  });
+
   it("reads a receipt result at its exact sequence without truncating the content", async () => {
     const message = {
       id: "00000000-0000-4000-8000-000000000001",

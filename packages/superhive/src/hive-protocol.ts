@@ -119,6 +119,11 @@ export type MessagesResponse = {
   firstSeq?: number;
 };
 
+/** 房间语言（与 @superhive/protocol 的 RoomLang 一致）：决定规则和提示词用繁体还是简体 */
+export type RoomLang = "zh-TW" | "zh-CN";
+/** 房间没设语言（或旧 Server 没发这个字段）时的默认语言，与 @superhive/protocol 的 DEFAULT_ROOM_LANG 一致 */
+export const DEFAULT_ROOM_LANG: RoomLang = "zh-TW";
+
 export type RoomSummary = {
   id: string;
   name: string;
@@ -130,6 +135,8 @@ export type RoomSummary = {
   /** 主 Agent 的名字；不设就没有 */
   leadAgent?: string;
   leadMode?: "auto" | "manual";
+  /** 房间语言；老 Server 不发，按 zh-TW 处理（与 @superhive/protocol 的 DEFAULT_ROOM_LANG 一致） */
+  lang?: RoomLang;
   onlineCount: number;
   latestSeq: number;
 };

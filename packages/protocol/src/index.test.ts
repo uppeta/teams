@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_ROOM_LANG,
+  roomLangSchema,
+  roomSummarySchema,
+  updateRoomRequestSchema,
   artifactCategory,
   artifactGroupKey,
   artifactsQuerySchema,
@@ -402,5 +406,28 @@ describe("飞书群闲聊", () => {
         chatMessageSchema.parse({ ...message, via: { channel: "feishu", passive: true } }),
       ),
     ).toBe(false);
+  });
+});
+
+describe("房间语言", () => {
+  it("默认繁体中文，只认 zh-TW 和 zh-CN", () => {
+    expect(DEFAULT_ROOM_LANG).toBe("zh-TW");
+    expect(roomLangSchema.safeParse("zh-CN").success).toBe(true);
+    expect(roomLangSchema.safeParse("zh-TW").success).toBe(true);
+    expect(roomLangSchema.safeParse("en").success).toBe(false);
+  });
+
+  it("改房间设置可以只带 lang；旧 Server 的房间摘要没有 lang 也照样解析", () => {
+    expect(updateRoomRequestSchema.parse({ lang: "zh-CN" })).toEqual({ lang: "zh-CN" });
+    expect(updateRoomRequestSchema.safeParse({ lang: "fr" }).success).toBe(false);
+    const summary = {
+      id: "general",
+      name: "general",
+      createdAt: new Date(0).toISOString(),
+      onlineCount: 0,
+      latestSeq: 0,
+    };
+    expect(roomSummarySchema.parse(summary).lang).toBeUndefined();
+    expect(roomSummarySchema.parse({ ...summary, lang: "zh-TW" }).lang).toBe("zh-TW");
   });
 });

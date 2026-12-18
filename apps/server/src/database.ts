@@ -35,6 +35,8 @@ import {
   todoHandoffSchema,
   mailNoticeSchema,
   messageQuoteSchema,
+  DEFAULT_ROOM_LANG,
+  type RoomLang,
 } from "@superhive/protocol";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -226,6 +228,7 @@ type RoomRow = {
   workspace: string | null;
   lead_agent: string | null;
   lead_mode: string | null;
+  lang: string | null;
   online_count: number;
   latest_seq: number;
   unread_seq: number;
@@ -761,6 +764,8 @@ function mapRoom(row: RoomRow): RoomSummary {
     ...(row.workspace ? { workspace: row.workspace } : {}),
     ...(row.lead_agent ? { leadAgent: row.lead_agent } : {}),
     ...(row.lead_mode === "auto" || row.lead_mode === "manual" ? { leadMode: row.lead_mode } : {}),
+    // 没设过的旧房间（NULL）按默认繁体中文
+    lang: row.lang === "zh-CN" ? "zh-CN" : DEFAULT_ROOM_LANG,
     onlineCount: row.online_count,
     latestSeq: row.latest_seq,
     unreadSeq: row.unread_seq,
@@ -815,7 +820,7 @@ export type CompactResult = { ms: number; bytesBefore: number; bytesAfter: numbe
 export type CompactError = { at: string; message: string; interrupted?: boolean };
 
 const roomSummarySelect = `
-  SELECT r.id, r.name, r.created_at, r.created_by, r.archived_at, r.workspace, r.lead_agent, r.lead_mode,
+  SELECT r.id, r.name, r.created_at, r.created_by, r.archived_at, r.workspace, r.lead_agent, r.lead_mode, r.lang,
          COALESCE(p.online_count, 0) AS online_count,
          COALESCE(m.latest_seq, 0) AS latest_seq,
          COALESCE(m.unread_seq, 0) AS unread_seq,
@@ -838,7 +843,7 @@ const roomSummarySelect = `
  * 这里换成按房间走索引的相关子查询，结果列和 roomSummarySelect 一致
  */
 const singleRoomSelect = `
-  SELECT r.id, r.name, r.created_at, r.created_by, r.archived_at, r.workspace, r.lead_agent, r.lead_mode,
+  SELECT r.id, r.name, r.created_at, r.created_by, r.archived_at, r.workspace, r.lead_agent, r.lead_mode, r.lang,
          (SELECT COUNT(*) FROM participants p WHERE p.room_id = r.id AND p.status != 'offline') AS online_count,
          COALESCE((SELECT MAX(seq) FROM messages m WHERE m.room_id = r.id), 0) AS latest_seq,
          COALESCE((SELECT MAX(seq) FROM messages m WHERE m.room_id = r.id AND ${COUNTS_AS_UNREAD}), 0) AS unread_seq,
@@ -1268,6 +1273,10 @@ export class HiveDatabase {
       // 旧库里已经设了的主 Agent 都是房主手动设的
       this.db.exec("ALTER TABLE rooms ADD COLUMN lead_mode TEXT");
       this.db.exec("UPDATE rooms SET lead_mode = 'manual' WHERE lead_agent IS NOT NULL");
+    }
+    if (!roomColumns.some((column) => column.name === "lang")) {
+      // 房间语言（zh-TW / zh-CN）。旧房间留 NULL，读出来按默认 zh-TW；不回填，之后默认值改了也跟着走
+      this.db.exec("ALTER TABLE rooms ADD COLUMN lang TEXT");
     }
     if (!roomColumns.some((column) => column.name === "workspace_files_guests")) {
       // 原来按房间设的「允许访客只读查看工作区文件与 git 变更」（默认关）。现在按每次邀请设，
@@ -1894,6 +1903,7 @@ export class HiveDatabase {
       leadAgent?: string | null | undefined;
       /** 和 leadAgent 一起改；只给 leadMode 时只改方式（例如房主改回「自动」） */
       leadMode?: "auto" | "manual" | null | undefined;
+      lang?: RoomLang | undefined;
     },
   ): RoomSummary {
     const room = this.getRoom(id);
@@ -1912,6 +1922,9 @@ export class HiveDatabase {
     }
     if (patch.leadMode !== undefined) {
       this.db.prepare("UPDATE rooms SET lead_mode = ? WHERE id = ?").run(patch.leadMode, id);
+    }
+    if (patch.lang !== undefined) {
+      this.db.prepare("UPDATE rooms SET lang = ? WHERE id = ?").run(patch.lang, id);
     }
     if (patch.archived === true) {
       this.db

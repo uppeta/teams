@@ -800,6 +800,31 @@ describe("Hive WebSocket protocol", () => {
     expect(renamed.status).toBe(200);
     expect(((await renamed.json()) as { room: { name: string } }).room.name).toBe("前端协作");
 
+    // 房间语言：没设过的房间默认繁体；房主可改，改完列表和广播都带新值；非法值拒绝
+    const badLang = await fetch(`${baseUrl}/api/rooms/frontend`, {
+      method: "PATCH",
+      headers: jsonHeaders,
+      body: JSON.stringify({ lang: "fr" }),
+    });
+    expect(badLang.status).toBe(400);
+    const langed = await fetch(`${baseUrl}/api/rooms/frontend`, {
+      method: "PATCH",
+      headers: jsonHeaders,
+      body: JSON.stringify({ lang: "zh-CN" }),
+    });
+    expect(langed.status).toBe(200);
+    expect(((await langed.json()) as { room: { lang?: string } }).room.lang).toBe("zh-CN");
+    const afterLang = (await (
+      await fetch(`${baseUrl}/api/rooms`, { headers: authHeaders })
+    ).json()) as { rooms: Array<{ id: string; lang?: string }> };
+    expect(afterLang.rooms.find((room) => room.id === "frontend")?.lang).toBe("zh-CN");
+    expect(afterLang.rooms.find((room) => room.id === "general")?.lang).toBe("zh-TW");
+    // /agent.md 按 lang 参数回繁体或简体
+    const twRules = await (await fetch(`${baseUrl}/agent.md?lang=zh-TW`)).text();
+    const cnRules = await (await fetch(`${baseUrl}/agent.md?lang=zh-CN`)).text();
+    expect(twRules).toContain("你正在加入一個多人、多 Agent 的公共聊天室。");
+    expect(cnRules).toContain("你正在加入一个多人、多 Agent 的公共聊天室。");
+
     const protectedRoom = await fetch(`${baseUrl}/api/rooms/general`, {
       method: "PATCH",
       headers: jsonHeaders,

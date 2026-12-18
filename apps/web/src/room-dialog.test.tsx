@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RoomDeletePreview, RoomSummary } from "@superhive/protocol";
 import { RoomDialog } from "./room-dialog";
 import { AUTO_LEAD } from "./lead-agent";
+import { langPatchOf, roomLangOf } from "./room-lang";
 import type { LocalAgentsState } from "./local-agents";
 
 const room: RoomSummary = {
@@ -43,6 +44,7 @@ function dialogProps(
     roomDialogCloseRef: createRef(),
     roomDialogError: undefined,
     roomDialogId: room.id,
+    roomDialogLang: "zh-TW",
     roomDialogLead: AUTO_LEAD,
     roomDialogName: room.name,
     roomDialogRef: createRef(),
@@ -53,6 +55,7 @@ function dialogProps(
     setDeleteConfirmOpen: noop,
     setRoomArchived: async () => undefined,
     setRoomDialogId: noop,
+    setRoomDialogLang: noop,
     setRoomDialogLead: noop,
     setRoomDialogName: noop,
     setRoomDialogWorkspace: noop,
@@ -111,6 +114,33 @@ describe("房间设置 → 飞书群的「更新授权」", () => {
     confirm = await screen.findByRole("alertdialog");
     await user.click(within(confirm).getByRole("button", { name: "放弃并前往" }));
     await waitFor(() => expect(openImConnection).toHaveBeenCalledWith(connectionId));
+  });
+});
+
+describe("房间语言", () => {
+  afterEach(cleanup);
+
+  it("房主看到房间语言下拉，没设过的房间显示繁体中文，选简体会通知上层", async () => {
+    const setRoomDialogLang = vi.fn();
+    dialog({ setRoomDialogLang });
+    const select = screen.getByRole("combobox", { name: "房间语言" });
+    expect(select.textContent).toContain("繁体中文");
+    await userEvent.click(select);
+    await userEvent.click(await screen.findByRole("option", { name: "简体中文" }));
+    expect(setRoomDialogLang).toHaveBeenCalledWith("zh-CN");
+  });
+
+  it("不是房主：不显示房间语言", () => {
+    dialog({ isOwner: false });
+    expect(screen.queryByRole("combobox", { name: "房间语言" })).toBeNull();
+  });
+
+  it("只在改了语言时才随保存发出（没设过按繁体）", () => {
+    expect(roomLangOf(room)).toBe("zh-TW");
+    expect(langPatchOf(room, "zh-TW")).toEqual({});
+    expect(langPatchOf(room, "zh-CN")).toEqual({ lang: "zh-CN" });
+    expect(langPatchOf({ lang: "zh-CN" }, "zh-CN")).toEqual({});
+    expect(langPatchOf({ lang: "zh-CN" }, "zh-TW")).toEqual({ lang: "zh-TW" });
   });
 });
 

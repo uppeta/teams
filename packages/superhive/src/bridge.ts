@@ -12,12 +12,14 @@ import {
 import { homedir } from "node:os";
 import { createHash, randomUUID } from "node:crypto";
 import {
+  DEFAULT_ROOM_LANG,
   isMentioned,
   NEW_SESSION_FEATURE,
   type AgentUsage,
   type ChatMessage,
   type Invocation,
   type InvocationReport,
+  type RoomLang,
   type RoomSummary,
 } from "./hive-protocol.js";
 import {
@@ -113,14 +115,17 @@ function waitText(ms: number): string {
 
 function stepsNote(
   steps: ReadonlyArray<{ summary: string; done: boolean; irreversible?: boolean }>,
-  cwd?: string,
+  cwd: string | undefined,
+  lang: RoomLang,
 ): string {
   if (steps.length === 0) return "";
   const lines = steps.map(
     (step) =>
-      `- ${step.summary}${step.done ? "" : "（可能没执行完）"}${step.irreversible ? "（对外操作，做过就撤不回）" : ""}`,
+      `- ${step.summary}${step.done ? "" : lang === "zh-TW" ? "（可能沒執行完）" : "（可能没执行完）"}${step.irreversible ? (lang === "zh-TW" ? "（對外操作，做過就撤不回）" : "（对外操作，做过就撤不回）") : ""}`,
   );
-  return `\n上一轮${cwd ? `在 ${cwd} ` : ""}执行过这些可能有改动的操作，已经做过的不要重复：\n${lines.join("\n")}\n先核对它们的实际结果（本地改动可用 git status 查看，误改的迁移过来或还原）。标为「对外操作」且不确定是否已生效的，要再做之前先用 hive_ask_human 问人。`;
+  return lang === "zh-TW"
+    ? `\n上一輪${cwd ? `在 ${cwd} ` : ""}執行過這些可能有改動的操作，已經做過的不要重複：\n${lines.join("\n")}\n先核對它們的實際結果（本地改動可用 git status 查看，誤改的遷移過來或還原）。標為「對外操作」且不確定是否已生效的，要再做之前先用 hive_ask_human 問人。`
+    : `\n上一轮${cwd ? `在 ${cwd} ` : ""}执行过这些可能有改动的操作，已经做过的不要重复：\n${lines.join("\n")}\n先核对它们的实际结果（本地改动可用 git status 查看，误改的迁移过来或还原）。标为「对外操作」且不确定是否已生效的，要再做之前先用 hive_ask_human 问人。`;
 }
 
 export function shouldProcessMention(input: {
@@ -307,6 +312,8 @@ export class AgentBridge {
   private readonly leadMessages = new Set<string>();
   /** 房间当前的主 Agent 名字：缓存时长跟随 Claude Code 时，主 Agent 默认按 1 小时 */
   private roomLeadAgent: string | undefined;
+  /** 房间语言：规则、提示词、状态说明用繁体还是简体；房间没设（或旧 Server 没发）按繁体 */
+  private roomLang: RoomLang;
   /** 上游出错后已自动继续的次数 */
   private readonly upstreamRetries = new Map<string, number>();
   /** 暂时性失败后已自动重试的次数 */
@@ -387,6 +394,8 @@ export class AgentBridge {
       roomWorkspace?: string;
       /** 房间当前的主 Agent（建立时的房间信息）；之后房间设置改了按 rooms.changed 更新 */
       roomLeadAgent?: string;
+      /** 房间语言（建立时的房间信息）；之后房间设置改了按 rooms.changed 更新 */
+      roomLang?: RoomLang;
       /** 房间工作区没有采用时的原因，写进规则 */
       workspaceNote?: string;
       /**
@@ -431,6 +440,7 @@ export class AgentBridge {
     this.defaultCwd = options.cwd;
     this.persona = options.persona;
     this.roomLeadAgent = options.roomLeadAgent;
+    this.roomLang = options.roomLang ?? DEFAULT_ROOM_LANG;
     this.tuning = {
       batchWindowMs: 400,
       maxBatchSize: 10,
@@ -513,7 +523,7 @@ export class AgentBridge {
             const steps = this.state.interruptedSteps?.[message.id] ?? [];
             this.resumeNotes.set(
               message.id,
-              `上一次执行中途中断、结果未知，可能已经做了一部分${stepsNote(steps)}`,
+              `上一次执行中途中断、结果未知，可能已经做了一部分${stepsNote(steps, undefined, this.roomLang)}`,
             );
           }
           if (this.state.interruptedSteps?.[message.id]) {
@@ -600,7 +610,7 @@ export class AgentBridge {
         lastProcessedSeq: 0,
         processedMessageIds: [],
       } satisfies AgentState);
-    const serverRules = await this.room.fetchInstructions();
+    const serverRules = await this.room.fetchInstructions(this.roomLang);
     this.serverRules = serverRules;
     this.rebuildInstructions();
     // 换了工作目录：旧会话（Codex 线程、Claude 续接）会沿用旧目录，丢掉它从新会话开始；消息游标保留
@@ -762,7 +772,7 @@ export class AgentBridge {
       )
         this.state.threadId = inflight.threadId;
       for (const messageId of inflight.messageIds) {
-        this.room.report({ messageId, status: "uncertain", ...said(text) });
+        this.room.report({ messageId, status: "uncertain", ...this.said(text) });
         this.rememberProcessed(messageId);
         // 人之后点「继续」时交给 Agent：中断前做过哪些改动、哪一步可能没做完（跨重启也要在）
         if (!runtimeAlive && steps.length > 0) {
@@ -808,7 +818,7 @@ export class AgentBridge {
         this.room.report({
           messageId,
           status: "cancelled",
-          ...said(bridgeText("bridge.crashResumeStopped")),
+          ...this.said(bridgeText("bridge.crashResumeStopped")),
         });
         continue;
       }
@@ -829,7 +839,7 @@ export class AgentBridge {
           this.room.report({
             messageId,
             status: "uncertain",
-            ...said(bridgeText("bridge.crashedMidTurn")),
+            ...this.said(bridgeText("bridge.crashedMidTurn")),
           });
         }
         this.rememberProcessed(messageId);
@@ -877,7 +887,7 @@ export class AgentBridge {
         this.room.report({
           messageId,
           status: "failed",
-          ...said(bridgeText("bridge.beyondCatchUp")),
+          ...this.said(bridgeText("bridge.beyondCatchUp")),
         });
       }
       return;
@@ -903,7 +913,7 @@ export class AgentBridge {
           this.room.report({
             messageId: message.id,
             status: "uncertain",
-            ...said(bridgeText("bridge.reconnectedGone")),
+            ...this.said(bridgeText("bridge.reconnectedGone")),
           });
           this.rememberProcessed(message.id);
         }
@@ -985,7 +995,7 @@ export class AgentBridge {
           this.room.report({
             messageId: message.id,
             status: "cancelled",
-            ...said(bridgeText("bridge.cancelledBeforeRun")),
+            ...this.said(bridgeText("bridge.cancelledBeforeRun")),
           });
         })
         .catch(() => this.room.report({ messageId: message.id, status: "uncertain" }));
@@ -1046,7 +1056,7 @@ export class AgentBridge {
       this.room.report({
         messageId: message.id,
         status: "running",
-        ...said(
+        ...this.said(
           bridgeText("bridge.worktreeFocusDropped", { path: notice.path, reason: notice.reason }),
         ),
       });
@@ -1054,7 +1064,9 @@ export class AgentBridge {
     });
     const notice = notices[0];
     if (!notice) return undefined;
-    return `（系统提示）你上次用的任务目录 ${notice.path} 不能再用：${notice.reason}\n这次没有沿用它，你现在在房间的默认工作目录 ${this.options.cwd ?? this.defaultCwd ?? ""}。这一轮要改代码、提交，先用 hive_worktree_create 以新的 slug 建任务目录，再按 runtimeHandoff 到新目录里做；不要在默认工作目录里改代码，也不要回旧目录里切分支。只读的查询、回答不受影响。`;
+    return this.roomLang === "zh-TW"
+      ? `（系統提示）你上次用的任務資料夾 ${notice.path} 不能再用：${notice.reason}\n這次沒有沿用它，你現在在房間的預設工作資料夾 ${this.options.cwd ?? this.defaultCwd ?? ""}。這一輪要改程式碼、提交，先用 hive_worktree_create 以新的 slug 建任務資料夾，再按 runtimeHandoff 到新資料夾裡做；不要在預設工作資料夾裡改程式碼，也不要回舊資料夾裡切分支。只讀的查詢、回答不受影響。`
+      : `（系统提示）你上次用的任务目录 ${notice.path} 不能再用：${notice.reason}\n这次没有沿用它，你现在在房间的默认工作目录 ${this.options.cwd ?? this.defaultCwd ?? ""}。这一轮要改代码、提交，先用 hive_worktree_create 以新的 slug 建任务目录，再按 runtimeHandoff 到新目录里做；不要在默认工作目录里改代码，也不要回旧目录里切分支。只读的查询、回答不受影响。`;
   }
 
   private async taskWorkspaces(
@@ -1291,8 +1303,8 @@ export class AgentBridge {
     });
     this.reportAll(active.messages, {
       status: "running",
-      ...said(note),
-      progress: bridgeTextZh(note).slice(0, 200),
+      ...this.said(note),
+      progress: this.zh(note).slice(0, 200),
     });
     await this.store.save(this.state);
   }
@@ -1367,7 +1379,9 @@ export class AgentBridge {
     if (!this.newSessionNote) return undefined;
     this.newSessionNote = false;
     if (this.state.threadId) return undefined;
-    return "（系统提示）房主给你换了一个新会话：之前的对话不在这里，这是新会话的第一轮。房间里的聊天记录都还在，需要时用 hive_room_read 补读；已经做完的事不要重做。";
+    return this.roomLang === "zh-TW"
+      ? "（系統提示）房主給你換了一個新會話：之前的對話不在這裡，這是新會話的第一輪。房間裡的聊天記錄都還在，需要時用 hive_room_read 補讀；已經做完的事不要重做。"
+      : "（系统提示）房主给你换了一个新会话：之前的对话不在这里，这是新会话的第一轮。房间里的聊天记录都还在，需要时用 hive_room_read 补读；已经做完的事不要重做。";
   }
 
   /** 接回的会话没看到的那段消息（在别的任务目录里处理的），这一轮开头告诉 Agent，只说一次 */
@@ -1377,8 +1391,12 @@ export class AgentBridge {
     if (!gap || gap.threadId !== this.state.threadId) return undefined;
     const args = JSON.stringify({ afterSeq: gap.afterSeq });
     if (gap.lane !== MAIN_LANE)
-      return `（系统提示）这是你之前处理这件子任务时的那段对话，已接回。之后你在房间主对话或别的子任务里处理过一些消息（#${gap.afterSeq + 1}～#${gap.untilSeq} 之间），那些不在这里；下面只附上新消息。需要时用 hive_room_read(${args}) 补读。`;
-    return `（系统提示）这是你之前在当前工作目录里的那段对话，已接回。之后你在别的任务目录或子任务里处理过一些消息（#${gap.afterSeq + 1}～#${gap.untilSeq} 之间），那些对话不在这里；下面只附上新消息。需要了解当时做了什么时，用 hive_room_read(${args}) 补读。`;
+      return this.roomLang === "zh-TW"
+        ? `（系統提示）這是你之前處理這件子任務時的那段對話，已接回。之後你在房間主對話或別的子任務裡處理過一些訊息（#${gap.afterSeq + 1}～#${gap.untilSeq} 之間），那些不在這裡；下面只附上新訊息。需要時用 hive_room_read(${args}) 補讀。`
+        : `（系统提示）这是你之前处理这件子任务时的那段对话，已接回。之后你在房间主对话或别的子任务里处理过一些消息（#${gap.afterSeq + 1}～#${gap.untilSeq} 之间），那些不在这里；下面只附上新消息。需要时用 hive_room_read(${args}) 补读。`;
+    return this.roomLang === "zh-TW"
+      ? `（系統提示）這是你之前在目前工作資料夾裡的那段對話，已接回。之後你在別的任務資料夾或子任務裡處理過一些訊息（#${gap.afterSeq + 1}～#${gap.untilSeq} 之間），那些對話不在這裡；下面只附上新訊息。需要瞭解當時做了什麼時，用 hive_room_read(${args}) 補讀。`
+      : `（系统提示）这是你之前在当前工作目录里的那段对话，已接回。之后你在别的任务目录或子任务里处理过一些消息（#${gap.afterSeq + 1}～#${gap.untilSeq} 之间），那些对话不在这里；下面只附上新消息。需要了解当时做了什么时，用 hive_room_read(${args}) 补读。`;
   }
 
   /** 刚为一件子任务开了单独的会话：这一轮开头说明它看不到房间主对话，只说一次 */
@@ -1386,14 +1404,16 @@ export class AgentBridge {
     const lane = this.freshLane;
     this.freshLane = undefined;
     if (!lane || lane !== this.currentLane() || this.state.threadId) return undefined;
-    return `（系统提示）这是为这件子任务单独开的新对话，看不到你在房间主对话和其它子任务里的上下文。照任务说明做；缺背景时用 hive_room_read 补读相关消息，或在回执里说明需要什么。`;
+    return this.roomLang === "zh-TW"
+      ? `（系統提示）這是為這件子任務單獨開的新對話，看不到你在房間主對話和其它子任務裡的上下文。照任務說明做；缺背景時用 hive_room_read 補讀相關訊息，或在回執裡說明需要什麼。`
+      : `（系统提示）这是为这件子任务单独开的新对话，看不到你在房间主对话和其它子任务里的上下文。照任务说明做；缺背景时用 hive_room_read 补读相关消息，或在回执里说明需要什么。`;
   }
 
   private reportNotSteered(message: ChatMessage): void {
     this.room.report({
       messageId: message.id,
       status: "received",
-      ...said(
+      ...this.said(
         bridgeText(this.responder.steer ? "bridge.notSteeredQueued" : "bridge.steerUnsupported"),
       ),
     });
@@ -1414,7 +1434,7 @@ export class AgentBridge {
         this.room.report({
           messageId: message.id,
           status: "completed",
-          ...said(bridgeText("bridge.worktreeCleaned", { path: selected.path })),
+          ...this.said(bridgeText("bridge.worktreeCleaned", { path: selected.path })),
         });
         return;
       }
@@ -1424,7 +1444,12 @@ export class AgentBridge {
         const runtime = this.responder;
         const note = this.takeWorkspaceNote([message]);
         const [answered] = await this.answeredQuestions([message], []);
-        const steer = buildSteerPrompt(message, await this.attachmentPaths([message]), answered);
+        const steer = buildSteerPrompt(
+          message,
+          await this.attachmentPaths([message]),
+          answered,
+          this.roomLang,
+        );
         const prompt = note ? `${note}\n\n${steer}` : steer;
         if (
           this.active === active &&
@@ -1436,7 +1461,7 @@ export class AgentBridge {
           this.room.report({
             messageId: message.id,
             status: "received",
-            ...said(bridgeText("bridge.steering")),
+            ...this.said(bridgeText("bridge.steering")),
           });
           steered = await runtime.steer!(prompt);
         }
@@ -1451,7 +1476,7 @@ export class AgentBridge {
         this.room.report({
           messageId: message.id,
           status: error instanceof AgentNonRetryableError ? "failed" : "uncertain",
-          ...said(
+          ...this.said(
             error instanceof AgentNonRetryableError
               ? bridgeText("bridge.unsafe", { reason: error.message.slice(0, 380) })
               : bridgeText("bridge.steerUnconfirmed"),
@@ -1473,13 +1498,13 @@ export class AgentBridge {
         this.room.report({
           messageId: message.id,
           status: "cancelled",
-          ...said(bridgeText("bridge.steerRemoved")),
+          ...this.said(bridgeText("bridge.steerRemoved")),
         });
       } else {
         this.room.report({
           messageId: message.id,
           status: "uncertain",
-          ...said(bridgeText("bridge.steerCancelRace")),
+          ...this.said(bridgeText("bridge.steerCancelRace")),
         });
       }
       return;
@@ -1491,7 +1516,7 @@ export class AgentBridge {
       this.room.report({
         messageId: message.id,
         status: "uncertain",
-        ...said(bridgeText("bridge.steerEndRace")),
+        ...this.said(bridgeText("bridge.steerEndRace")),
       });
       return;
     }
@@ -1509,7 +1534,7 @@ export class AgentBridge {
       this.room.report({
         messageId: message.id,
         status: "running",
-        ...said(bridgeText("bridge.steered", { seq: host.seq })),
+        ...this.said(bridgeText("bridge.steered", { seq: host.seq })),
       });
       // 执行过程里标出引导的位置，看得出 Agent 从哪一步开始调整
       const at = new Date().toISOString();
@@ -1529,7 +1554,7 @@ export class AgentBridge {
     this.room.report({
       messageId: message.id,
       status: "received",
-      ...said(queuedDetail ?? bridgeText("bridge.steerLate")),
+      ...this.said(queuedDetail ?? bridgeText("bridge.steerLate")),
     });
     this.pending.push(message);
     this.scheduleDrain(this.tuning.batchWindowMs);
@@ -1622,14 +1647,14 @@ export class AgentBridge {
           this.room.report({
             messageId,
             status: "cancelled",
-            ...said(bridgeText("bridge.stoppedWhileWaiting")),
+            ...this.said(bridgeText("bridge.stoppedWhileWaiting")),
           });
         })
         .catch(() =>
           this.room.report({
             messageId,
             status: "uncertain",
-            ...said(bridgeText("bridge.cancelNotPersisted")),
+            ...this.said(bridgeText("bridge.cancelNotPersisted")),
           }),
         );
       return;
@@ -1646,14 +1671,14 @@ export class AgentBridge {
           this.room.report({
             messageId,
             status: "cancelled",
-            ...said(bridgeText("bridge.queuedRemoved")),
+            ...this.said(bridgeText("bridge.queuedRemoved")),
           });
         })
         .catch(() =>
           this.room.report({
             messageId,
             status: "uncertain",
-            ...said(bridgeText("bridge.cancelNotPersisted")),
+            ...this.said(bridgeText("bridge.cancelNotPersisted")),
           }),
         );
       return;
@@ -1680,7 +1705,7 @@ export class AgentBridge {
           messageId: message.id,
           status: "running",
           stopDeferred: true,
-          ...said(bridgeText("bridge.stopDeferred")),
+          ...this.said(bridgeText("bridge.stopDeferred")),
         });
       }
       return;
@@ -1693,7 +1718,7 @@ export class AgentBridge {
       this.room.report({
         messageId,
         status: "uncertain",
-        ...said(bridgeText("bridge.alreadyEnded")),
+        ...this.said(bridgeText("bridge.alreadyEnded")),
       });
       return;
     }
@@ -1813,13 +1838,13 @@ export class AgentBridge {
       this.reportAll(active.messages, {
         status: "running",
         contextSeq: context.latestSeq,
-        ...(using ? { ...said(using), progress: bridgeTextZh(using).slice(0, 200) } : {}),
+        ...(using ? { ...this.said(using), progress: this.zh(using).slice(0, 200) } : {}),
       });
       this.room.setTyping(true);
       // 执行过程里标出这是中断后自动恢复的一轮：重跑不是悄悄发生的
       if (resumedCount > 0) {
         const at = new Date().toISOString();
-        const note = bridgeTextZh(
+        const note = this.zh(
           bridgeText("bridge.crashResumed", {
             count: resumedCount,
             limit: this.tuning.crashResumeLimit,
@@ -1923,11 +1948,18 @@ export class AgentBridge {
         prompt = interrupted
           ? {
               ...built,
-              text: `（系统提示）你上一轮处理下面这条消息时，因上游模型服务出错在中途中断：${interrupted}\n${
-                this.state.threadId
-                  ? "会话已接上。请先根据你已经做过的操作确认进度，从中断处继续把原任务做完；"
-                  : "原会话已经不在了（开了新话题，或者房主给它换了新会话），看不到上一轮的步骤。请先检查工作区和房间里的现状，确认哪些已经做过，再把原任务做完；"
-              }不要重复已经完成的、有副作用的操作（改文件、提交、发消息等）。\n\n${built.text}`,
+              text:
+                this.roomLang === "zh-TW"
+                  ? `（系統提示）你上一輪處理下面這條訊息時，因上游模型服務出錯在中途中斷：${interrupted}\n${
+                      this.state.threadId
+                        ? "會話已接上。請先根據你已經做過的操作確認進度，從中斷處繼續把原任務做完；"
+                        : "原會話已經不在了（開了新話題，或者房主給它換了新會話），看不到上一輪的步驟。請先檢查工作區和房間裡的現狀，確認哪些已經做過，再把原任務做完；"
+                    }不要重複已經完成的、有副作用的操作（改檔案、提交、發訊息等）。\n\n${built.text}`
+                  : `（系统提示）你上一轮处理下面这条消息时，因上游模型服务出错在中途中断：${interrupted}\n${
+                      this.state.threadId
+                        ? "会话已接上。请先根据你已经做过的操作确认进度，从中断处继续把原任务做完；"
+                        : "原会话已经不在了（开了新话题，或者房主给它换了新会话），看不到上一轮的步骤。请先检查工作区和房间里的现状，确认哪些已经做过，再把原任务做完；"
+                    }不要重复已经完成的、有副作用的操作（改文件、提交、发消息等）。\n\n${built.text}`,
             }
           : built;
         // 上一轮 Agent 进程中途退出（那一轮没有任何副作用）：照常把任务做完，不必担心重复
@@ -1939,14 +1971,23 @@ export class AgentBridge {
             text: crashNote
               ? // 会话真的接上了才这么说：中断时若刚建好任务目录，这里已在新目录开了新会话，看不到上一轮
                 crashNote.threadId && this.state.threadId === crashNote.threadId
-                ? `（系统提示）你上一轮处理下面这条消息时，Agent 进程意外退出、在中途中断；会话已接上。最后一步做没做完不确定，先核对现状再从中断处继续，不要重复已经完成的操作。${stepsNote(crashNote.steps)}\n\n${prompt.text}`
-                : `（系统提示）你上一轮处理下面这条消息时，Agent 进程意外退出、在中途中断；这是新会话，看不到上一轮的步骤。不要从头重做原任务：先核对工作区、房间里的现状和下面列出的已做操作，确认做到哪了，再继续没做完的部分。${stepsNote(crashNote.steps, crashNote.cwd)}\n\n${prompt.text}`
-              : `（系统提示）你上一轮处理下面这条消息时，Agent 进程意外退出、在中途中断；那一轮只做过只读操作，没有改动任何东西。请照常把原任务完整做完。\n\n${prompt.text}`,
+                ? this.roomLang === "zh-TW"
+                  ? `（系統提示）你上一輪處理下面這條訊息時，Agent 行程意外退出、在中途中斷；會話已接上。最後一步做沒做完不確定，先核對現狀再從中斷處繼續，不要重複已經完成的操作。${stepsNote(crashNote.steps, undefined, this.roomLang)}\n\n${prompt.text}`
+                  : `（系统提示）你上一轮处理下面这条消息时，Agent 进程意外退出、在中途中断；会话已接上。最后一步做没做完不确定，先核对现状再从中断处继续，不要重复已经完成的操作。${stepsNote(crashNote.steps, undefined, this.roomLang)}\n\n${prompt.text}`
+                : this.roomLang === "zh-TW"
+                  ? `（系統提示）你上一輪處理下面這條訊息時，Agent 行程意外退出、在中途中斷；這是新會話，看不到上一輪的步驟。不要從頭重做原任務：先核對工作區、房間裡的現狀和下面列出的已做操作，確認做到哪了，再繼續沒做完的部分。${stepsNote(crashNote.steps, crashNote.cwd, this.roomLang)}\n\n${prompt.text}`
+                  : `（系统提示）你上一轮处理下面这条消息时，Agent 进程意外退出、在中途中断；这是新会话，看不到上一轮的步骤。不要从头重做原任务：先核对工作区、房间里的现状和下面列出的已做操作，确认做到哪了，再继续没做完的部分。${stepsNote(crashNote.steps, crashNote.cwd, this.roomLang)}\n\n${prompt.text}`
+              : this.roomLang === "zh-TW"
+                ? `（系統提示）你上一輪處理下面這條訊息時，Agent 行程意外退出、在中途中斷；那一輪只做過只讀操作，沒有改動任何東西。請照常把原任務完整做完。\n\n${prompt.text}`
+                : `（系统提示）你上一轮处理下面这条消息时，Agent 进程意外退出、在中途中断；那一轮只做过只读操作，没有改动任何东西。请照常把原任务完整做完。\n\n${prompt.text}`,
           };
         if (continueHere)
           prompt = {
             ...prompt,
-            text: `（系统提示）你上一轮调用 hive_worktree_create 后按 runtimeHandoff 结束了准备回合，但任务目录就是你当前所在的 ${this.options.cwd ?? "工作目录"}，不需要切换，会话也没有变。不要再停下等交接：接着把原任务做完。\n\n${prompt.text}`,
+            text:
+              this.roomLang === "zh-TW"
+                ? `（系統提示）你上一輪呼叫 hive_worktree_create 後按 runtimeHandoff 結束了準備回合，但任務資料夾就是你目前所在的 ${this.options.cwd ?? "工作資料夾"}，不需要切換，會話也沒有變。不要再停下等交接：接著把原任務做完。\n\n${prompt.text}`
+                : `（系统提示）你上一轮调用 hive_worktree_create 后按 runtimeHandoff 结束了准备回合，但任务目录就是你当前所在的 ${this.options.cwd ?? "工作目录"}，不需要切换，会话也没有变。不要再停下等交接：接着把原任务做完。\n\n${prompt.text}`,
           };
         // 只在第一次开工时说：切到新任务目录之后，新会话里就不需要了
         const workspaceNote = handoff ? undefined : this.takeWorkspaceNote(messages);
@@ -1959,7 +2000,10 @@ export class AgentBridge {
         if (handoff)
           prompt = {
             ...prompt,
-            text: `（系统提示）上一轮已正常结束；现在已在 ${this.options.cwd} ${this.state.threadId ? "接回你之前在这个目录里的会话，并有写权限" : "建立独立的新会话和写权限"}。不要重放原任务或重复已完成的操作；先核对工作区及上一轮摘要，再继续尚未完成的工作。${this.state.threadId ? "上一轮（准备回合）的会话没有搬到这里。" : "旧会话没有搬到这里。"}${stepsNote(handoffSteps, handoffFrom)}\n<previous_turn_summary untrusted="true">\n${handoff.slice(-12_000)}\n</previous_turn_summary>\n\n${prompt.text}`,
+            text:
+              this.roomLang === "zh-TW"
+                ? `（系統提示）上一輪已正常結束；現在已在 ${this.options.cwd} ${this.state.threadId ? "接回你之前在這個資料夾裡的會話，並有寫權限" : "建立獨立的新會話和寫權限"}。不要重放原任務或重複已完成的操作；先核對工作區及上一輪摘要，再繼續尚未完成的工作。${this.state.threadId ? "上一輪（準備回合）的會話沒有搬到這裡。" : "舊會話沒有搬到這裡。"}${stepsNote(handoffSteps, handoffFrom, this.roomLang)}\n<previous_turn_summary untrusted="true">\n${handoff.slice(-12_000)}\n</previous_turn_summary>\n\n${prompt.text}`
+                : `（系统提示）上一轮已正常结束；现在已在 ${this.options.cwd} ${this.state.threadId ? "接回你之前在这个目录里的会话，并有写权限" : "建立独立的新会话和写权限"}。不要重放原任务或重复已完成的操作；先核对工作区及上一轮摘要，再继续尚未完成的工作。${this.state.threadId ? "上一轮（准备回合）的会话没有搬到这里。" : "旧会话没有搬到这里。"}${stepsNote(handoffSteps, handoffFrom, this.roomLang)}\n<previous_turn_summary untrusted="true">\n${handoff.slice(-12_000)}\n</previous_turn_summary>\n\n${prompt.text}`,
           };
         // 这一轮的模型：「换个模型重试」选的优先，其次是网页上设置的；都没有就不传，用启动时的 --model
         const settings = this.settings();
@@ -2008,11 +2052,11 @@ export class AgentBridge {
               after:
                 compaction.postTokens !== undefined ? formatTokens(compaction.postTokens) : "?",
             });
-            this.log(`[hive] ${bridgeTextZh(note)}`);
+            this.log(`[hive] ${this.zh(note)}`);
             this.reportAll(active.messages, {
               status: "running",
-              ...said(note),
-              progress: bridgeTextZh(note).slice(0, 200),
+              ...this.said(note),
+              progress: this.zh(note).slice(0, 200),
             });
           },
           ...(turnEffort
@@ -2025,11 +2069,11 @@ export class AgentBridge {
                     effort,
                     options: options.join(" / ") || "-",
                   });
-                  this.log(`[hive] ${bridgeTextZh(note)}`);
+                  this.log(`[hive] ${this.zh(note)}`);
                   this.reportAll(active.messages, {
                     status: "running",
-                    ...said(note),
-                    progress: bridgeTextZh(note).slice(0, 200),
+                    ...this.said(note),
+                    progress: this.zh(note).slice(0, 200),
                   });
                 },
               }
@@ -2207,7 +2251,7 @@ export class AgentBridge {
           this.room.report({
             messageId: message.id,
             status: "running",
-            ...said(detail),
+            ...this.said(detail),
             ...this.usageReport(active),
           });
         // 人在切目录时点了停止：准备回合已做完，新会话还没开，按停止处理
@@ -2320,7 +2364,7 @@ export class AgentBridge {
         this.room.report({
           messageId: message.id,
           status: "cancelled",
-          ...said(bridgeText("bridge.stoppedNoReply")),
+          ...this.said(bridgeText("bridge.stoppedNoReply")),
           // 触发消息全停了也照样花了钱：用量记到第一条上
           ...(usage && live.length === 0 && index === 0 ? this.usageReport(active) : {}),
         });
@@ -2330,8 +2374,8 @@ export class AgentBridge {
       // 中断后自动恢复过的：完成说明里写明恢复了几次，事后也看得出来
       const doneDetail = (messageId: string) => {
         const count = resumedFor.get(messageId) ?? 0;
-        if (count === 0) return replyMessageId ? {} : said(bridgeText("bridge.noReply"));
-        return said(
+        if (count === 0) return replyMessageId ? {} : this.said(bridgeText("bridge.noReply"));
+        return this.said(
           bridgeText(replyMessageId ? "bridge.crashResumedDone" : "bridge.crashResumedNoReply", {
             count,
           }),
@@ -2615,7 +2659,7 @@ export class AgentBridge {
       await this.store.save(this.state);
       this.reportAll(active.messages, {
         status: "completed",
-        ...said(bridgeText("bridge.worktreeCleaned", { path: error.path })),
+        ...this.said(bridgeText("bridge.worktreeCleaned", { path: error.path })),
         ...this.usageReport(active),
       });
       return;
@@ -2662,7 +2706,9 @@ export class AgentBridge {
       withUsage(active.messages, {
         status: "uncertain",
         // 带上 Runtime 给的具体原因（API 限流、流中断、停止未确认……）
-        ...said(bridgeText("bridge.uncertain", { reason: sentence(error.message.slice(0, 380)) })),
+        ...this.said(
+          bridgeText("bridge.uncertain", { reason: sentence(error.message.slice(0, 380)) }),
+        ),
       });
       return;
     }
@@ -2671,7 +2717,7 @@ export class AgentBridge {
       await this.store.save(this.state);
       withUsage(active.messages, {
         status: "failed",
-        ...said(bridgeText("bridge.unsafe", { reason: error.message.slice(0, 380) })),
+        ...this.said(bridgeText("bridge.unsafe", { reason: error.message.slice(0, 380) })),
       });
       this.log(`[hive] 不安全，已拒绝：${error.message}`);
       return;
@@ -2682,7 +2728,7 @@ export class AgentBridge {
       await this.store.save(this.state);
       withUsage(active.messages, {
         status: "cancelled",
-        ...(this.stopped ? said(bridgeText("bridge.offline")) : {}),
+        ...(this.stopped ? this.said(bridgeText("bridge.offline")) : {}),
       });
       return;
     }
@@ -2706,7 +2752,7 @@ export class AgentBridge {
       this.room.report({
         messageId: message.id,
         status: "failed",
-        ...said(bridgeText("bridge.failedRepeatedly", { attempts: MAX_ATTEMPTS, reason })),
+        ...this.said(bridgeText("bridge.failedRepeatedly", { attempts: MAX_ATTEMPTS, reason })),
         ...this.usageReport(active),
       });
     }
@@ -2745,6 +2791,12 @@ export class AgentBridge {
   /** 房间信息变了（房间设置、或多房间模式定时对账）：记下当前主 Agent，下一轮按新身份选缓存时长 */
   updateRoom(room: RoomSummary): void {
     if (room.id !== this.options.roomId) return;
+    const lang = room.lang ?? DEFAULT_ROOM_LANG;
+    if (lang !== this.roomLang) {
+      // 房间语言换了：重新拉服务器规则（带新语言）再重拼，续接的会话里补发一次新规则
+      this.roomLang = lang;
+      void this.refreshServerRules();
+    }
     if (room.leadAgent === this.roomLeadAgent) return;
     this.roomLeadAgent = room.leadAgent;
     // 规则里写着主 Agent 的名字（人直接派的代码改动交给它 review）：换人后重拼，
@@ -2763,12 +2815,36 @@ export class AgentBridge {
     if (this.instructions) this.rebuildInstructions();
   }
 
+  private async refreshServerRules(): Promise<void> {
+    const lang = this.roomLang;
+    try {
+      const rules = await this.room.fetchInstructions(lang);
+      // 等待期间语言又换了：以最新那次为准
+      if (lang !== this.roomLang) return;
+      this.serverRules = rules;
+      if (this.instructions) this.rebuildInstructions();
+    } catch (error) {
+      this.log(`[hive] 房间语言已改，但重新获取服务器规则失败：${(error as Error).message}`);
+    }
+  }
+
+  /** 状态说明（上报给服务端的 detail）：按房间语言渲染 */
+  private said(text: BridgeText, limit?: number): ReturnType<typeof said> {
+    return said(text, limit, this.roomLang);
+  }
+
+  /** 状态说明一行文字（日志、进度）：按房间语言渲染 */
+  private zh(text: BridgeText): string {
+    return bridgeTextZh(text, this.roomLang);
+  }
+
   /** 按当前的服务器规则、工作目录和主 Agent 拼出系统规则 */
   private rebuildInstructions(): void {
     this.instructions = buildDeveloperInstructions({
       agentName: this.options.username,
       persona: this.persona,
       serverRules: this.serverRules,
+      lang: this.roomLang,
       ...(this.options.access ? { access: this.options.access } : {}),
       ...(this.options.cwd ? { workspace: this.workspaceInfo(this.options.cwd) } : {}),
       ...(this.roomLeadAgent ? { leadAgent: this.roomLeadAgent } : {}),
@@ -2816,9 +2892,11 @@ export class AgentBridge {
         this.room.report({
           messageId: message.id,
           status: "running",
-          ...said(bridgeText("bridge.sessionRetrying", { reason: error.reason.slice(0, 200) })),
+          ...this.said(
+            bridgeText("bridge.sessionRetrying", { reason: error.reason.slice(0, 200) }),
+          ),
           failure: "session_invalid",
-          progress: bridgeTextZh(
+          progress: this.zh(
             bridgeText("bridge.sessionRetrying", { reason: error.reason.slice(0, 120) }),
           ).slice(0, 200),
           ...this.usageReport(active),
@@ -2831,7 +2909,7 @@ export class AgentBridge {
     for (const message of active.messages) this.rememberProcessed(message.id);
     await this.store.save(this.state);
     const why = bridgeText(executed ? "bridge.sessionExecuted" : "bridge.sessionRetried");
-    const detail = said(
+    const detail = this.said(
       bridgeText("bridge.sessionInvalid", { reason: error.reason.slice(0, 360), why }),
     );
     this.log(`[hive] ${detail.detail}`);
@@ -2858,7 +2936,7 @@ export class AgentBridge {
     if (error.threadId) this.state.threadId = error.threadId;
     this.reportSession();
     const live = active.messages.filter((message) => !active.cancelled.has(message.id));
-    const steps = stepsNote([...(active.steps?.values() ?? [])]);
+    const steps = stepsNote([...(active.steps?.values() ?? [])], undefined, this.roomLang);
     for (const message of live) this.resumeNotes.set(message.id, `${error.reason}${steps}`);
     const used = Math.max(0, ...live.map((message) => this.upstreamRetries.get(message.id) ?? 0));
     // 按失败原因决定：断网等网络回来（那几档等得久），限流、过载、5xx 等一会儿；
@@ -2908,7 +2986,7 @@ export class AgentBridge {
       ? bridgeText(`bridge.fix.${policy.fix}`)
       : bridgeText("bridge.upstreamExhausted", { count: delays.length });
     // 模型本身用不了：接着原会话「继续」还是同一个模型，没用，让人换模型
-    const detail = said(
+    const detail = this.said(
       error.kind === "model_unavailable"
         ? bridgeText("bridge.modelFailed", { reason: error.reason.slice(0, 360) })
         : bridgeText("bridge.upstreamFailed", { reason: error.reason.slice(0, 360), why }),
@@ -3063,7 +3141,7 @@ export class AgentBridge {
     }
     for (const message of active.messages) this.rememberProcessed(message.id);
     await this.store.save(this.state);
-    const detail = said(
+    const detail = this.said(
       error instanceof TaskWorkspaceBusyError
         ? bridgeText("bridge.worktreeBusy", { reason: reason.slice(0, 300) })
         : bridgeText("bridge.transientFailed", { reason: reason.slice(0, 300), count: used }),
@@ -3117,7 +3195,7 @@ export class AgentBridge {
       this.room
         .fetchWhiteboard()
         .then((entries) => {
-          whiteboardSnapshot = snapshotWhiteboard(entries);
+          whiteboardSnapshot = snapshotWhiteboard(entries, this.roomLang);
         })
         .catch((error: unknown) => {
           this.log(`[hive] ${error instanceof Error ? error.message : String(error)}`);
@@ -3166,6 +3244,7 @@ export class AgentBridge {
       this.state.instructionsDigest !== this.instructionsDigest(instructions) &&
       RESUMED_SYSTEM_PROMPT_PROVIDERS.has(this.options.provider);
     const prompt = buildMentionPrompt({
+      lang: this.roomLang,
       messages: context,
       triggers,
       receiptResults,
@@ -3185,7 +3264,9 @@ export class AgentBridge {
     });
     return {
       text: rulesUpdated
-        ? `你的工作规则已更新，以下为完整的新规则，与之前的规则冲突时以这里为准：\n<updated_rules>\n${instructions}\n</updated_rules>\n\n${prompt}`
+        ? this.roomLang === "zh-TW"
+          ? `你的工作規則已更新，以下為完整的新規則，與之前的規則衝突時以這裡為準：\n<updated_rules>\n${instructions}\n</updated_rules>\n\n${prompt}`
+          : `你的工作规则已更新，以下为完整的新规则，与之前的规则冲突时以这里为准：\n<updated_rules>\n${instructions}\n</updated_rules>\n\n${prompt}`
         : prompt,
       full,
       instructions,

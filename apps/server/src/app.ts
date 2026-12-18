@@ -11438,7 +11438,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
         body.data.archived === undefined &&
         body.data.workspace === undefined &&
         body.data.leadAgent === undefined &&
-        body.data.leadMode === undefined)
+        body.data.leadMode === undefined &&
+        body.data.lang === undefined)
     ) {
       return reply.code(400).send({ ...errorText(serverText("error.request.invalid")) });
     }

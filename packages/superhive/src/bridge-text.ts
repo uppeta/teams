@@ -85,17 +85,104 @@ export const BRIDGE_TEXTS = {
   "bridge.crashResumeStopped": "Agent 中途意外退出后、自动恢复前已被停止，未重新执行",
 } as const;
 
+/** 繁体中文版：与 @superhive/protocol server-text.ts 的 zhTw 逐条一致（bridge-text.test.ts 核对） */
+export const BRIDGE_TEXTS_ZH_TW: Record<keyof typeof BRIDGE_TEXTS, string> = {
+  "bridge.worktreeCleaned": "任務資料夾已被清理，本輪無需繼續執行：{path}",
+  "bridge.worktreeFocusDropped":
+    "上次用的任務資料夾 {path} 不能再用（{reason}），這次沒有沿用，在預設工作資料夾開工；已提醒 Agent 改程式碼前先用 hive_worktree_create 建新任務資料夾",
+  "bridge.worktreeCheckBeforeContinue":
+    "已繫結資料夾 {path}，但本輪已有其他副作用（{step}）；未自動續跑，請核對原資料夾的操作後再繼續",
+  "bridge.worktreeHandoff": "已切到獨立資料夾 {path}，開新會話繼續；舊會話不遷移",
+  "bridge.worktreeBusy":
+    "暫時沒能確認這次該在哪個任務資料夾裡幹活（{reason}），已自動重試仍未成功；這一輪還沒開始執行，稍後點「重試」即可",
+  "bridge.transientFailed":
+    "暫時沒成功：{reason}。已自動重試 {count} 次；這一輪還沒開始執行，稍後點「重試」即可。",
+  "bridge.unsafe": "已停下，不會自動重試：{reason}。先按原因處理，再決定是否重試。",
+  "bridge.worktreeSteerQueued": "這條訊息綁定了另一個工作資料夾 {path}，不能引導目前任務，已排隊",
+  "bridge.crashedMidTurn":
+    "Agent 在處理途中意外退出，結果未知；未自動重跑，需先核對原執行與工具行程。",
+  "bridge.beyondCatchUp": "Agent 首次加入時這條提及已超出補拉範圍，未處理；可手動重試。",
+  "bridge.reconnectedGone":
+    "Agent 重新連線時這次處理已不在進行，結果未知；需先核對原執行與工具行程。",
+  "bridge.cancelledBeforeRun": "任務在執行前被取消",
+  "bridge.notSteeredQueued": "目前沒有正在執行、能引導的任務，已排隊",
+  "bridge.steerUnsupported": "這個執行時不支援引導，已排隊",
+  "bridge.steering": "正在引導",
+  "bridge.steerUnconfirmed": "訊息已嘗試注入但未獲確認；禁止退回佇列或自動重放。",
+  "bridge.steerRemoved": "未注入的排隊任務已移除",
+  "bridge.steerCancelRace": "取消與注入同時發生，執行結果需核對",
+  "bridge.steerEndRace": "訊息注入與回合結束同時發生，結果待核實；禁止自動重放。",
+  "bridge.steered": "已併入目前任務（#{seq}）",
+  "bridge.steerLate": "沒能引導目前任務（這一輪已經收尾），已排隊",
+  "bridge.stoppedWhileWaiting": "等待自動繼續時被停止",
+  "bridge.cancelNotPersisted": "無法持久化取消結果，需核對",
+  "bridge.queuedRemoved": "尚未執行的排隊任務已移除",
+  "bridge.alreadyEnded":
+    "這一輪在 Agent 這邊早已結束，沒有在跑的回合；當初的結果仍未知，請先核對再決定是否重試。",
+  "bridge.stoppedNoReply": "本輪已結束，已停止的觸發訊息未傳送回覆",
+  "bridge.stopDeferred":
+    "已請求停止，但同一輪還在處理其他沒停的訊息，這一輪會繼續；這條不再回復，這一輪結束後標為已停止",
+  "bridge.noReply": "無需回覆",
+  "bridge.uncertain":
+    "這一輪沒做完就停了：{reason} 停下前可能已經執行過工具（改檔案、跑命令等），所以沒有自動重跑。點「繼續」會接著原會話，先核對已做的再往下做；不需要了點「忽略」。",
+  "bridge.offline": "Agent 已下線，本輪被中斷；可在介面中重試",
+  "bridge.failedRepeatedly": "連續失敗 {attempts} 次：{reason}",
+  "bridge.upstreamFailed":
+    "上游模型服務出錯：{reason}。{why}；點「繼續」會接著原會話從中斷處往下做，不需要了點「忽略」。",
+  "bridge.upstreamMutated": "這一輪已經做過改動，不自動重跑",
+  "bridge.upstreamExhausted": "已自動繼續 {count} 次仍未成功",
+  "bridge.fix.login":
+    "憑證無效或沒有登入，等多久都不會好，沒有自動重試；先在這台電腦上重新登入這個 Agent 的 CLI 或檢查 API key",
+  "bridge.fix.quota":
+    "用量額度用完了，到重置時間才會恢復，沒有自動重試；等額度恢復或換個帳號後再處理，也可以點「換個模型重試」",
+  "bridge.fix.billing": "帳戶餘額不足或欠費，沒有自動重試；先充值或檢查帳單",
+  "bridge.fix.context":
+    "對話超出了模型的上下文長度，沒有自動重試；接著原會話多半還會超，建議開個新話題再派，或點「換個模型重試」換上下文更長的模型",
+  "bridge.fix.refused":
+    "模型拒絕回答，原樣重試結果一樣，沒有自動重試；可以換個說法重新派，或點「換個模型重試」",
+  "bridge.fix.request":
+    "模型服務拒絕了這次請求，原樣重試結果一樣，沒有自動重試；多半是執行時或模型設定的問題，先檢查設定",
+  "bridge.sessionRetrying": "會話已失效（{reason}），已開新會話重試",
+  "bridge.sessionInvalid": "會話已失效：{reason}。{why}；點「重試」會開新會話。",
+  "bridge.sessionExecuted": "這一輪已經開始執行工具，不自動重跑",
+  "bridge.sessionRetried": "開了新會話還是失敗",
+  "bridge.modelFailed":
+    "模型用不了：{reason}。等多久都不會好，點「換個模型重試」選別的模型，或者在 Agent 設定裡改模型。",
+  "bridge.usingModel": "這次用 {model} 重試",
+  "bridge.usingEffort": "這次用 {effort} 思考強度重試",
+  "bridge.usingModelEffort": "這次用 {model}（思考強度 {effort}）重試",
+  "bridge.effortUnsupported":
+    "目前模型不支援 {effort} 思考強度（可選：{options}），這一輪按 CLI 設定的強度跑",
+  "bridge.compacted": "上下文已自動壓縮（{before} → {after} token）",
+  "bridge.sessionRenewed": "房間主對話已約 {tokens} token，換了一段新對話，附上了交接摘要",
+  "bridge.crashResumed":
+    "Agent 中途意外退出，這一輪還沒做過任何改動，已自動重新執行（第 {count}/{limit} 次）",
+  "bridge.crashResumedDone": "中途意外退出後已自動恢復 {count} 次",
+  "bridge.crashResumedNoReply": "無需回覆（中途意外退出後已自動恢復 {count} 次）",
+  "bridge.crashedAfterResume":
+    "Agent 在處理途中再次意外退出（已自動恢復過 {count} 次），結果未知；不再自動重跑，需先核對原執行與工具行程。",
+  "bridge.crashedIrreversible":
+    "Agent 在處理途中意外退出，中斷時正在執行：{step}；它做沒做完不確定，確認後點「繼續」，Agent 會先核對再往下做。",
+  "bridge.crashedRuntimeAlive":
+    "Agent 在處理途中意外退出，原執行時行程還沒退出、可能仍在執行；未自動重跑，需先核對原執行與工具行程。",
+  "bridge.crashResumeStopped": "Agent 中途意外退出後、自動恢復前已被停止，未重新執行",
+};
+
 export type BridgeTextKey = keyof typeof BRIDGE_TEXTS;
 export type BridgeText = {
   key: BridgeTextKey;
   params?: Record<string, string | number | BridgeText>;
 };
 
-function render(text: BridgeText): string {
-  return BRIDGE_TEXTS[text.key].replace(/\{(\w+)\}/g, (_match, name: string) => {
+/** 房间语言：zh-TW 渲染繁体，其余（含没给）渲染简体 */
+export type BridgeTextLang = "zh-TW" | "zh-CN";
+
+function render(text: BridgeText, lang: BridgeTextLang = "zh-CN"): string {
+  const template = lang === "zh-TW" ? BRIDGE_TEXTS_ZH_TW[text.key] : BRIDGE_TEXTS[text.key];
+  return template.replace(/\{(\w+)\}/g, (_match, name: string) => {
     const value = text.params?.[name];
     if (value === undefined) return "";
-    return typeof value === "object" ? render(value) : String(value);
+    return typeof value === "object" ? render(value, lang) : String(value);
   });
 }
 
@@ -107,11 +194,15 @@ export function bridgeText(
 }
 
 /** 中文正文（日志、进度一行） */
-export function bridgeTextZh(text: BridgeText): string {
-  return render(text);
+export function bridgeTextZh(text: BridgeText, lang: BridgeTextLang = "zh-CN"): string {
+  return render(text, lang);
 }
 
 /** 上报用：detail 是中文（截到 limit），detailText 是结构化文案 */
-export function said(text: BridgeText, limit = 500): { detail: string; detailText: BridgeText } {
-  return { detail: render(text).slice(0, limit), detailText: text };
+export function said(
+  text: BridgeText,
+  limit = 500,
+  lang: BridgeTextLang = "zh-CN",
+): { detail: string; detailText: BridgeText } {
+  return { detail: render(text, lang).slice(0, limit), detailText: text };
 }

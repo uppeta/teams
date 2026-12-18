@@ -21,6 +21,35 @@ describe("HiveDatabase", () => {
 
   afterEach(() => db.close());
 
+  it("rooms default to zh-TW and keep a language set by the owner", () => {
+    expect(db.getRoom("general")?.lang).toBe("zh-TW");
+    expect(db.listRooms().every((room) => room.lang === "zh-TW")).toBe(true);
+    expect(db.updateRoom("general", { lang: "zh-CN" }).lang).toBe("zh-CN");
+    expect(db.getRoom("general")?.lang).toBe("zh-CN");
+    expect(db.listRooms().find((room) => room.id === "general")?.lang).toBe("zh-CN");
+    expect(db.updateRoom("general", { lang: "zh-TW" }).lang).toBe("zh-TW");
+  });
+
+  it("adds the room language column to an older database and reads old rooms as zh-TW", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "hive-room-lang-"));
+    const filename = path.join(dir, "hive.db");
+    try {
+      let disk: HiveDatabase | undefined = new HiveDatabase(filename);
+      disk.upsertParticipant({ roomId: "old", username: "Alice", type: "human" });
+      disk.close();
+      disk = undefined;
+      const legacy = new Database(filename);
+      legacy.exec("ALTER TABLE rooms DROP COLUMN lang");
+      legacy.close();
+      disk = new HiveDatabase(filename);
+      expect(disk.getRoom("old")?.lang).toBe("zh-TW");
+      expect(disk.updateRoom("old", { lang: "zh-CN" }).lang).toBe("zh-CN");
+      disk.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("pages backwards by seq within one room through the room/seq index", () => {
     const other = db.upsertParticipant({ roomId: "other", username: "Bob", type: "human" });
     const seqs: number[] = [];

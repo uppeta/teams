@@ -1,4 +1,5 @@
 import { AUTO_LEAD, isAutoLead, leadChoiceOf } from "./lead-agent";
+import { roomLangOf } from "./room-lang";
 import { t } from "./i18n";
 import { Icon } from "./app-icons";
 import { Input } from "./input";
@@ -7,7 +8,7 @@ import { AvatarGlyph } from "./avatar";
 import { type LocalAgentsState } from "./local-agents";
 import { FolderField } from "./folder-field";
 import { useRef, type RefObject, type Dispatch, type SetStateAction } from "react";
-import type { RoomSummary } from "@superhive/protocol";
+import type { RoomLang, RoomSummary } from "@superhive/protocol";
 import { Tooltip } from "./tooltip";
 import { Button, IconButton } from "./button";
 import { RoomImGroups } from "./im-groups-panel";
@@ -39,6 +40,7 @@ export function RoomDialog({
   roomDialogCloseRef,
   roomDialogError,
   roomDialogId,
+  roomDialogLang,
   roomDialogLead,
   roomDialogName,
   roomDialogRef,
@@ -49,6 +51,7 @@ export function RoomDialog({
   setDeleteConfirmOpen,
   setRoomArchived,
   setRoomDialogId,
+  setRoomDialogLang,
   setRoomDialogLead,
   setRoomDialogName,
   setRoomDialogWorkspace,
@@ -79,6 +82,7 @@ export function RoomDialog({
   roomDialogCloseRef: RefObject<HTMLButtonElement | null>;
   roomDialogError: string | undefined;
   roomDialogId: string;
+  roomDialogLang: RoomLang;
   roomDialogLead: string;
   roomDialogName: string;
   roomDialogRef: RefObject<HTMLDivElement | null>;
@@ -89,6 +93,7 @@ export function RoomDialog({
   setDeleteConfirmOpen: Dispatch<SetStateAction<boolean>>;
   setRoomArchived: (room: RoomSummary, archived: boolean) => Promise<void>;
   setRoomDialogId: Dispatch<SetStateAction<string>>;
+  setRoomDialogLang: Dispatch<SetStateAction<RoomLang>>;
   setRoomDialogLead: Dispatch<SetStateAction<string>>;
   setRoomDialogName: Dispatch<SetStateAction<string>>;
   setRoomDialogWorkspace: Dispatch<SetStateAction<string>>;
@@ -111,7 +116,8 @@ export function RoomDialog({
     const dirty =
       roomDialogName.trim() !== room.name ||
       roomDialogWorkspace.trim() !== (room.workspace ?? "") ||
-      roomDialogLead !== leadChoiceOf(room);
+      roomDialogLead !== leadChoiceOf(room) ||
+      roomDialogLang !== roomLangOf(room);
     if (
       dirty &&
       !(await confirmAction({
@@ -277,6 +283,25 @@ export function RoomDialog({
                       "自动：第一个加入的 Agent 当主 Agent（同时进来的优先本机的）；它被删除或移出房间时换成下一个在线的，只是离线不换。",
                     )
                   : t("手动设的不会被自动换掉；选「不设置」后也不再自动设。")}
+              </small>
+            </div>
+          )}
+          {isOwner && roomDialog.mode === "manage" && (
+            <div className="room-field" role="group" aria-labelledby="room-dialog-lang-label">
+              <span id="room-dialog-lang-label">{t("房间语言")}</span>
+              <Select
+                aria-labelledby="room-dialog-lang-label"
+                value={roomDialogLang}
+                onChange={(value) => setRoomDialogLang(value === "zh-CN" ? "zh-CN" : "zh-TW")}
+                options={[
+                  { value: "zh-TW", label: t("繁体中文") },
+                  { value: "zh-CN", label: t("简体中文") },
+                ]}
+              />
+              <small>
+                {t(
+                  "Agent 拿到的房间规则、Hive 工具说明和 Bridge 提示词用这种语言；已在运行的 Agent 下一轮起换成新语言。",
+                )}
               </small>
             </div>
           )}

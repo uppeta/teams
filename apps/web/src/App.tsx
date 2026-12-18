@@ -30,6 +30,7 @@ import type {
   MetaResponse,
   Participant,
   RemoteJoin,
+  RoomLang,
   RoomSummary,
   WhiteboardEntry,
 } from "@superhive/protocol";
@@ -167,6 +168,7 @@ import {
 import { LoginDialog } from "./login-dialog";
 import { RoomDialog } from "./room-dialog";
 import { isAutoLead, leadChoiceOf, leadPatchOf } from "./lead-agent";
+import { langPatchOf, roomLangOf } from "./room-lang";
 import { SettingsDialog } from "./settings-dialog";
 import { RuntimeHubDialog } from "./runtime-hub";
 import { AgentSetupDialog } from "./agent-setup-dialog";
@@ -476,6 +478,7 @@ export function App({
   const [roomDialogName, setRoomDialogName] = useState("");
   const [roomDialogWorkspace, setRoomDialogWorkspace] = useState("");
   const [roomDialogLead, setRoomDialogLead] = useState("");
+  const [roomDialogLang, setRoomDialogLang] = useState<RoomLang>("zh-TW");
   const [roomDialogError, setRoomDialogError] = useState<string>();
   const [roomDialogBusy, setRoomDialogBusy] = useState(false);
   const [worktreeNotices, setWorktreeNotices] = useState<
@@ -1363,6 +1366,7 @@ export function App({
       setRoomDialogName(dialog.mode === "manage" ? dialog.room.name : "");
       setRoomDialogWorkspace(dialog.mode === "manage" ? (dialog.room.workspace ?? "") : "");
       setRoomDialogLead(dialog.mode === "manage" ? leadChoiceOf(dialog.room) : "");
+      setRoomDialogLang(dialog.mode === "manage" ? roomLangOf(dialog.room) : "zh-TW");
       setRoomDialog(dialog);
     },
     [],
@@ -3222,6 +3226,7 @@ export function App({
         name,
         ...(workspace !== (room.workspace ?? "") ? { workspace: workspace || null } : {}),
         ...leadPatchOf(room, roomDialogLead),
+        ...langPatchOf(room, roomDialogLang),
       });
       upsertRoom(updated);
       closeRoomDialog();
@@ -4222,6 +4227,7 @@ export function App({
           roomDialogCloseRef={roomDialogCloseRef}
           roomDialogError={roomDialogError}
           roomDialogId={roomDialogId}
+          roomDialogLang={roomDialogLang}
           roomDialogLead={roomDialogLead}
           roomDialogName={roomDialogName}
           roomDialogRef={roomDialogRef}
@@ -4232,6 +4238,7 @@ export function App({
           setDeleteConfirmOpen={setDeleteConfirmOpen}
           setRoomArchived={setRoomArchived}
           setRoomDialogId={setRoomDialogId}
+          setRoomDialogLang={setRoomDialogLang}
           setRoomDialogLead={setRoomDialogLead}
           setRoomDialogName={setRoomDialogName}
           setRoomDialogWorkspace={setRoomDialogWorkspace}
