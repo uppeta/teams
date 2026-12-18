@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
-  combCells,
   isDarkColor,
   loadSplashTheme,
   parseSplashAction,
@@ -14,7 +13,6 @@ import {
   SplashController,
   splashHtml,
   splashUpdateScript,
-  splashVariant,
   themeFromAppearance,
   type SplashModel,
 } from "./splash.js";
@@ -144,9 +142,10 @@ describe("SplashController", () => {
 
 describe("页面", () => {
   it("两套动画、主题标记、减少动态效果和出错画面都在页面里", () => {
-    const html = splashHtml({ lang: "zh", theme: "dark", variant: "signal" });
+    const html = splashHtml({ lang: "zh", theme: "dark" });
     expect(html).toContain('data-theme="dark"');
-    expect(html).toContain('class="v-signal"');
+    expect(html).toContain('class="brand-u"');
+    expect(html).toContain('<g class="brand-u"><path transform=');
     expect(html).toContain("prefers-reduced-motion:reduce");
     expect(html).toContain("@keyframes breathe");
     expect(html).toContain("prefers-color-scheme:dark");
@@ -155,16 +154,13 @@ describe("页面", () => {
     // CSP：不加载任何外部资源
     expect(html).toContain("default-src 'none'");
     expect(html).not.toMatch(/https?:\/\//);
-    expect(splashHtml({ lang: "en", theme: "system", variant: "comb" })).toMatch(
-      /class="v-comb"[\s\S]*data-action="retry">Retry</,
-    );
+    expect(splashHtml({ lang: "en", theme: "system" })).toMatch(/data-action="retry">Retry</);
   });
 
   it("初始状态写进页面，第一帧就对", () => {
     const html = splashHtml({
       lang: "zh",
       theme: "light",
-      variant: "signal",
       initial: { state: "error", title: "<x>", detail: "</script><b>", log: "l" },
     });
     // 内联脚本里的数据转义过，拼不出 </script>
@@ -192,26 +188,6 @@ describe("页面", () => {
     expect(script).toBe(
       'window.__splash && window.__splash({"state":"error","title":"a","detail":"\\"); evil(\\"","log":""})',
     );
-  });
-
-  it("comb 方案七个格子：中间一格加一圈六格，都在 logo 范围内", () => {
-    const cells = combCells();
-    expect(cells).toHaveLength(7);
-    expect(cells[0]).toMatchObject({ dx: 0, dy: 0 });
-    for (const cell of cells) {
-      for (const [, x, y] of cell.d.matchAll(/([\d.]+) ([\d.]+)/g)) {
-        expect(Number(x)).toBeGreaterThanOrEqual(3);
-        expect(Number(x)).toBeLessThanOrEqual(45);
-        expect(Number(y)).toBeGreaterThanOrEqual(3);
-        expect(Number(y)).toBeLessThanOrEqual(45);
-      }
-    }
-  });
-
-  it("用环境变量切换方案，默认 signal", () => {
-    expect(splashVariant({})).toBe("signal");
-    expect(splashVariant({ SUPERHIVE_DESKTOP_SPLASH: "comb" })).toBe("comb");
-    expect(splashVariant({ SUPERHIVE_DESKTOP_SPLASH: "x" })).toBe("signal");
   });
 });
 

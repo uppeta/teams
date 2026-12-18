@@ -1,5 +1,7 @@
 # SuperHive 文档站
 
+> **本 fork（uppeta/teams）不部署文档站，也不在根目录的 `pnpm build` / `pnpm test` 里构建、测试它**（根 `package.json` 用 `--filter "!@superhive/docs"` 排除）。文档站仍保留上游的 SuperHive 品牌（双层六边形图标），和本 fork 网页、桌面端的 uppeta 标志不一致，所以 `scripts/branding.test.mjs` 会失败，这是预期的。要单独构建或检查时再手动跑 `pnpm docs:build`、`pnpm docs:verify`（品牌测试需先改成 uppeta 标志）。
+
 Monorepo 中的独立应用 `@superhive/docs`，使用 Astro + Starlight 构建静态 HTML。运行时只有 HTML、CSS、JS 和图片；**不需要 Hive Server、SQLite、模型账号、Agent Token 或 Node 服务**。正文、导航和 SEO 元数据在构建阶段生成，站内搜索使用静态 Pagefind 索引，无外部搜索账号。
 
 产品能力依据源码基线 `c2f68dd` 编写；npm 已发布版本可能存在时间差，不能把源码核对当成所有平台、真实模型或生产环境的端到端验证。

@@ -1,8 +1,8 @@
 /**
- * 启动加载画面：蜂巢 logo 动画，铺满主窗口，盖在网页上面的一层 WebContentsView 里。
+ * 启动加载画面：uppeta 标志动画，铺满主窗口，盖在网页上面的一层 WebContentsView 里。
  *
  * 流程：窗口一打开就显示这一层 → 起本机 Hive / 连上已有的 → 网页在下面加载 →
- * 网页首屏画好后通知主进程 → logo 缩小淡出、背景变透明，露出已经画好的主界面。全程一个窗口、一段动画。
+ * 网页首屏画好后通知主进程 → 标志缩小淡出、背景变透明，露出已经画好的主界面。全程一个窗口、一段动画。
  *
  * - 动画只用 CSS + 内联 SVG，没有外部资源；页面是 data: URL，CSP 只放行内联样式和这一段内联脚本。
  * - 主进程经 executeJavaScript 调页面上的 window.__splash(model) 切状态；页面上的按钮通过改 document.title
@@ -13,13 +13,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import type { Lang } from "./texts.js";
 import { text } from "./texts.js";
 
-/** 两套动画：signal = 描边画出、点亮中心、信号往外扩散（默认）；comb = 小六边形一格格拼出再汇成 logo */
-export type SplashVariant = "signal" | "comb";
 export type SplashTheme = "dark" | "light" | "system";
-
-export function splashVariant(env: Record<string, string | undefined>): SplashVariant {
-  return env.SUPERHIVE_DESKTOP_SPLASH === "comb" ? "comb" : "signal";
-}
 
 // ---------- 主题 ----------
 
@@ -242,28 +236,9 @@ export function splashUpdateScript(model: SplashModel): string {
 
 // ---------- 页面 ----------
 
-const OUTER = "m24 3 18 10.5v21L24 45 6 34.5v-21L24 3Z";
-const INNER = "m24 12 10 6v12l-10 6-10-6V18l10-6Z";
-
-/** 尖顶朝上的正六边形（和 logo 同向），中心 (cx, cy)、外接圆半径 r */
-export function hexPath(cx: number, cy: number, r: number): string {
-  const points = [-90, -30, 30, 90, 150, 210].map((deg) => {
-    const rad = (deg * Math.PI) / 180;
-    return `${(cx + r * Math.cos(rad)).toFixed(2)} ${(cy + r * Math.sin(rad)).toFixed(2)}`;
-  });
-  return `M${points.join("L")}Z`;
-}
-
-/** comb 方案的七个蜂巢格：中间一格，外面一圈六格，按顺时针一格格出现 */
-export function combCells(r = 6.4): { d: string; dx: number; dy: number }[] {
-  const step = Math.sqrt(3) * r;
-  const centers: [number, number][] = [[0, 0]];
-  for (const deg of [-60, 0, 60, 120, 180, 240]) {
-    const rad = (deg * Math.PI) / 180;
-    centers.push([step * Math.cos(rad), step * Math.sin(rad)]);
-  }
-  return centers.map(([dx, dy]) => ({ d: hexPath(24 + dx, 24 + dy, r - 0.6), dx, dy }));
-}
+const U_TRANSFORM = "translate(11.16 5.54) scale(0.532)";
+const U_PATH =
+  "M38.71,35a20.15,20.15,0,0,1-1,6.32,17.77,17.77,0,0,1-2.89,5.49,14.42,14.42,0,0,1-4.59,3.9,13.77,13.77,0,0,1-6.13,1.58A19.43,19.43,0,0,1,18,51.22a12.74,12.74,0,0,1-4.54-2.75,11.8,11.8,0,0,1-2.84-4.29,16.15,16.15,0,0,1-1-5.76v-30H0v30a24.7,24.7,0,0,0,1.71,9.29,19.94,19.94,0,0,0,4.88,7.12C10.9,58.85,17,61,24.15,61a20.47,20.47,0,0,0,14.56-6.35V61h9.57V31.6c0-.21,0-.43,0-.65V8.37H38.71Z";
 
 export const escapeHtml = (value: string) =>
   value.replace(
@@ -282,14 +257,10 @@ body{background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMac
 .stage{display:flex;flex-direction:column;align-items:center;gap:22px;margin-top:-4vh}
 .logo{width:96px;height:96px;overflow:visible;transition:transform .42s cubic-bezier(.4,0,.2,1),opacity .36s ease-in,filter .3s}
 .logo .s1{stop-color:var(--g1)}.logo .s2{stop-color:var(--g2)}
-.stroke{fill:none;stroke:url(#g);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
-.dot{fill:url(#g);transform-box:fill-box;transform-origin:center}
-.ring{fill:none;stroke:var(--ring);stroke-width:1.3;stroke-linejoin:round;vector-effect:non-scaling-stroke;opacity:0;transform-box:fill-box;transform-origin:center}
-.glow{fill:var(--ring);opacity:0;filter:blur(2.2px);transform-box:fill-box;transform-origin:center}
-/* 外框上绕着走的一道高光：只在深色底上好看，浅色底上像断了一截，不画 */
-.sweep{display:none;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:9 91;opacity:0;mix-blend-mode:overlay}
-:root[data-theme=dark] .sweep{display:inline}
-@media (prefers-color-scheme:dark){:root[data-theme=system] .sweep{display:inline}}
+.brand-tile{fill:#124168;animation:tile-in .3s ease .05s backwards}
+.brand-u{fill:#fff;transform-box:fill-box;transform-origin:center;transform:scale(0);animation:pop .5s cubic-bezier(.34,1.56,.64,1) .35s forwards}
+.ring{fill:none;stroke:var(--ring);stroke-width:1.3;vector-effect:non-scaling-stroke;opacity:0;transform-box:fill-box;transform-origin:center;animation:ring 2.2s cubic-bezier(.2,.6,.35,1) 1.2s infinite}
+.ring.r2{animation-delay:2.3s}
 .status{min-height:52px;text-align:center;opacity:0;transform:translateY(4px);transition:opacity .5s ease,transform .5s ease}
 .status p{margin:0;color:var(--muted)}.status small{display:block;margin-top:4px;color:var(--faint);font-size:12.5px}
 body.show-status .status{opacity:1;transform:none}
@@ -302,35 +273,9 @@ button{-webkit-app-region:no-drag;font:inherit;font-size:13.5px;border-radius:99
 button.primary{background:var(--btn);color:var(--btn-text);border-color:transparent}
 button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 
-/* ---- signal：描边画出 → 点亮中心 → 信号往外扩散 ---- */
-.v-signal .outer{stroke-dasharray:100;stroke-dashoffset:100;animation:draw .95s cubic-bezier(.65,0,.35,1) .08s forwards}
-.v-signal .inner{opacity:.5;stroke-dasharray:100;stroke-dashoffset:-100;animation:draw .8s cubic-bezier(.65,0,.35,1) .42s forwards}
-.v-signal .dot{transform:scale(0);animation:pop .5s cubic-bezier(.34,1.56,.64,1) 1s forwards}
-/* ---- comb：七个小六边形一格格拼出，再收拢成 logo ---- */
-.cells{display:none}
-.v-comb .cells{display:inline}
-.cell{fill:none;stroke:url(#g);stroke-width:1.5;stroke-linejoin:round;opacity:0;transform-box:fill-box;transform-origin:center;animation:cell-in .34s cubic-bezier(.34,1.56,.64,1) forwards,cell-merge .42s cubic-bezier(.65,0,.35,1) 1.02s forwards}
-.v-comb .outer{opacity:0;transform-box:fill-box;transform-origin:center;animation:frame-in .5s cubic-bezier(.22,1,.36,1) 1.08s forwards}
-.v-comb .inner{opacity:0;transform-box:fill-box;transform-origin:center;animation:frame-in-half .5s cubic-bezier(.22,1,.36,1) 1.16s forwards}
-.v-comb .dot{transform:scale(0);animation:pop .5s cubic-bezier(.34,1.56,.64,1) 1.22s forwards}
-/* ---- 两套共用的等待循环：中心一圈圈往外扩散（Agent 上线的信号），外框上一道光绕着走 ---- */
-.v-signal .ring{animation:ring 2.2s cubic-bezier(.2,.6,.35,1) 1.3s infinite}
-.v-signal .ring.r2{animation-delay:2.4s}
-.v-signal .glow{animation:glow-on .5s ease-out 1s forwards,heartbeat 2.2s ease-in-out 1.5s infinite}
-.v-comb .ring{animation:ring 2.2s cubic-bezier(.2,.6,.35,1) 1.6s infinite}
-.v-comb .ring.r2{animation-delay:2.7s}
-.v-comb .glow{animation:glow-on .5s ease-out 1.22s forwards,heartbeat 2.2s ease-in-out 1.72s infinite}
-.sweep{animation:sweep 2.6s linear 1.4s infinite}
-@keyframes draw{to{stroke-dashoffset:0}}
-@keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}
+@keyframes tile-in{from{opacity:0}}
+@keyframes pop{to{transform:scale(1)}}
 @keyframes ring{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(9)}}
-@keyframes glow-on{from{opacity:0;transform:scale(.4)}to{opacity:.55;transform:scale(1)}}
-@keyframes heartbeat{0%,100%{opacity:.55;transform:scale(1)}14%{opacity:.85;transform:scale(1.35)}28%{opacity:.5;transform:scale(1)}42%{opacity:.75;transform:scale(1.2)}}
-@keyframes sweep{0%{stroke-dashoffset:100;opacity:0}12%{opacity:.75}88%{opacity:.75}100%{stroke-dashoffset:0;opacity:0}}
-@keyframes cell-in{from{opacity:0;transform:scale(.3)}to{opacity:.95;transform:scale(1)}}
-@keyframes cell-merge{from{opacity:.95;transform:translate(0,0) scale(1)}to{opacity:0;transform:translate(var(--mx),var(--my)) scale(.35)}}
-@keyframes frame-in{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
-@keyframes frame-in-half{from{opacity:0;transform:scale(.7)}to{opacity:.5;transform:scale(1)}}
 @keyframes breathe{from{opacity:.55}to{opacity:1}}
 
 /* ---- 退场：logo 缩小淡出，底色变透明，露出下面已经画好的主界面 ---- */
@@ -340,19 +285,15 @@ body[data-state=leaving] .status{opacity:0;transition-duration:.2s}
 /* ---- 出错：动画停下，logo 变灰静止，写明原因 ---- */
 body[data-state=error] .logo{opacity:.4;filter:grayscale(1)}
 body[data-state=error] .logo *{animation:none!important}
-body[data-state=error] .outer,body[data-state=error] .inner{stroke-dashoffset:0;opacity:1;transform:none}
-body[data-state=error] .inner{opacity:.5}
-body[data-state=error] .dot{transform:none}
-body[data-state=error] .cell,body[data-state=error] .ring,body[data-state=error] .sweep,body[data-state=error] .glow{opacity:0}
+body[data-state=error] .brand-u{transform:none}
+body[data-state=error] .ring{opacity:0}
 body[data-state=error] .status{display:none}
 body[data-state=error] .error{display:block}
 /* ---- 减少动态效果：静态 logo，只有轻微的明暗变化 ---- */
 @media (prefers-reduced-motion:reduce){
   .logo *{animation:none!important}
-  .outer,.inner{stroke-dashoffset:0!important;opacity:1!important;transform:none!important}
-  .inner{opacity:.5!important}
-  .dot{transform:none!important}
-  .cell,.ring,.sweep,.glow{display:none!important}
+  .brand-u{transform:none!important}
+  .ring{display:none!important}
   body[data-state=loading] .logo{animation:breathe 1.6s ease-in-out infinite alternate}
   .logo,.status{transition:opacity .2s linear!important}
   body[data-state=leaving] .logo{transform:none}
@@ -391,23 +332,12 @@ const SCRIPT = `
 })();
 `;
 
-/** 蜂巢 logo（两套动画的图层都在里面，靠 CSS 切换）；出错时同一个 logo 变灰静止 */
+/** uppeta 标志（和网页 favicon.svg、HiveLogo 同一个图形）：品牌蓝底板加白色「u」。u 的动画套在外层 g 上，CSS transform 会盖掉 path 自己的 transform 属性 */
 export function logoSvg(): string {
-  const cells = combCells()
-    .map(
-      (cell, index) =>
-        `<path class="cell" d="${cell.d}" style="animation-delay:${(0.06 + index * 0.075).toFixed(3)}s,1.02s;--mx:${(-cell.dx * 0.9).toFixed(2)}px;--my:${(-cell.dy * 0.9).toFixed(2)}px"/>`,
-    )
-    .join("");
-  return `<svg class="logo" viewBox="0 0 48 48" role="img" aria-label="SuperHive">
-<defs><linearGradient id="g" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse"><stop class="s1" offset="0"/><stop class="s2" offset="1"/></linearGradient></defs>
-<g class="cells">${cells}</g>
-<path class="ring" d="${hexPath(24, 24, 3.4)}"/><path class="ring r2" d="${hexPath(24, 24, 3.4)}"/>
-<path class="stroke outer" pathLength="100" d="${OUTER}"/>
-<path class="stroke inner" pathLength="100" d="${INNER}"/>
-<path class="sweep" pathLength="100" d="${OUTER}"/>
-<circle class="glow" cx="24" cy="24" r="4.6"/>
-<circle class="dot" cx="24" cy="24" r="3"/>
+  return `<svg class="logo" viewBox="0 0 48 48" role="img" aria-label="uppeta">
+<rect class="ring" x="20" y="20" width="8" height="8" rx="2"/><rect class="ring r2" x="20" y="20" width="8" height="8" rx="2"/>
+<rect class="brand-tile" width="48" height="48" rx="11"/>
+<g class="brand-u"><path transform="${U_TRANSFORM}" d="${U_PATH}"/></g>
 </svg>`;
 }
 
@@ -415,7 +345,6 @@ export function logoSvg(): string {
 export function splashHtml(options: {
   lang: Lang;
   theme: SplashTheme;
-  variant: SplashVariant;
   initial?: SplashModel;
 }): string {
   const t = (key: Parameters<typeof text>[1]) => escapeHtml(text(options.lang, key));
@@ -423,7 +352,7 @@ export function splashHtml(options: {
   return `<!doctype html><html lang="${options.lang === "zh" ? "zh-CN" : "en"}" data-theme="${options.theme}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>SuperHive</title><style>${SPLASH_CSS}</style></head>
-<body class="v-${options.variant}" data-state="loading">
+<body data-state="loading">
 <main class="stage" aria-busy="true">
 ${logoSvg()}
 <div class="status" role="status" aria-live="polite"><p id="status-text"></p><small id="status-hint"></small></div>

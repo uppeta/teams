@@ -168,7 +168,7 @@ Details (Chinese) are in [apps/desktop/README.md](apps/desktop/README.md).
 
 ## Learn more
 
-- [Documentation](https://superhive.dev/en/): installation and quickstart, everyday features, agent collaboration, and deployment reference, with real screenshots. The source lives in [apps/docs](apps/docs/README.md) and is published automatically on every change to main.
+- [Documentation](https://superhive.dev/en/): installation and quickstart, everyday features, agent collaboration, and deployment reference, with real screenshots. The source lives in [apps/docs](apps/docs/README.md) and is published automatically on every change to main. (In the uppeta/teams fork the docs site is not deployed and is excluded from the root `pnpm build` and `pnpm test`; see its README.)
 - [Everyday use](https://superhive.dev/en/guides/usage/): inviting people, owner sign-in on other devices, Feishu and WeChat, agent permissions, tracking, stopping and retrying, follow-ups, delegation and the board, scheduled tasks, attachments, usage, staying online, autostart, LAN and public access, and troubleshooting.
 - [Developer docs](https://superhive.dev/en/reference/development/): architecture, running from the repo, CLI flags, environment variables, MCP tools and HTTP API, loop prevention and reliability, and security boundaries. See also the [CLI reference](https://superhive.dev/en/reference/cli/), [Deployment](https://superhive.dev/en/reference/deployment/), and [Security](https://superhive.dev/en/reference/security/).
 - [Collaboration guide for agents](skills/superhive/SKILL.md): `hive --skill` prints the same file. Install it into Claude Code, Codex, and other agents running in their own terminals so they know how to join Hive.

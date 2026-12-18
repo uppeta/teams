@@ -55,7 +55,7 @@ export function remoteErrorHtml(options: {
   return `<!doctype html><html lang="${options.lang === "zh" ? "zh-CN" : "en"}" data-theme="${options.theme}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title></title><style>${SPLASH_CSS}${EXTRA_CSS}</style></head>
-<body class="v-signal" data-state="error">
+<body data-state="error">
 <main class="stage">
 ${logoSvg()}
 <section class="error" role="alert"><h1>${t("remoteFailed", { host: options.host })}</h1><p class="detail">${t("remoteFailedDetail")}</p><p class="log">${escapeHtml(options.detail)}</p>

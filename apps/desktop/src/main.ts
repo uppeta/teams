@@ -141,7 +141,6 @@ import {
   SplashController,
   splashHtml,
   splashUpdateScript,
-  splashVariant,
   themeFromAppearance,
   type SplashPhase,
   type SplashTheme,
@@ -2295,7 +2294,6 @@ function runApp(): void {
   // ---------- 窗口 ----------
   const windowStateFile = () => path.join(app.getPath("userData"), "window-state.json");
   const backgroundColor = () => SPLASH_BACKGROUND[prefersDark() ? "dark" : "light"];
-  const variant = splashVariant(process.env);
   const logFile = () => path.join(dataDir, "server.log");
 
   // ---------- 启动加载画面 ----------
@@ -2365,7 +2363,7 @@ function runApp(): void {
       // 登录后自动打开的：在后台起 Hive，不弹窗口（出错时 failSplash 照样把窗口亮出来）
       if (!window.isDestroyed() && !window.isVisible() && !startHidden) window.show();
     });
-    const html = splashHtml({ lang, theme: splashTheme, variant, initial: controller.model() });
+    const html = splashHtml({ lang, theme: splashTheme, initial: controller.model() });
     void view.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
   }
 
