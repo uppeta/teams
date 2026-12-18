@@ -26,8 +26,8 @@ describe("DesktopAutostartGroup", () => {
   it("说清关窗口留在后台、退出才停；打开开关后提示没人登录要系统自动登录", async () => {
     const api = fakeApi();
     render(<DesktopAutostartGroup api={api} platform="darwin" />);
-    const toggle = await screen.findByRole("switch", { name: /登录电脑后自动打开 SuperHive/ });
-    expect(screen.getByText(/关掉窗口 Hive 照常在后台运行/)).toBeTruthy();
+    const toggle = await screen.findByRole("switch", { name: /登录电脑后自动打开 Uppeta Teams/ });
+    expect(screen.getByText(/关掉窗口 Uppeta Teams 照常在后台运行/)).toBeTruthy();
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(toggle);
     await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
@@ -35,7 +35,7 @@ describe("DesktopAutostartGroup", () => {
     expect(screen.getByText(/用户与群组」里打开自动登录/)).toBeTruthy();
   });
 
-  it("连着终端里起的 Hive：说清退出 SuperHive 不会停它", async () => {
+  it("连着终端里起的 Uppeta Teams：说清退出 Uppeta Teams 不会停它", async () => {
     const api = fakeApi();
     const server = {
       info: vi.fn(async () => ({
@@ -45,16 +45,16 @@ describe("DesktopAutostartGroup", () => {
       })),
     };
     render(<DesktopAutostartGroup api={api} platform="darwin" server={server} />);
-    expect(await screen.findByText(/现在连着的是终端里起的 Hive/)).toBeTruthy();
-    expect(screen.queryByText(/退出 SuperHive（⌘Q/)).toBeNull();
+    expect(await screen.findByText(/现在连着的是终端里起的 Uppeta Teams/)).toBeTruthy();
+    expect(screen.queryByText(/退出 Uppeta Teams（⌘Q/)).toBeNull();
   });
 
   it("终端的 hive autostart 开着：先问，同意了才关掉它改由桌面端负责；不同意什么都不改", async () => {
     const api = fakeApi({ cli: true });
     render(<DesktopAutostartGroup api={api} platform="linux" />);
-    const toggle = await screen.findByRole("switch", { name: /登录电脑后自动打开 SuperHive/ });
+    const toggle = await screen.findByRole("switch", { name: /登录电脑后自动打开 Uppeta Teams/ });
     expect(
-      screen.getByText(/终端里开着 hive autostart，登录后由命令行那份 Hive 负责/),
+      screen.getByText(/终端里开着 hive autostart，登录后由命令行那份 Uppeta Teams 负责/),
     ).toBeTruthy();
 
     fireEvent.click(toggle);

@@ -71,7 +71,7 @@ const reasonText: Record<Extract<GateState, { kind: "none" }>["reason"], string>
     no_invite: t("这个房间需要邀请才能进入。请向房主要一个邀请链接。"),
     expired: t("你的访问期限已到。请联系房主续期，或要一个新的邀请链接。"),
     revoked: t("房主已把你移出这个房间。"),
-    unreachable: t("无法连接 Hive Server，请确认服务已启动并检查网络。"),
+    unreachable: t("无法连接 Uppeta Teams Server，请确认服务已启动并检查网络。"),
   }),
 );
 
@@ -320,7 +320,7 @@ export function AccessGate() {
           kind: "none",
           reason: "unreachable",
           detail: controller.signal.aborted
-            ? t("等待 Hive Server 响应超时，请确认服务已启动并检查网络。")
+            ? t("等待 Uppeta Teams Server 响应超时，请确认服务已启动并检查网络。")
             : reason instanceof Error
               ? reason.message
               : String(reason),
@@ -653,9 +653,9 @@ function OpenInClient() {
       <p className="fine-print" role={missed ? "status" : undefined}>
         {missed
           ? t(
-              "没有唤起客户端：可能没装 SuperHive 客户端，或浏览器拦下了。直接在上面用网页加入就行。",
+              "没有唤起客户端：可能没装 Uppeta Teams 客户端，或浏览器拦下了。直接在上面用网页加入就行。",
             )
-          : t("装了 SuperHive 客户端时，会在客户端里确认后加入；没装就直接在上面用网页加入。")}
+          : t("装了 Uppeta Teams 客户端时，会在客户端里确认后加入；没装就直接在上面用网页加入。")}
       </p>
     </div>
   );
@@ -709,7 +709,9 @@ function SetupPasswordForm({
       <div className="login-form-heading">
         <h2>{t("设置房主密码")}</h2>
         <p className="login-copy">
-          {t("以后从任何地址打开这个 Hive，输入这个密码就能以房主身份进入。这个链接只能用一次。")}
+          {t(
+            "以后从任何地址打开这个 Uppeta Teams，输入这个密码就能以房主身份进入。这个链接只能用一次。",
+          )}
         </p>
       </div>
       <form
@@ -920,7 +922,7 @@ function NoAccess({
           {ownerPanel
             ? ownerPassword
               ? t("输入房主密码，以房主身份进入。不是房主请向房主要邀请链接。")
-              : t("还没设房主密码。先在运行 Hive 的那台电脑上设一个，再回到这里输入。")
+              : t("还没设房主密码。先在运行 Uppeta Teams 的那台电脑上设一个，再回到这里输入。")
             : showOwner === "token" && reachable
               ? t("输入房主接入令牌，以房主身份进入。")
               : reasonText[reason]}

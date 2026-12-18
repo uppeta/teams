@@ -180,7 +180,7 @@ describe("npm web updates", () => {
     expect(card.textContent).toContain("更新命令超时");
     expect(card.textContent).toContain("已恢复旧包");
     fireEvent.click(within(card).getByRole("button", { name: "查看详情" }));
-    expect(await screen.findByRole("dialog", { name: "更新 SuperHive" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "更新 Uppeta Teams" })).toBeTruthy();
   });
   it("checks again after a failed update instead of only showing the old failure", async () => {
     const fetcher = setup({
@@ -189,7 +189,7 @@ describe("npm web updates", () => {
     await screen.findByRole("region", { name: "更新未完成" });
     await checkNow();
     expect(fetcher.mock.calls.some((call) => String(call[0]).includes("refresh=1"))).toBe(true);
-    expect(await screen.findByRole("dialog", { name: "更新 SuperHive" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "更新 Uppeta Teams" })).toBeTruthy();
   });
   it("shows non-owners a contact-owner notice, never an update action", async () => {
     const fetcher = setup({ guest: true });
@@ -268,7 +268,7 @@ describe("npm web updates", () => {
   it("check now opens the update dialog when a new version shows up", async () => {
     setup({ noUpdate: true });
     await checkNow();
-    expect(await screen.findByRole("dialog", { name: "更新 SuperHive" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "更新 Uppeta Teams" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "更新并重启" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "有新版本 0.4.9" })).toBeTruthy();
     expect(screen.queryByRole("status")).toBeNull();
@@ -283,7 +283,7 @@ describe("npm web updates", () => {
     setup({ noUpdate: true, check: new Error("offline") });
     await checkNow();
     expect(screen.getByRole("status").textContent).toBe(
-      "没能检查更新：连不上 Hive Server，稍后再试。",
+      "没能检查更新：连不上 Uppeta Teams Server，稍后再试。",
     );
   });
   it("stays silent offline", async () => {

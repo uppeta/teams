@@ -612,7 +612,7 @@ export function useLocalAgents(
         : resolved.owner?.ownerToken;
       setSession(resolved);
     } catch {
-      setSession({ enabled: false, reason: t("无法连接 Hive Server") });
+      setSession({ enabled: false, reason: t("无法连接 Uppeta Teams Server") });
     }
   }, [base, deviceToken]);
   useEffect(() => {
@@ -1942,10 +1942,10 @@ export function builtinBeeProblem(info: LocalProviderInfo | undefined): string |
   if (info?.provider !== "bee" || info.installed) return undefined;
   return info.nodeGap
     ? t(
-        "内置的 Bee 需要 Node {0}，跑 Agent 的是 Node {1}。升级 Node 后重启 Hive，或改用桌面版（自带新版 Node）。",
+        "内置的 Bee 需要 Node {0}，跑 Agent 的是 Node {1}。升级 Node 后重启 Uppeta Teams，或改用桌面版（自带新版 Node）。",
         { 0: info.nodeGap.required, 1: info.nodeGap.current },
       )
-    : t("这个 Hive 安装包里缺少内置的 Bee，重新安装 Hive 即可。");
+    : t("这个 Uppeta Teams 安装包里缺少内置的 Bee，重新安装 Uppeta Teams 即可。");
 }
 
 export const localAgentStatusLabels: Record<LocalAgent["status"], string> = localized(() => ({

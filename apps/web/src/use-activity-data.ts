@@ -66,7 +66,7 @@ export function useActivityData({
 
   const authorizedJson = useCallback(
     async <T>(path: string): Promise<T> => {
-      if (!meta || !authToken) throw new Error(t("尚未连接 Hive Server。"));
+      if (!meta || !authToken) throw new Error(t("尚未连接 Uppeta Teams Server。"));
       const response = await fetch(`${base}${path}`, {
         headers: { Authorization: `Bearer ${authToken}` },
       });

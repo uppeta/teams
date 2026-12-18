@@ -126,7 +126,7 @@ export function AgentRuntimesPanel({
           <h3>{t("Agent 运行时")}</h3>
           <p>
             {t(
-              "这台电脑上 Claude Code、Codex 等 CLI 自己的设置，对用它们的所有 Agent 和终端里的 CLI 都生效。只有在运行 Hive Server 的这台电脑上打开网页时才能看到。",
+              "这台电脑上 Claude Code、Codex 等 CLI 自己的设置，对用它们的所有 Agent 和终端里的 CLI 都生效。只有在运行 Uppeta Teams Server 的这台电脑上打开网页时才能看到。",
             )}
           </p>
         </div>
@@ -157,7 +157,7 @@ export function AgentRuntimesPanel({
             </div>
             <p className="runtime-detail-scope">
               {isBuiltinRuntime(detail.info.tool)
-                ? t("只给 Hive 内置的 Bee 用，配置在 {0}，和终端里的 CLI 无关。", {
+                ? t("只给 Uppeta Teams 内置的 Bee 用，配置在 {0}，和终端里的 CLI 无关。", {
                     0: "~/.superhive/bee",
                   })
                 : t(

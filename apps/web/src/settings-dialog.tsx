@@ -399,7 +399,7 @@ export function SettingsDialog({
                     <Icon name="bell" size={16} />
                     <span>
                       {t(
-                        "系统通知由 SuperHive 客户端替这个页面弹出，标题前写着这台服务器的名字；你正看着那个房间时不弹。",
+                        "系统通知由 Uppeta Teams 客户端替这个页面弹出，标题前写着这台服务器的名字；你正看着那个房间时不弹。",
                       )}
                     </span>
                   </div>
@@ -409,7 +409,7 @@ export function SettingsDialog({
                     <Icon name="shield" size={16} />
                     <span>
                       {t(
-                        "这个地址（{0}）不是 https，浏览器不让弹系统通知。用 SuperHive 客户端打开这个地址就能收到；页面里的提示和提示音照常。",
+                        "这个地址（{0}）不是 https，浏览器不让弹系统通知。用 Uppeta Teams 客户端打开这个地址就能收到；页面里的提示和提示音照常。",
                         { 0: window.location.host },
                       )}
                     </span>
@@ -584,8 +584,8 @@ export function SettingsDialog({
                   </h3>
                   <p>
                     {local.mode === "device"
-                      ? t("运行 Hive Server 的那台电脑的设置，对所有房间生效。")
-                      : t("运行 Hive Server 的这台电脑的设置，对所有房间生效。")}
+                      ? t("运行 Uppeta Teams Server 的那台电脑的设置，对所有房间生效。")
+                      : t("运行 Uppeta Teams Server 的这台电脑的设置，对所有房间生效。")}
                   </p>
                 </div>
                 <LocalAgentUpdatesGroup local={local} onShowAgents={openMembers} />

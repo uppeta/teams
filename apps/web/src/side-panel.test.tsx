@@ -24,7 +24,7 @@ describe("offlineReconnectHint", () => {
     isRemovedMember: () => false,
   };
   const hint =
-    "到它那台电脑上，在 SuperHive 客户端的 设置 →「这台电脑」→「带到别处的 Agent」里点「重新上线」；只用命令行的，运行这条命令：\nnpx superhive agents start rd-claude";
+    "到它那台电脑上，在 Uppeta Teams 客户端的 设置 →「这台电脑」→「带到别处的 Agent」里点「重新上线」；只用命令行的，运行这条命令：\nnpx superhive agents start rd-claude";
 
   it("tells the owner how to bring back an agent connected with hive join", () => {
     expect(offlineReconnectHint(agent, context)).toBe(hint);

@@ -70,7 +70,7 @@ export const agentAccessOptions: Array<{
     id: "full",
     label: t("完全访问"),
     description: t(
-      "推荐。不设 Hive 沙箱，能做你这个系统用户能做的所有事，装依赖、跑测试、推代码不会被拦。",
+      "推荐。不设 Uppeta Teams 沙箱，能做你这个系统用户能做的所有事，装依赖、跑测试、推代码不会被拦。",
     ),
   },
 ]);

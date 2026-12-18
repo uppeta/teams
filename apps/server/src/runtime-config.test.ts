@@ -270,7 +270,7 @@ describe("RuntimeConfigStore · built-in Bee", () => {
     refused(
       "hive",
       { transport: "http", url: "https://x.example.com/mcp" },
-      "hive 这个名字留给 Hive",
+      "hive 这个名字留给 Uppeta Teams",
     );
     refused(
       "my.docs",

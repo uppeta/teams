@@ -49,7 +49,7 @@ export function showMessageNotice(notice: MessageNotice): boolean {
   const title = notice.mentioned
     ? notice.roomName
       ? t("{0} 在 # {1} 提到了你", { 0: notice.senderName, 1: notice.roomName })
-      : t("{0} 在 SuperHive 提到了你", { 0: notice.senderName })
+      : t("{0} 在 Uppeta Teams 提到了你", { 0: notice.senderName })
     : `${notice.senderName} · # ${notice.roomName ?? notice.roomId}`;
   const body =
     Array.from(notice.content).slice(0, 180).join("") ||

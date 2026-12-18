@@ -198,7 +198,7 @@ export function useWhatsNew(options: WhatsNewOptions) {
 /** 卡片标题：客户端、房主写「已更新到 x」，访客写清是这个 Hive 更新了 */
 export function whatsNewTitle(pick: WhatsNewPick): string {
   return pick.source === "guest"
-    ? t("这个 Hive 更新到了 {0}", { 0: pick.version })
+    ? t("这个 Uppeta Teams 更新到了 {0}", { 0: pick.version })
     : t("已更新到 {0}", { 0: pick.version });
 }
 

@@ -250,7 +250,7 @@ const guestApi: {
 } = { rooms: [], requests: [] };
 
 /**
- * 用本机界面看别人的房间：本机 Hive 记着的别人的服务器（GET /api/local/guest-rooms）和它转过去的接口
+ * 用本机界面看别人的房间：本机 Uppeta Teams 记着的别人的服务器（GET /api/local/guest-rooms）和它转过去的接口
  * （/remote/:key/…）。requests 记下转发接口收到的地址和凭据
  */
 const remoteApi: {
@@ -387,7 +387,7 @@ describe("App mention autocomplete", () => {
         }
         if (url.includes("/api/meta")) {
           return jsonResponse({
-            name: "SuperHive",
+            name: "Uppeta Teams",
             roomId: "general",
             httpUrl: "http://10.0.0.8:8787",
             wsUrl: "ws://10.0.0.8:8787/ws",
@@ -1703,7 +1703,7 @@ describe("App mention autocomplete", () => {
 
     const agentDialogTrigger = screen.getByRole("button", { name: "接入 Agent" });
     await user.click(agentDialogTrigger);
-    const agentDialog = screen.getByRole("dialog", { name: "把 Agent 接入 Hive" });
+    const agentDialog = screen.getByRole("dialog", { name: "把 Agent 接入 Uppeta Teams" });
     expect(agentDialog).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "关闭" }));
     // 不替人默认选一个：选之前「下一步」不能点
@@ -4509,7 +4509,7 @@ describe("App mention autocomplete", () => {
       await user.click(within(settingsDialog).getByRole("tab", { name: /^通知/ }));
       expect(
         within(settingsDialog).getByText(
-          /不是 https，浏览器不让弹系统通知。用 SuperHive 客户端打开这个地址就能收到/,
+          /不是 https，浏览器不让弹系统通知。用 Uppeta Teams 客户端打开这个地址就能收到/,
         ),
       ).toBeTruthy();
       expect(within(settingsDialog).queryByText(/请在站点权限中重新允许/)).toBeNull();
@@ -4546,7 +4546,7 @@ describe("App mention autocomplete", () => {
       const settingsDialog = screen.getByRole("dialog", { name: "偏好设置" });
       await user.click(within(settingsDialog).getByRole("tab", { name: /^通知/ }));
       expect(
-        within(settingsDialog).getByText(/系统通知由 SuperHive 客户端替这个页面弹出/),
+        within(settingsDialog).getByText(/系统通知由 Uppeta Teams 客户端替这个页面弹出/),
       ).toBeTruthy();
       expect(within(settingsDialog).queryByText(/不是 https/)).toBeNull();
       expect(
@@ -4704,7 +4704,7 @@ describe("App mention autocomplete", () => {
         if (String(input).endsWith("/api/meta"))
           return Promise.resolve(
             jsonResponse({
-              name: "SuperHive",
+              name: "Uppeta Teams",
               roomId: "general",
               httpUrl: "http://localhost:8787",
               wsUrl: "ws://localhost:8787/ws",
@@ -5194,10 +5194,10 @@ describe("App mention autocomplete", () => {
     await waitFor(() => expect(screen.getByText(/已上线/)).toBeTruthy(), { timeout: 4_000 });
     // 「本机」写在第二行说明里（提供方 · 本机 · 角色），不在名字后挂标签
     const origin = document.querySelector<HTMLElement>(
-      '[aria-description="由本机 Hive Server 启动"]',
+      '[aria-description="由本机 Uppeta Teams Server 启动"]',
     )!;
     expect(origin.textContent).toBe("本机");
-    expect(await hoverTooltip(origin)).toBe("由本机 Hive Server 启动");
+    expect(await hoverTooltip(origin)).toBe("由本机 Uppeta Teams Server 启动");
     // 运行时只给读屏（头像已经看得出来），默认的「通用协作 Agent」不再显示
     expect(origin.closest("small")?.textContent).toMatch(/^Agent · 本机$/);
 
@@ -5207,7 +5207,7 @@ describe("App mention autocomplete", () => {
     await user.click(screen.getByRole("button", { name: "下一步" }));
     expect(screen.getByRole("heading", { name: "在本机启动" })).toBeTruthy();
     expect(screen.getByRole("note").textContent).toContain("完全访问没有任何沙箱");
-    // 工作目录预填启动 Hive 的目录，不用手输：卡片上大字文件夹名，小字完整路径
+    // 工作目录预填启动 Uppeta Teams 的目录，不用手输：卡片上大字文件夹名，小字完整路径
     const cwdCard = () => screen.getByRole("group", { name: "工作目录" });
     await waitFor(() => expect(within(cwdCard()).getByText("/Users/alice/hive")).toBeTruthy());
     expect(within(cwdCard()).getByText("hive")).toBeTruthy();
@@ -6946,7 +6946,7 @@ describe("App mention autocomplete", () => {
         String(input).endsWith("/api/meta")
           ? Promise.resolve(
               jsonResponse({
-                name: "SuperHive",
+                name: "Uppeta Teams",
                 roomId: "general",
                 httpUrl: "http://localhost:8787",
                 wsUrl: "ws://localhost:8787/ws",
@@ -7227,7 +7227,7 @@ describe("App mention autocomplete", () => {
         String(input).endsWith("/api/meta")
           ? Promise.resolve(
               jsonResponse({
-                name: "SuperHive",
+                name: "Uppeta Teams",
                 roomId: "general",
                 httpUrl: "http://localhost:8787",
                 wsUrl: "ws://localhost:8787/ws",
@@ -7739,7 +7739,7 @@ describe("App mention autocomplete", () => {
     render(<App />);
     await user.type(screen.getByLabelText("你的用户名"), "Alice");
     await user.click(screen.getByRole("button", { name: /进入聊天室/ }));
-    const guide = await screen.findByRole("dialog", { name: "3 步开始用 SuperHive" });
+    const guide = await screen.findByRole("dialog", { name: "3 步开始用 Uppeta Teams" });
     expect(within(guide).getByText("接入一个 Agent")).toBeTruthy();
     expect(within(guide).getByText("连上飞书或微信")).toBeTruthy();
     // 进入时已顺带授权了通知，这一步自动算完成
@@ -7747,15 +7747,15 @@ describe("App mention autocomplete", () => {
 
     // 去接 Agent：引导先收起，弹窗关掉后可以接着看
     await user.click(within(guide).getByRole("button", { name: "接入 Agent" }));
-    expect(screen.queryByRole("dialog", { name: "3 步开始用 SuperHive" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "3 步开始用 Uppeta Teams" })).toBeNull();
     await user.keyboard("{Escape}");
     await user.click(await screen.findByRole("button", { name: "继续上手引导（1/3）" }));
     await user.click(
-      within(screen.getByRole("dialog", { name: "3 步开始用 SuperHive" })).getByRole("button", {
+      within(screen.getByRole("dialog", { name: "3 步开始用 Uppeta Teams" })).getByRole("button", {
         name: "跳过，以后再说",
       }),
     );
-    expect(screen.queryByRole("dialog", { name: "3 步开始用 SuperHive" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "3 步开始用 Uppeta Teams" })).toBeNull();
     expect(screen.queryByRole("button", { name: /继续上手引导/ })).toBeNull();
     expect(localStorage.getItem("superhive.onboarding")).toBe("done");
   });
@@ -7764,12 +7764,12 @@ describe("App mention autocomplete", () => {
     localStorage.setItem("superhive.username", "Alice");
     render(<App />);
     await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
-    expect(screen.queryByRole("dialog", { name: "3 步开始用 SuperHive" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "3 步开始用 Uppeta Teams" })).toBeNull();
     expect(localStorage.getItem("superhive.onboarding")).toBeNull();
   });
 
-  it("does not show the first-time guide again on a Hive that already finished it on another device", async () => {
-    // 这台浏览器第一次打开（没有昵称），但 Hive 上早做完了引导：换设备、换浏览器、清站点数据都不该再弹
+  it("does not show the first-time guide again on a Uppeta Teams that already finished it on another device", async () => {
+    // 这台浏览器第一次打开（没有昵称），但 Uppeta Teams 上早做完了引导：换设备、换浏览器、清站点数据都不该再弹
     onboardingApi.state = "done";
     const user = userEvent.setup();
     render(<App />);
@@ -7778,13 +7778,13 @@ describe("App mention autocomplete", () => {
     await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
     // 本机也记一笔：下次首屏不用等接口就知道不弹
     await waitFor(() => expect(localStorage.getItem("superhive.onboarding")).toBe("done"));
-    expect(screen.queryByRole("dialog", { name: "3 步开始用 SuperHive" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "3 步开始用 Uppeta Teams" })).toBeNull();
     expect(screen.queryByRole("button", { name: /继续上手引导/ })).toBeNull();
     // 没有再让服务端记一次（本来就已经是 done）
     expect(onboardingApi.requests).toEqual([]);
   });
 
-  it("never mounts the guide on a Hive that finished it, even when /api/meta is slower than the person", async () => {
+  it("never mounts the guide on a Uppeta Teams that finished it, even when /api/meta is slower than the person", async () => {
     // 远程网络差时 meta 可能比人慢（fetch 最长等 8 秒）：名字先填完、进了聊天室，meta 才回来说 done。
     // 引导一次都不该挂上：挂上再收起，人看到的就是闪一下
     onboardingApi.state = "done";
@@ -7819,13 +7819,13 @@ describe("App mention autocomplete", () => {
       await waitFor(() => expect(localStorage.getItem("superhive.onboarding")).toBe("done"));
       await act(async () => {});
       expect(mounted).toBe(false);
-      expect(screen.queryByRole("dialog", { name: "3 步开始用 SuperHive" })).toBeNull();
+      expect(screen.queryByRole("dialog", { name: "3 步开始用 Uppeta Teams" })).toBeNull();
     } finally {
       observer.disconnect();
     }
   });
 
-  it("tells the Hive when the guide is closed, so other devices and browsers skip it too", async () => {
+  it("tells the Uppeta Teams when the guide is closed, so other devices and browsers skip it too", async () => {
     const user = userEvent.setup();
     render(<App />);
     await user.type(screen.getByLabelText("你的用户名"), "Alice");
@@ -7840,49 +7840,49 @@ describe("App mention autocomplete", () => {
     });
   });
 
-  it("still closes the guide when the Hive cannot record it", async () => {
+  it("still closes the guide when the Uppeta Teams cannot record it", async () => {
     onboardingApi.failNext = true;
     const user = userEvent.setup();
     render(<App />);
     await user.type(screen.getByLabelText("你的用户名"), "Alice");
     await user.click(screen.getByRole("button", { name: /进入聊天室/ }));
     await user.click(await screen.findByRole("button", { name: "跳过，以后再说" }));
-    expect(screen.queryByRole("dialog", { name: "3 步开始用 SuperHive" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "3 步开始用 Uppeta Teams" })).toBeNull();
     expect(localStorage.getItem("superhive.onboarding")).toBe("done");
     await waitFor(() => expect(onboardingApi.requests).toHaveLength(1));
   });
 
-  it("on the Hive's own computer the guide has a fourth step: set an owner password", async () => {
+  it("on the Uppeta Teams's own computer the guide has a fourth step: set an owner password", async () => {
     localApi.enabled = true;
     const user = userEvent.setup();
     render(<App />);
     await user.type(screen.getByLabelText("你的用户名"), "Alice");
     await user.click(screen.getByRole("button", { name: /进入聊天室/ }));
-    const guide = await screen.findByRole("dialog", { name: "4 步开始用 SuperHive" });
+    const guide = await screen.findByRole("dialog", { name: "4 步开始用 Uppeta Teams" });
     expect(within(guide).getByText("设个房主密码")).toBeTruthy();
     // 进入时已顺带授权了通知，密码还没设
     await waitFor(() => expect(within(guide).getByText("第一次使用 · 已完成 1/4")).toBeTruthy());
 
     // 去设置：引导先收起，设置直接开在设备页的房主密码那一行
     await user.click(within(guide).getByRole("button", { name: "去设置" }));
-    expect(screen.queryByRole("dialog", { name: "4 步开始用 SuperHive" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "4 步开始用 Uppeta Teams" })).toBeNull();
     expect(await screen.findByRole("button", { name: "设置密码" })).toBeTruthy();
 
     // 设好后回到引导：这一步打勾
     localApi.ownerPassword = { set: true };
     await user.keyboard("{Escape}");
     await user.click(await screen.findByRole("button", { name: /继续上手引导/ }));
-    const resumed = screen.getByRole("dialog", { name: "4 步开始用 SuperHive" });
+    const resumed = screen.getByRole("dialog", { name: "4 步开始用 Uppeta Teams" });
     await waitFor(() => expect(within(resumed).getByText("第一次使用 · 已完成 2/4")).toBeTruthy());
   });
 
   it("elsewhere the guide stays three steps: there is no owner password to set", async () => {
-    // 默认不在 Hive 所在电脑上（/api/local/* 关着），改不了密码，就不列这一步
+    // 默认不在 Uppeta Teams 所在电脑上（/api/local/* 关着），改不了密码，就不列这一步
     const user = userEvent.setup();
     render(<App />);
     await user.type(screen.getByLabelText("你的用户名"), "Alice");
     await user.click(screen.getByRole("button", { name: /进入聊天室/ }));
-    const guide = await screen.findByRole("dialog", { name: "3 步开始用 SuperHive" });
+    const guide = await screen.findByRole("dialog", { name: "3 步开始用 Uppeta Teams" });
     expect(within(guide).queryByText("设个房主密码")).toBeNull();
   });
 
@@ -8302,7 +8302,7 @@ describe("App mention autocomplete", () => {
     const remoteThread = (room: HTMLElement) =>
       within(room.querySelector(".message-list")!.shadowRoot as unknown as HTMLElement);
 
-    /** 本机 Hive 转过去的实时连接：连上、回对方房间的快照 */
+    /** 本机 Uppeta Teams 转过去的实时连接：连上、回对方房间的快照 */
     async function remoteSocket() {
       await waitFor(() =>
         expect(FakeWebSocket.instances.some((item) => item.url.includes("/remote/"))).toBe(true),
@@ -8334,14 +8334,14 @@ describe("App mention autocomplete", () => {
       await user.click(await screen.findByRole("menuitem", { name: "用本机界面打开（预览）" }));
 
       const socket = await remoteSocket();
-      // 连的是本机 Hive 转过去的地址，不是对方报的、也不是本机自己的 /ws
+      // 连的是本机 Uppeta Teams 转过去的地址，不是对方报的、也不是本机自己的 /ws
       expect(socket.url).toBe(
         FakeWebSocket.instances[0]!.url.replace(/\/ws$/, `/remote/${REMOTE_KEY}/ws`),
       );
       expect(window.location.hash).toBe(`#@${REMOTE_KEY}/design`);
       const room = document.querySelector<HTMLElement>(".remote-native-room")!;
       expect(await remoteThread(room).findByText("对方房间里的话")).toBeTruthy();
-      expect(within(room).getByText("小明 的 Hive · 访客")).toBeTruthy();
+      expect(within(room).getByText("小明 的 Uppeta Teams · 访客")).toBeTruthy();
       expect(within(room).getByText("这一版只能看。要说话，点『在对方页面打开』")).toBeTruthy();
       expect(room.querySelector("textarea")).toBeNull();
       expect(document.querySelector(".workspace")!.classList).toContain("remote-native-shown");
@@ -8371,7 +8371,7 @@ describe("App mention autocomplete", () => {
       expect(window.location.hash).toBe(`#@${REMOTE_KEY}/design`);
     });
 
-    /** 本机 Hive 推来的别人房间里 @ 你的那一条 */
+    /** 本机 Uppeta Teams 推来的别人房间里 @ 你的那一条 */
     const pushRemoteMention = () =>
       act(() =>
         FakeWebSocket.instances[0]!.serverEvent({
@@ -8397,12 +8397,12 @@ describe("App mention autocomplete", () => {
         expect(element).toBeTruthy();
         return element!;
       });
-    /** 向本机 Hive 要交接码的请求（本机 Hive 记着的房间点开时先要） */
+    /** 向本机 Uppeta Teams 要交接码的请求（本机 Uppeta Teams 记着的房间点开时先要） */
     const handoffRequests = () =>
       localApi.requests.filter((request) => request.url.endsWith("/api/local/guest-rooms/open"));
 
     /**
-     * 新版桌面端：能把别人的房间放到主窗口右边。listed 是桌面端自己记着的服务器；不给时房间只有本机 Hive 记着，
+     * 新版桌面端：能把别人的房间放到主窗口右边。listed 是桌面端自己记着的服务器；不给时房间只有本机 Uppeta Teams 记着，
      * 点开先要交接码，再交给 open
      */
     function installDesktop(listed: unknown[] = []) {
@@ -8446,7 +8446,7 @@ describe("App mention autocomplete", () => {
       remoteApi.servers = [remoteServer()];
       window.history.replaceState(null, "", `/?message=${remoteMessage.id}#@${REMOTE_KEY}/design`);
       await renderOwner();
-      // 本机 Hive 记着的房间：先要交接码，拿到地址就在这一页打开（刚开的这一页没有点击，开不了新标签页）
+      // 本机 Uppeta Teams 记着的房间：先要交接码，拿到地址就在这一页打开（刚开的这一页没有点击，开不了新标签页）
       await waitFor(() => expect(handoffRequests()).toHaveLength(1));
       expect(handoffRequests()[0]!.body).toEqual({
         origin: "http://10.0.0.9:8787",
@@ -8533,7 +8533,7 @@ describe("App mention autocomplete", () => {
       expect(document.querySelector(".remote-native-room")).toBeNull();
     });
 
-    it("桌面端点右下角提示：桌面端记着的房间放到右边并跳到那一条；只有本机 Hive 记着的先要交接码，再交给桌面端打开并跳", async () => {
+    it("桌面端点右下角提示：桌面端记着的房间放到右边并跳到那一条；只有本机 Uppeta Teams 记着的先要交接码，再交给桌面端打开并跳", async () => {
       const ORIGIN = "http://10.0.0.9:8787";
       remoteApi.servers = [
         remoteServer({
@@ -8543,7 +8543,7 @@ describe("App mention autocomplete", () => {
           ],
         }),
       ];
-      // 桌面端记着 design（去过），ops 只有本机 Hive 记着
+      // 桌面端记着 design（去过），ops 只有本机 Uppeta Teams 记着
       const desktop = installDesktop([
         {
           origin: ORIGIN,
@@ -8606,7 +8606,7 @@ describe("App mention autocomplete", () => {
 
     /** 侧栏里找不到地址里那台、那个房间时的提示 */
     const ROOM_GONE = "这个房间已经不在侧栏里了，要回去得用邀请链接重新加入。";
-    /** 只读的本机界面没出来：没有那一层，也没连本机 Hive 转过去的实时连接 */
+    /** 只读的本机界面没出来：没有那一层，也没连本机 Uppeta Teams 转过去的实时连接 */
     const expectNoNativeView = () => {
       expect(document.querySelector(".remote-native-room")).toBeNull();
       expect(document.querySelector(".workspace")!.classList).not.toContain("remote-native-shown");
@@ -8630,7 +8630,7 @@ describe("App mention autocomplete", () => {
       remoteApi.servers = [remoteServer()];
       window.history.replaceState(null, "", `#@${REMOTE_KEY}/design`);
       await renderOwner();
-      // 和飞书卡片一样：本机 Hive 记着的先要交接码，拿到地址就在这一页打开
+      // 和飞书卡片一样：本机 Uppeta Teams 记着的先要交接码，拿到地址就在这一页打开
       await waitFor(() => expect(handoffRequests()).toHaveLength(1));
       expect(handoffRequests()[0]!.body).toEqual({
         origin: "http://10.0.0.9:8787",
@@ -8651,7 +8651,7 @@ describe("App mention autocomplete", () => {
           ],
         }),
       ];
-      // 桌面端记着 design，ops 只有本机 Hive 记着
+      // 桌面端记着 design，ops 只有本机 Uppeta Teams 记着
       const desktop = installDesktop([
         {
           origin: ORIGIN,
@@ -8676,7 +8676,7 @@ describe("App mention autocomplete", () => {
         expect(window.location.hash).not.toContain(REMOTE_KEY);
         expectNoNativeView();
 
-        // 地址栏换到只有本机 Hive 记着的 ops：先要交接码，再交给桌面端打开
+        // 地址栏换到只有本机 Uppeta Teams 记着的 ops：先要交接码，再交给桌面端打开
         act(() => {
           window.location.hash = `#@${REMOTE_KEY}/ops`;
         });
@@ -8928,7 +8928,7 @@ describe("App mention autocomplete", () => {
       expect(within(room).queryByText("未用工作区")).toBeNull();
     });
 
-    it("总开关打开以后：对方太旧、太新，或本机 Hive 没报编号时，右键没有这一项", async () => {
+    it("总开关打开以后：对方太旧、太新，或本机 Uppeta Teams 没报编号时，右键没有这一项", async () => {
       nativeRemoteView.enabled = true;
       remoteApi.servers = [
         remoteServer({ tier: "legacy" }),
@@ -8964,7 +8964,7 @@ describe("App mention autocomplete", () => {
           const url = String(input);
           if (url.includes("/api/meta"))
             return jsonResponse({
-              name: "SuperHive",
+              name: "Uppeta Teams",
               roomId: "general",
               httpUrl: "http://localhost:8787",
               wsUrl: "ws://localhost:8787/ws",
@@ -9121,7 +9121,7 @@ describe("App mention autocomplete", () => {
         if (url.includes("/api/meta")) {
           metaFetches += 1;
           return jsonResponse({
-            name: "SuperHive",
+            name: "Uppeta Teams",
             roomId: "general",
             httpUrl,
             wsUrl: `${httpUrl.replace("http", "ws")}/ws`,
@@ -9283,7 +9283,7 @@ describe("App mention autocomplete", () => {
             url: "http://10.0.0.2:8787/#kx001",
             lastOpenedAt: "",
             open: true,
-            name: "小明的 Hive",
+            name: "小明的 Uppeta Teams",
             reportedAt: new Date().toISOString(),
             rooms: [
               {
@@ -9323,7 +9323,7 @@ describe("App mention autocomplete", () => {
       const roomsPanel = screen.getByLabelText("房间列表");
       // 你的 Agent 写在读屏名字（和悬停）里，按名字排，只有不在线的才写状态
       const row = await within(roomsPanel).findByRole("button", {
-        name: "# 设计评审，小明的 Hive（10.0.0.2:8787），你的 Agent：rd-bee（已离线）、rd-claude 在这个房间里",
+        name: "# 设计评审，小明的 Uppeta Teams（10.0.0.2:8787），你的 Agent：rd-bee（已离线）、rd-claude 在这个房间里",
       });
       const item = row.closest<HTMLElement>(".remote-room")!;
       expect(item.querySelector(".remote-agents")).toBeNull();
@@ -9380,7 +9380,7 @@ describe("App mention autocomplete", () => {
           url: "http://10.0.0.2:8787/#kx001",
           lastOpenedAt: "",
           open: true,
-          name: "小明的 Hive",
+          name: "小明的 Uppeta Teams",
           reportedAt: new Date().toISOString(),
           rooms: [
             {
@@ -9432,10 +9432,10 @@ describe("App mention autocomplete", () => {
       );
       const roomsPanel = screen.getByLabelText("房间列表");
       const row = await within(roomsPanel).findByRole("button", { name: /^# 设计评审/ });
-      // 名字右边只有 ↗ 图标：是谁的 Hive 在它的读屏名字和悬停里
+      // 名字右边只有 ↗ 图标：是谁的 Uppeta Teams 在它的读屏名字和悬停里
       const tag = row.closest(".remote-room")?.querySelector(".room-item-remote");
       expect(tag?.textContent).toBe("");
-      expect(tag?.getAttribute("aria-label")).toBe("小明的 Hive（10.0.0.2:8787）");
+      expect(tag?.getAttribute("aria-label")).toBe("小明的 Uppeta Teams（10.0.0.2:8787）");
       row.focus();
       const openMenu = () => {
         fireEvent.contextMenu(row, { clientX: 40, clientY: 80 });
@@ -9457,7 +9457,7 @@ describe("App mention autocomplete", () => {
 
       // 忘掉：先问一句，收不回的操作焦点默认在「取消」上；Esc 关上后焦点回到这一行，桌面端没被叫去删
       fireEvent.click(within(openMenu()).getByRole("menuitem", { name: "忘掉这个服务器…" }));
-      const dialog = await screen.findByRole("alertdialog", { name: "忘掉 小明的 Hive？" });
+      const dialog = await screen.findByRole("alertdialog", { name: "忘掉 小明的 Uppeta Teams？" });
       expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "取消" }));
       fireEvent.keyDown(dialog, { key: "Escape" });
       await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
@@ -9485,7 +9485,7 @@ describe("App mention autocomplete", () => {
       lastOpenedAt: "",
       open: true,
       window: false,
-      name: "小明的 Hive",
+      name: "小明的 Uppeta Teams",
       reportedAt: new Date().toISOString(),
       notify,
       rooms: [
@@ -9546,7 +9546,7 @@ describe("App mention autocomplete", () => {
       fireEvent.contextMenu(row, { clientX: 40, clientY: 80 });
       fireEvent.click(
         within(screen.getByRole("menu", { name: "# 设计评审" })).getByRole("menuitem", {
-          name: /^不再弹 小明的 Hive 的系统通知/,
+          name: /^不再弹 小明的 Uppeta Teams 的系统通知/,
         }),
       );
       expect(remote.setNotify).toHaveBeenLastCalledWith("http://10.0.0.2:8787", false);
@@ -9555,7 +9555,7 @@ describe("App mention autocomplete", () => {
       fireEvent.contextMenu(row, { clientX: 40, clientY: 80 });
       fireEvent.click(
         within(screen.getByRole("menu", { name: "# 设计评审" })).getByRole("menuitem", {
-          name: /^弹 小明的 Hive 的系统通知/,
+          name: /^弹 小明的 Uppeta Teams 的系统通知/,
         }),
       );
       expect(remote.setNotify).toHaveBeenLastCalledWith("http://10.0.0.2:8787", true);
@@ -9574,7 +9574,7 @@ describe("App mention autocomplete", () => {
       lastOpenedAt: "",
       open: false,
       window: false,
-      name: "小明的 Hive",
+      name: "小明的 Uppeta Teams",
       reportedAt: new Date().toISOString(),
       rooms: [
         {
@@ -9673,7 +9673,7 @@ describe("App mention autocomplete", () => {
       // 右边那一块：读屏念的是谁的哪个房间；本机的对话区、右侧栏还在（藏起来），底栏藏起来
       expect(
         within(container as HTMLElement).getByRole("region", {
-          name: "小明的 Hive 上的 # 设计评审",
+          name: "小明的 Uppeta Teams 上的 # 设计评审",
         }),
       ).toBeTruthy();
       expect(container.querySelector("#main-content")).not.toBeNull();
@@ -9721,7 +9721,7 @@ describe("App mention autocomplete", () => {
       lastOpenedAt: "",
       open: false,
       window: false,
-      name: "小明的 Hive",
+      name: "小明的 Uppeta Teams",
       reportedAt: new Date().toISOString(),
       rooms: [
         {
@@ -9970,7 +9970,7 @@ describe("App mention autocomplete", () => {
         String(input).endsWith("/api/meta")
           ? Promise.resolve(
               jsonResponse({
-                name: "SuperHive",
+                name: "Uppeta Teams",
                 roomId: "general",
                 httpUrl: "http://localhost:8787",
                 wsUrl: "ws://localhost:8787/ws",
@@ -10083,7 +10083,7 @@ describe("App mention autocomplete", () => {
           metaFetches += 1;
           const httpUrl = publicUrl ?? "http://10.0.0.8:8787";
           return jsonResponse({
-            name: "SuperHive",
+            name: "Uppeta Teams",
             roomId: "general",
             httpUrl,
             wsUrl: `${httpUrl.replace("http", "ws")}/ws`,

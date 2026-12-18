@@ -246,7 +246,7 @@ describe("后台连接（对方是真的 Hive）", () => {
     );
     expect(t.remoteMentions()).toHaveLength(2);
     const design = t.pushed.find((item) => item.mention.roomId === "design")!;
-    expect(design.context).toEqual({ hiveName: "SuperHive", roomName: "设计评审" });
+    expect(design.context).toEqual({ hiveName: "Uppeta Teams", roomName: "设计评审" });
     expect(design.mention).toMatchObject({
       key: t.peer.key,
       roomId: "design",
@@ -256,7 +256,7 @@ describe("后台连接（对方是真的 Hive）", () => {
       preview: "@rd 设计稿也看下",
     });
     expect(t.remoteMentions().find((event) => event.mention.roomId === "design")).toMatchObject({
-      hiveName: "SuperHive",
+      hiveName: "Uppeta Teams",
       roomName: "设计评审",
     });
     expect(
@@ -703,13 +703,13 @@ describe("接线（app.ts）", () => {
     >;
     expect(pushed).toMatchObject({
       mention: { key: remote.peer.key, roomId: "design", messageId: message.id },
-      hiveName: "SuperHive",
+      hiveName: "Uppeta Teams",
     });
     await vi.waitFor(() => expect(feishu.sent.filter((item) => item.rich)).toHaveLength(1));
     const card = feishu.sent.find((item) => item.rich)!;
     expect(card.chatId).toBe("user:owner-open-id");
     expect(card.rich).toMatchObject({
-      title: "xiaoming 在 SuperHive 里 @ 了你",
+      title: "xiaoming 在 Uppeta Teams 里 @ 了你",
       body: "@rd 设计稿看下",
       tone: "mention",
     });

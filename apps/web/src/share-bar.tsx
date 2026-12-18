@@ -197,7 +197,7 @@ export function ShareBar({
           <div ref={shareCardRef} className="share-card">
             <header className="share-card-header">
               <strong># {currentRoomName}</strong>
-              <span>{t("SUPERHIVE · 对话分享")}</span>
+              <span>{t("UPPETA TEAMS · 对话分享")}</span>
             </header>
             {selectedMessages.map((message) => {
               const mail = message.kind === "mail";

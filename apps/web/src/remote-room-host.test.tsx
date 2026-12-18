@@ -91,7 +91,7 @@ const fakeLocal = {
   keepAwake: { status: "active" },
 } as unknown as LocalAgentsState;
 
-/** 本机 Hive 的 /remote/编号/…：source、meta、access 照块 B 的接口回 */
+/** 本机 Uppeta Teams 的 /remote/编号/…：source、meta、access 照块 B 的接口回 */
 function remoteApi(url: string): Response {
   if (url === `${REMOTE_BASE}/source`)
     return Response.json({
@@ -236,7 +236,7 @@ describe("用本机界面看别人的房间", () => {
     return { ...view, socket };
   }
 
-  it("经本机 Hive 的 /remote/编号 取来源、连实时，带房主凭据，以你在那边的名字加入", async () => {
+  it("经本机 Uppeta Teams 的 /remote/编号 取来源、连实时，带房主凭据，以你在那边的名字加入", async () => {
     const { socket } = await open();
     expect(socket.url).toBe(`ws://hive.test/remote/${KEY}/ws`);
     expect(socket.sent[0]).toMatchObject({
@@ -257,7 +257,7 @@ describe("用本机界面看别人的房间", () => {
     );
   });
 
-  it("只能看：输入框换成说明和「在对方页面打开」，本机特有的东西都不出现，标题旁写是谁的 Hive", async () => {
+  it("只能看：输入框换成说明和「在对方页面打开」，本机特有的东西都不出现，标题旁写是谁的 Uppeta Teams", async () => {
     const props = host();
     await open(props);
     expect(document.querySelector(".composer textarea, .composer [contenteditable]")).toBeNull();
@@ -267,7 +267,7 @@ describe("用本机界面看别人的房间", () => {
       origin: "http://10.0.0.9:8787",
       roomId: "general",
     });
-    expect(screen.getByText("小明 的 Hive · 访客")).toBeTruthy();
+    expect(screen.getByText("小明 的 Uppeta Teams · 访客")).toBeTruthy();
     for (const name of ["新话题", "终端", "邀请成员", "接入 Agent", "带入我的 Agent"])
       expect(screen.queryByRole("button", { name }), name).toBeNull();
     expect(screen.queryByRole("button", { name: /^产物/ })).toBeNull();
@@ -300,7 +300,7 @@ describe("用本机界面看别人的房间", () => {
         .querySelector(".message-list")!
         .shadowRoot!.querySelector("img[src='https://evil.example/x.png']"),
     ).toBeTruthy();
-    expect(list.getByText("这条消息要新版 SuperHive 才能看")).toBeTruthy();
+    expect(list.getByText("这条消息要新版 Uppeta Teams 才能看")).toBeTruthy();
     expect(list.queryByText("新东西")).toBeNull();
   });
 
@@ -311,7 +311,7 @@ describe("用本机界面看别人的房间", () => {
       socket.close(4502);
     });
     const banner = await screen.findByRole("status");
-    expect(banner.textContent).toMatch(/连不上 小明 的 Hive，下面是 \d\d:\d\d 以前的消息/);
+    expect(banner.textContent).toMatch(/连不上 小明 的 Uppeta Teams，下面是 \d\d:\d\d 以前的消息/);
     expect(timeline().getByText("早")).toBeTruthy();
     const before = FakeSocket.instances.length;
     fireEvent.click(within(banner).getByRole("button", { name: "重试" }));
@@ -332,12 +332,12 @@ describe("用本机界面看别人的房间", () => {
     const retry = FakeSocket.instances.at(-1)!;
     expect(FakeSocket.instances.length).toBe(before + 1);
     // 新连接还没连上：以前这里黄条先收起，失败了再出来，看着闪一下
-    expect(screen.getByRole("status").textContent).toMatch(/连不上 小明 的 Hive/);
+    expect(screen.getByRole("status").textContent).toMatch(/连不上 小明 的 Uppeta Teams/);
     act(() => {
       retry.open();
       retry.receive(snapshot("general", [message("general", 1, "早")]));
     });
-    await waitFor(() => expect(screen.queryByText(/连不上 小明 的 Hive/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/连不上 小明 的 Uppeta Teams/)).toBeNull());
   });
 
   it("本机这台连接太多被暂停（4409）：不自动重连，点一下继续", async () => {

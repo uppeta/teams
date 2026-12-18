@@ -252,7 +252,7 @@ describe("页面里的选文件夹", () => {
       within(places)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["主文件夹", "下载", "整台电脑", "启动 Hive 的文件夹"]);
+    ).toEqual(["主文件夹", "下载", "整台电脑", "启动 Uppeta Teams 的文件夹"]);
     await user.click(within(places).getByRole("button", { name: "整台电脑" }));
     await screen.findByText("Volumes");
     expect(load).toHaveBeenLastCalledWith("/", undefined);

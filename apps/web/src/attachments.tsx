@@ -105,7 +105,7 @@ export function useAttachmentQueue(options: {
   const start = useCallback(
     (localId: string, file: File, name: string) => {
       if (!token) {
-        patch(localId, { status: "error", error: t("尚未连接 Hive Server") });
+        patch(localId, { status: "error", error: t("尚未连接 Uppeta Teams Server") });
         return;
       }
       const request = new XMLHttpRequest();

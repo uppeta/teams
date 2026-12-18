@@ -134,11 +134,11 @@ describe("IncidentsPanel", () => {
       <IncidentsPanel data={response({ incidents: [item] })} {...calls} onFeedback={onFeedback} />,
     );
     // 一行只放派修，其余操作点开这一行才出现
-    expect(screen.queryByRole("button", { name: "反馈给 SuperHive" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "反馈给 Uppeta Teams" })).toBeNull();
     const toggle = screen.getByRole("button", { name: new RegExp(item.title) });
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "反馈给 SuperHive" }));
+    fireEvent.click(screen.getByRole("button", { name: "反馈给 Uppeta Teams" }));
     expect(onFeedback).toHaveBeenCalledWith(item);
     fireEvent.click(screen.getByRole("button", { name: "让我的 Agent 来修" }));
     expect(onFeedback).toHaveBeenCalledWith(item, true);

@@ -248,7 +248,7 @@ export function RemoteRoomHost({
       else if (code === 4409) setStatus({ kind: "paused" });
       else if (code === 4400) markGone();
       else if (code === 4403 || code === 4404)
-        setStatus({ kind: "failed", message: t("本机 Hive 不让打开这台的房间") });
+        setStatus({ kind: "failed", message: t("本机 Uppeta Teams 不让打开这台的房间") });
       else return true;
       return false;
     },
@@ -409,11 +409,11 @@ export function RemoteRoomHost({
       <RemoteBanner
         text={
           room.messages.length > 0 && Number.isFinite(since)
-            ? t("连不上 {0} 的 Hive，下面是 {1} 以前的消息", {
+            ? t("连不上 {0} 的 Uppeta Teams，下面是 {1} 以前的消息", {
                 0: hive,
                 1: clockText(since, view.timeFormat),
               })
-            : t("连不上 {0} 的 Hive", { 0: hive })
+            : t("连不上 {0} 的 Uppeta Teams", { 0: hive })
         }
       >
         <Button size="sm" onClick={retry}>
@@ -432,7 +432,7 @@ export function RemoteRoomHost({
     </span>
   );
   const remoteView = {
-    label: t("{0} 的 Hive · 访客", { 0: hive }),
+    label: t("{0} 的 Uppeta Teams · 访客", { 0: hive }),
     details,
     openOnPeer: openPeer,
     banner,

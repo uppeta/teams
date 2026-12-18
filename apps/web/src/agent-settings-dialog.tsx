@@ -97,7 +97,7 @@ export function McpChecklist({
     <>
       {!data && !failed && <p className="agent-mcp-hint">{t("正在读取 MCP 列表…")}</p>}
       {data && !data.supported && (
-        <p className="agent-mcp-hint">{t("这个 Agent 类型暂不支持在 Hive 里开关 MCP。")}</p>
+        <p className="agent-mcp-hint">{t("这个 Agent 类型暂不支持在 Uppeta Teams 里开关 MCP。")}</p>
       )}
       {data?.supported && data.servers.length === 0 && (
         <p className="agent-mcp-hint">{t("这台电脑上没有配置额外的 MCP，只加载 hive。")}</p>

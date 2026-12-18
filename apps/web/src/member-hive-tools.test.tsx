@@ -16,7 +16,7 @@ const agent: Participant = {
 
 afterEach(cleanup);
 
-describe("成员的 Hive 工具连不上标记", () => {
+describe("成员的 Uppeta Teams 工具连不上标记", () => {
   it("连不上时醒目显示，悬停说明少了什么、怎么处理和原因", () => {
     const down: Participant = {
       ...agent,
@@ -30,7 +30,7 @@ describe("成员的 Hive 工具连不上标记", () => {
     const badge = screen.getByText("工具未连上");
     expect(badge.className).toBe("member-badge danger");
     const hint = badge.getAttribute("aria-label") ?? "";
-    expect(hint).toContain("菜包-claude 连不上 Hive 工具");
+    expect(hint).toContain("菜包-claude 连不上 Uppeta Teams 工具");
     expect(hint).toContain("读不到附件和图片");
     expect(hint).toContain("原因：Claude Code 报告 hive MCP 状态为 failed");
   });

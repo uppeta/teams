@@ -148,7 +148,7 @@ export function shareUrlAudience(kind: ShareUrlKind): string {
   if (kind === "tailscale") return t("对方也得装 Tailscale，并加入你的网络或接受你共享的这台电脑");
   if (kind === "tailscale-ip") return t("同样走 Tailscale，对方打不开域名时用这个");
   if (kind === "public") return t("你设的对外访问地址，能连上它的人都能打开");
-  return t("和你现在打开 Hive 的地址一样");
+  return t("和你现在打开 Uppeta Teams 的地址一样");
 }
 
 /** 接入命令、登录二维码（都是房主自己的设备）：哪些设备连得上 */
@@ -157,7 +157,7 @@ export function shareUrlDeviceHint(kind: ShareUrlKind): string {
   if (kind === "tailscale") return t("登录了你 Tailscale 的设备能连上");
   if (kind === "tailscale-ip") return t("Tailscale 域名打不开时用这个");
   if (kind === "public") return t("经你设的对外访问地址连上");
-  return t("和你现在打开 Hive 的地址一样");
+  return t("和你现在打开 Uppeta Teams 的地址一样");
 }
 
 /** 候选不止一个时才给选；打开邀请、接入、登录二维码时顺手重新取一次候选 */

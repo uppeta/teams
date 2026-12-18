@@ -3023,7 +3023,7 @@ describe("IM 推送档位", () => {
     const { fake, api, id } = await setup({ richCards: true });
     fake.emit({ text: "/help" });
     const help = await until(() =>
-      fake.sent.find((item) => item.rich?.title === "SuperHive 使用说明"),
+      fake.sent.find((item) => item.rich?.title === "Uppeta Teams 使用说明"),
     );
     expect(help.rich!.sections!.map((section) => section.title)).toEqual([
       "💬 发消息",
@@ -3105,7 +3105,7 @@ describe("IM 推送档位", () => {
 
     fake.emit({ text: "/web" });
     const web = await until(() =>
-      fake.sent.find((item) => item.rich?.title === "在网页上打开 Hive"),
+      fake.sent.find((item) => item.rich?.title === "在网页上打开 Uppeta Teams"),
     );
     expect(web.rich!.link!.url).toContain("login=hoi_");
   });
@@ -3114,7 +3114,7 @@ describe("IM 推送档位", () => {
     const { fake, helper } = await setup({ richCards: true, webUrl: "http://10.0.0.8:5188" });
     fake.emit({ text: "/web" });
     const web = await until(() =>
-      fake.sent.find((item) => item.rich?.title === "在网页上打开 Hive"),
+      fake.sent.find((item) => item.rich?.title === "在网页上打开 Uppeta Teams"),
     );
     // 真签发的票：单条转发 Hive 发的这段文字时，平台上发送人就是房主自己
     const url = web.rich!.link!.url;
@@ -3153,7 +3153,7 @@ describe("IM 推送档位", () => {
     });
     fake.emit({ text: "/web" });
     const web = await until(() =>
-      fake.sent.find((item) => item.rich?.title === "在网页上打开 Hive"),
+      fake.sent.find((item) => item.rich?.title === "在网页上打开 Uppeta Teams"),
     );
     const ticket = new URL(web.rich!.link!.url).searchParams.get("login")!;
     const { token } = (
@@ -3223,7 +3223,7 @@ describe("IM 推送档位", () => {
     // 私聊照常带票
     fake.emit({ text: "/web" });
     const web = await until(() =>
-      fake.sent.find((item) => item.rich?.title === "在网页上打开 Hive"),
+      fake.sent.find((item) => item.rich?.title === "在网页上打开 Uppeta Teams"),
     );
     expect(web.rich!.link!.url).toContain("login=hoi_");
   });
@@ -3261,7 +3261,9 @@ describe("IM 推送档位", () => {
     });
 
     fake.emit({ text: "/help" });
-    const help = await until(() => fake.sent.find((item) => item.rich?.title === "SuperHive help"));
+    const help = await until(() =>
+      fake.sent.find((item) => item.rich?.title === "Uppeta Teams help"),
+    );
     expect(help.rich!.locale).toBe("en");
     expect(help.rich!.actions!.map((action) => action.label)).toEqual([
       "Pick agent",
@@ -3274,7 +3276,7 @@ describe("IM 推送档位", () => {
     fake.emit({ text: "menu" });
     const menu = await until(() => fake.sent.find((item) => item.rich?.title === "Control panel"));
     // 唯一的中文是切换语言的按钮本身
-    expect(uiText(menu.rich!, ["切换到中文"])).not.toMatch(CJK);
+    expect(uiText(menu.rich!, ["切换到中文", "繁體中文"])).not.toMatch(CJK);
     expect(menu.rich!.menu!.at(-1)).toMatchObject({
       label: "切换到中文",
       value: { do: "lang", locale: "zh-CN" },
@@ -3322,7 +3324,7 @@ describe("IM 推送档位", () => {
         operatorId: "owner-open-id",
         value: { hive: "1", do: "lang", locale: "zh-CN" },
       }),
-    ).toMatchObject({ toast: { text: "已切换为中文" }, rich: { title: "控制面板" } });
+    ).toMatchObject({ toast: { text: "已切换为简体中文" }, rich: { title: "控制面板" } });
 
     // 网页上也能切
     const switched = await api("POST", `/api/im/connections/${id}/locale`, { locale: "en" });
@@ -3373,9 +3375,9 @@ describe("IM 推送档位", () => {
     ]);
     // 命令中英文都认：「菜单」「menu」都打开控制面板（文字渠道回用法）
     fake.emit({ text: "菜单" });
-    await until(() => fake.sent.find((item) => item.text.startsWith("Using SuperHive:")));
+    await until(() => fake.sent.find((item) => item.text.startsWith("Using Uppeta Teams:")));
     fake.emit({ text: "/lang 中文" });
-    await until(() => fake.sent.find((item) => item.text === "已切换为中文。"));
+    await until(() => fake.sent.find((item) => item.text === "已切换为简体中文。"));
     fake.emit({ text: "/lang klingon" });
     await until(() => fake.sent.find((item) => item.text.startsWith("语言只能是")));
     await client.close();
@@ -4516,7 +4518,7 @@ describe("IM 推送档位", () => {
     const welcome = await until(() =>
       fake.sent.find((item) => item.chatId === "oc_g" && item.rich?.title.includes("已连接到房间")),
     );
-    expect(welcome.rich!.body).toContain("群里的消息会同步到 SuperHive 房间「general」");
+    expect(welcome.rich!.body).toContain("群里的消息会同步到 Uppeta Teams 房间「general」");
     // 有主 Agent：普通的人话本来会交给它接
     expect((await api("PATCH", "/api/rooms/general", { leadAgent: "helper" })).status).toBe(200);
     const sentBefore = fake.sent.length;
@@ -5067,7 +5069,7 @@ describe("IM 推送档位", () => {
     const welcome = await until(() =>
       fake.sent.find((item) => item.chatId === "oc_g" && item.rich?.title.includes("已连接到房间")),
     );
-    expect(welcome.rich!.body).toContain("群里的消息会同步到 SuperHive 房间「general」");
+    expect(welcome.rich!.body).toContain("群里的消息会同步到 Uppeta Teams 房间「general」");
     await until(() => fake.historyCalls.length === 1);
     // 批下来了；房主接着点了「更新授权」
     fake.historyError = undefined;

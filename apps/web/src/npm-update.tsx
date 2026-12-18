@@ -95,8 +95,8 @@ export function npmCheckNotice(
   value: NpmUpdateCheckResponse,
 ): { tone: "ok" | "info" | "danger"; text: string } | undefined {
   if (value.unavailable === "desktop")
-    return { tone: "info", text: t("这个 Hive 由桌面客户端运行，请在客户端里检查更新。") };
-  if (value.unavailable) return { tone: "info", text: t("这个 Hive 不在网页里检查更新。") };
+    return { tone: "info", text: t("这个 Uppeta Teams 由桌面客户端运行，请在客户端里检查更新。") };
+  if (value.unavailable) return { tone: "info", text: t("这个 Uppeta Teams 不在网页里检查更新。") };
   if (value.blocker === "source")
     return { tone: "info", text: t("当前从源码运行，不检查更新。拉取代码后重新构建即可。") };
   if (value.update) return undefined;
@@ -246,7 +246,7 @@ export function NpmUpdateEntry({ base, token }: { base: string; token: string })
         if (value.update) setInfo(summaryInfo(value.update));
         await latestRef.current?.show();
       } catch {
-        showUpdateNotice("danger", t("没能检查更新：连不上 Hive Server，稍后再试。"));
+        showUpdateNotice("danger", t("没能检查更新：连不上 Uppeta Teams Server，稍后再试。"));
       }
     });
   }, [base, token, desktop]);
@@ -285,7 +285,8 @@ export function NpmUpdateEntry({ base, token }: { base: string; token: string })
     setError(undefined);
     try {
       const headers = await ownerHeaders();
-      if (!headers) throw new Error(t("只有本机房主能更新，请在运行 Hive 的电脑上打开网页。"));
+      if (!headers)
+        throw new Error(t("只有本机房主能更新，请在运行 Uppeta Teams 的电脑上打开网页。"));
       const response = await fetch(`${base}/api/local/update`, {
         method: "POST",
         headers,
@@ -374,7 +375,7 @@ export function NpmUpdateEntry({ base, token }: { base: string; token: string })
         createPortal(
           <AppDialog
             size="sm"
-            title={t("更新 SuperHive")}
+            title={t("更新 Uppeta Teams")}
             className="npm-update-dialog"
             onClose={close}
             footer={

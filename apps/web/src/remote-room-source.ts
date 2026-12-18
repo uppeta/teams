@@ -72,7 +72,7 @@ async function get(url: string, token: string, signal?: AbortSignal): Promise<un
 }
 
 function invalid(): RemoteSourceError {
-  return new RemoteSourceError(t("对方回的不像 SuperHive"), "REMOTE_BAD_RESPONSE", 502);
+  return new RemoteSourceError(t("对方回的不像 Uppeta Teams"), "REMOTE_BAD_RESPONSE", 502);
 }
 
 /** 同一台的三样在页面里记住（按本机地址、凭据、编号），换房间、切回来都不再问；出错的不记 */

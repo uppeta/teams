@@ -94,7 +94,7 @@ export function cellAction(kindOf: OverviewKind, row: Row, info: Provider): Cell
   const source = row.entries.find((item) => item.canSync);
   return source
     ? { kind: "copy", confirm: true, source }
-    : { kind: "none", reason: t("插件、CLI 自带和 Hive 自带的技能不能复制到别的 CLI") };
+    : { kind: "none", reason: t("插件、CLI 自带和 Uppeta Teams 自带的技能不能复制到别的 CLI") };
 }
 
 export function RuntimeOverviewBlock({

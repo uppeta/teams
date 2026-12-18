@@ -1,16 +1,56 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { englishForms, englishHardcodedPlurals, type ServerTextEntry } from "@superhive/protocol";
 import { imText, imTexts, parseImLocale, renderImMessage } from "./im-texts.js";
 
 const CJK = /[㐀-鿿、-〿！（），：；？]/u;
 /** 英文里故意留的中文：切到中文的按钮、告诉人可以填 zh（中文） */
-const CHINESE_ON_PURPOSE = new Set(["im.button.otherLanguage", "im.lang.invalid"]);
+const CHINESE_ON_PURPOSE = new Set([
+  "im.button.otherLanguage",
+  "im.button.langTraditional",
+  "im.button.langSimplified",
+  "im.lang.invalid",
+]);
 
 function placeholders(text: string): string[] {
   return [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]!).sort();
 }
 
 describe("IM 文案目录", () => {
+  it("每条都有繁体，占位符和简体一致，繁体里没有漏转的简体字", () => {
+    const source = readFileSync(
+      new URL("../../../../packages/protocol/src/simplified-chars.test-data.ts", import.meta.url),
+      "utf8",
+    );
+    const simplified = /SIMPLIFIED_ONLY_CHARS = "([^"]*)"/.exec(source)?.[1] ?? "";
+    expect(simplified.length).toBeGreaterThan(1000);
+    // 故意写简体的：切到简体中文的按钮、告诉人可以填 zh（简体中文）
+    const SIMPLIFIED_ON_PURPOSE = new Set([
+      "im.button.langSimplified",
+      "im.lang.invalid",
+      "im.lang.current",
+    ]);
+    for (const [key, entry] of Object.entries(imTexts) as Array<[string, ServerTextEntry]>) {
+      expect(entry.zhTw?.trim(), key).toBeTruthy();
+      expect(placeholders(entry.zhTw!), key).toEqual(placeholders(entry.zh));
+      if (SIMPLIFIED_ON_PURPOSE.has(key)) continue;
+      const leaked = [...new Set([...entry.zhTw!].filter((char) => simplified.includes(char)))];
+      expect(leaked.join(""), key).toBe("");
+    }
+  });
+
+  it("zh-TW 渲染繁体，/lang 认得繁体写法；产品名是 Uppeta Teams", () => {
+    expect(imText("zh-TW", "im.task.title", { agents: "codex" })).toBe("已派給 codex");
+    expect(parseImLocale("zh-TW")).toBe("zh-TW");
+    expect(parseImLocale("繁體中文")).toBe("zh-TW");
+    expect(parseImLocale("zh")).toBe("zh-CN");
+    for (const entry of Object.values(imTexts) as ServerTextEntry[]) {
+      for (const text of [entry.zh, entry.zhTw ?? "", ...englishForms(entry)]) {
+        expect(text).not.toMatch(/SuperHive|蜂巢|\bHive\b/);
+      }
+    }
+  });
+
   it("每条都有中英文，两边占位符一致，英文里不夹中文", () => {
     for (const [key, entry] of Object.entries(imTexts) as Array<[string, ServerTextEntry]>) {
       expect(entry.zh.trim(), key).not.toBe("");

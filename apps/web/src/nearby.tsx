@@ -246,7 +246,7 @@ function usePeerSearch(peers: readonly NearbyPeer[]) {
       value={query}
       prefix={<Icon name="search" size={14} />}
       placeholder={t("按名字或 IP 找")}
-      aria-label={t("按名字或 IP 找附近的 SuperHive")}
+      aria-label={t("按名字或 IP 找附近的 Uppeta Teams")}
       onChange={(event) => setQuery(event.target.value)}
       onClear={() => setQuery("")}
       onKeyDown={(event) => {
@@ -961,7 +961,7 @@ function NearbyPanel({
     <NearbyEmpty
       icon="alert"
       title={t("只能在这台电脑上用")}
-      text={t("这台 Hive 只听本机地址，附近的电脑连不上。")}
+      text={t("这台 Uppeta Teams 只听本机地址，附近的电脑连不上。")}
     />
   ) : browse.loadError && peers.length === 0 ? (
     <NearbyEmpty icon="alert" tone="danger" title={t("没能找附近的人")} text={browse.loadError}>
@@ -983,7 +983,7 @@ function NearbyPanel({
     <NearbyEmpty
       icon="devices"
       busy
-      title={t("正在找附近的 SuperHive…")}
+      title={t("正在找附近的 Uppeta Teams…")}
       text={t("会挨个问一遍这个网段和找到过同事的网段，一般十几秒，网段多时要久一点。")}
     />
   ) : (
@@ -1051,7 +1051,7 @@ function NearbyPanel({
               <Icon name="alert" size={14} />
               <span>
                 {t(
-                  "组播用不了：{0}。Mac 上请在「系统设置 → 隐私与安全性 → 本地网络」里允许 SuperHive，打开以后点刷新再试。",
+                  "组播用不了：{0}。Mac 上请在「系统设置 → 隐私与安全性 → 本地网络」里允许 Uppeta Teams，打开以后点刷新再试。",
                   { 0: state.error ?? t("原因未知") },
                 )}
               </span>
@@ -1431,7 +1431,7 @@ export function NearbySettingsGroup({
           <h4>{t("附近的人")}</h4>
           <p>
             {t(
-              "同一个网络里的 SuperHive 能看到这台电脑，可以把邀请直接发过来，不用复制链接。只广播名字和版本，不广播房间和成员。",
+              "同一个网络里的 Uppeta Teams 能看到这台电脑，可以把邀请直接发过来，不用复制链接。只广播名字和版本，不广播房间和成员。",
             )}
           </p>
         </div>
@@ -1443,7 +1443,7 @@ export function NearbySettingsGroup({
         />
       ) : loopback ? (
         <p className="settings-note">
-          {t("这台 Hive 只听本机地址（127.0.0.1），附近的电脑连不上，所以不广播。")}
+          {t("这台 Uppeta Teams 只听本机地址（127.0.0.1），附近的电脑连不上，所以不广播。")}
         </p>
       ) : null}
       <div className="settings-inline-row">
@@ -1477,7 +1477,9 @@ export function NearbySettingsGroup({
           <small>
             {state?.user
               ? t("附近的人在名单里看到的是你的名字 {0}，旁边标着这个电脑名", { 0: state.user })
-              : t("附近的人在名单里看到的名字，进 Hive 以后换成你的名字，这个电脑名标在旁边")}
+              : t(
+                  "附近的人在名单里看到的名字，进 Uppeta Teams 以后换成你的名字，这个电脑名标在旁边",
+                )}
           </small>
         </span>
         <span className="nearby-name-field">
@@ -1529,7 +1531,9 @@ export function NearbySettingsGroup({
       {state && state.blocked.length > 0 && (
         <div className="settings-inline-row">
           <span>
-            <strong>{t("不再接收邀请和申请的 Hive：{0} 台", { 0: state.blocked.length })}</strong>
+            <strong>
+              {t("不再接收邀请和申请的 Uppeta Teams：{0} 台", { 0: state.blocked.length })}
+            </strong>
             <small>
               {state.blocked.map((item) => `${item.name}（${item.address}）`).join(t("、"))}
             </small>
@@ -1541,7 +1545,7 @@ export function NearbySettingsGroup({
       )}
       <p className="settings-note">
         {t(
-          "只在同一个网段里有效。Mac 第一次用时会问「允许查找本地网络上的设备」，点了不允许的话，到「系统设置 → 隐私与安全性 → 本地网络」里打开 SuperHive。",
+          "只在同一个网段里有效。Mac 第一次用时会问「允许查找本地网络上的设备」，点了不允许的话，到「系统设置 → 隐私与安全性 → 本地网络」里打开 Uppeta Teams。",
         )}
       </p>
       {error && <p className="settings-note error">{error}</p>}
@@ -2084,7 +2088,7 @@ export function NearbyKnockSection({
       browse={browse}
       base={base}
       token={authToken}
-      title={t("附近的 SuperHive")}
+      title={t("附近的 Uppeta Teams")}
       hint={t("向对方申请加入，对方核对配对码、选好房间批准以后直接进去。")}
       nothing={t(
         "对方要开着「让附近的人看到我」和「允许别人申请加入」（默认都开着）。不在同一网段的同事找不到时，点下面的「按地址添加」，填对方面板里的「我的地址」；加过一个，他那个网段的其他人也会出现。也可以请对方发邀请链接。",

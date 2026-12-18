@@ -552,7 +552,7 @@ export function isLoopbackHost(host: string): boolean {
 
 /** 电脑名：Mac 上是「系统设置 → 通用 → 关于本机」里的名字（scutil），不是 xxx.local 主机名 */
 export async function computerName(): Promise<string> {
-  const fallback = cleanNearbyName(hostname()) ?? "SuperHive";
+  const fallback = cleanNearbyName(hostname()) ?? "Uppeta Teams";
   if (process.platform !== "darwin") return fallback;
   return new Promise((resolve) => {
     execFile(
@@ -1480,7 +1480,7 @@ export class NearbyService {
     };
     // 新生成的 ID、换成了新默认的老文件：都马上写回去
     if (!loaded.id || !loaded.v) this.save();
-    this.defaultName = cleanNearbyName(hostname()) ?? "SuperHive";
+    this.defaultName = cleanNearbyName(hostname()) ?? "Uppeta Teams";
   }
 
   get id(): string {

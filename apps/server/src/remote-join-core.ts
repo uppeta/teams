@@ -231,7 +231,7 @@ export function parseJoinLink(input: string): JoinLink | undefined {
 /** 用房主登录链接登录时报给对方的设备名：和对方网页自己登录时一样是「系统 · 程序」 */
 export function clientDeviceName(platform: NodeJS.Platform): string {
   const os = platform === "darwin" ? "Mac" : platform === "win32" ? "Windows" : "Linux";
-  return `${os} · SuperHive`;
+  return `${os} · Uppeta Teams`;
 }
 
 /** 名字合不合对方的规则（前后空白不算） */
@@ -548,7 +548,7 @@ async function ownerLogin(
   const result = await call(deps, `${origin}/api/owner-login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ticket, deviceName: deps.deviceName ?? "SuperHive" }),
+    body: JSON.stringify({ ticket, deviceName: deps.deviceName ?? "Uppeta Teams" }),
   });
   if (failed(result)) return { status: "failed", ...failureError(result) };
   const { status, body } = result;

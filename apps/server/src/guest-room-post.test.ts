@@ -256,7 +256,7 @@ describe("hive_room_post 发到别的 Hive 上的房间", () => {
 
     const nowhere = await post(client, { room: "完全没有", content: "@worker x" });
     expect(nowhere.isError).toBe(true);
-    expect(nowhere.content[0]!.text).toContain("别的 Hive 上房主加入的房间");
+    expect(nowhere.content[0]!.text).toContain("别的 Uppeta Teams 上房主加入的房间");
     expect(nowhere.content[0]!.text).toContain(`${host}#design（设计评审）`);
   });
 

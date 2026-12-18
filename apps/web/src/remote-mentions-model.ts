@@ -94,7 +94,7 @@ export function hiveAllLinked(hive: readonly GuestServer[]): boolean {
 
 /** 标题、开关上写的 Hive 名字：没起过名字的都叫 SuperHive（默认名），几台放在一起分不清，就写地址 */
 export function hiveLabel(name: string | undefined, host: string): string {
-  return name && name !== "SuperHive" ? name : host;
+  return name && name !== "SuperHive" && name !== "Uppeta Teams" ? name : host;
 }
 
 /** guest-rooms.changed 带来的一台换进列表（按编号认，没有编号的按地址；新的一台加在最后） */

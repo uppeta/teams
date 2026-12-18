@@ -51,7 +51,7 @@ export function KeepAwakeSettingsGroup({ local }: { local: LocalAgentsState }) {
       <div className="settings-group">
         <p className="settings-note">
           {t(
-            "只有在运行 Hive Server 的这台电脑上打开网页，或用扫码、飞书登录的房主设备，才能查看这些设置。",
+            "只有在运行 Uppeta Teams Server 的这台电脑上打开网页，或用扫码、飞书登录的房主设备，才能查看这些设置。",
           )}
         </p>
       </div>
@@ -106,7 +106,7 @@ export function KeepAwakeSettingsGroup({ local }: { local: LocalAgentsState }) {
       </p>
       <p className="settings-note">
         {t(
-          "合上笔记本盖子、手动睡眠仍会睡眠（接着电源和外接显示器时合盖除外）；Hive 重启升级的几秒里不保证。",
+          "合上笔记本盖子、手动睡眠仍会睡眠（接着电源和外接显示器时合盖除外）；Uppeta Teams 重启升级的几秒里不保证。",
         )}
       </p>
       {error && <p className="settings-note error">{error}</p>}
@@ -272,10 +272,10 @@ export function LanAccessGroup({
           <p>
             {firewall.status === "blocked"
               ? t(
-                  "Windows 防火墙还没放行 SuperHive（弹窗时可能点了取消），手机和其他电脑暂时连不上；只在这台电脑上用可以不管。要放行，到「Windows 安全中心 → 防火墙和网络保护 → 允许应用通过防火墙」里勾上这个程序：",
+                  "Windows 防火墙还没放行 Uppeta Teams（弹窗时可能点了取消），手机和其他电脑暂时连不上；只在这台电脑上用可以不管。要放行，到「Windows 安全中心 → 防火墙和网络保护 → 允许应用通过防火墙」里勾上这个程序：",
                 )
               : t(
-                  "Windows 防火墙还没放行 SuperHive，手机和其他电脑可能连不上；只在这台电脑上用可以不管。要放行，到「Windows 安全中心 → 防火墙和网络保护 → 允许应用通过防火墙」里添加这个程序：",
+                  "Windows 防火墙还没放行 Uppeta Teams，手机和其他电脑可能连不上；只在这台电脑上用可以不管。要放行，到「Windows 安全中心 → 防火墙和网络保护 → 允许应用通过防火墙」里添加这个程序：",
                 )}
           </p>
           <code>{firewall.program}</code>

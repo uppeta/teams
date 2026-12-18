@@ -322,7 +322,7 @@ export function RoomSidebar({
         <Tooltip
           content={
             connectionState === "online"
-              ? t("Hive 已在线")
+              ? t("Uppeta Teams 已在线")
               : connectionState === "connecting"
                 ? t("正在连接")
                 : t("连接已中断")
@@ -332,7 +332,7 @@ export function RoomSidebar({
             <span aria-hidden="true" />
             <span className="connection-label">
               {connectionState === "online"
-                ? t("Hive 已在线")
+                ? t("Uppeta Teams 已在线")
                 : connectionState === "connecting"
                   ? t("正在连接")
                   : t("连接已中断")}

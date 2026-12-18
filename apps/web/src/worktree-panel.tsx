@@ -303,7 +303,7 @@ export function WorktreePanel({
         {loading && <p role="status">{t("正在核对任务目录…")}</p>}
         {!loading && rows.length === 0 && !error && (
           <p className="worktree-empty">
-            {t("还没有 Hive 登记的任务目录。手工建立的目录不会被接管或删除。")}
+            {t("还没有 Uppeta Teams 登记的任务目录。手工建立的目录不会被接管或删除。")}
           </p>
         )}
         <div className="worktree-rows">

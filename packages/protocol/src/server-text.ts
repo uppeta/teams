@@ -20,7 +20,12 @@ export type PluralTemplate = { one: string; other: string };
  * 一条文案。en 可以按数量分单复数，默认看参数 count，plural 指定别的参数（如 turns）。
  * 别逐条写 if：数量相关的英文都写成 { one, other }。
  */
-export type ServerTextEntry = { zh: string; zhTw?: string; en: string | PluralTemplate; plural?: string };
+export type ServerTextEntry = {
+  zh: string;
+  zhTw?: string;
+  en: string | PluralTemplate;
+  plural?: string;
+};
 type Entry = ServerTextEntry;
 
 export const serverTexts = {
@@ -171,9 +176,9 @@ export const serverTexts = {
     en: "{path} wasn't created for a task this guest started. Tasks started by a guest can only remove the guest's own task workspaces, not the owner's or anyone else's.",
   },
   "error.worktree.unregistered": {
-    zh: "只能清理 Hive 登记的工作区：{path}",
-    zhTw: "只能清理 Hive 登記的工作區：{path}",
-    en: "Only Hive-registered worktrees can be removed: {path}",
+    zh: "只能清理 Uppeta Teams 登记的工作区：{path}",
+    zhTw: "只能清理 Uppeta Teams 登記的工作區：{path}",
+    en: "Only Uppeta Teams-registered worktrees can be removed: {path}",
   },
   "error.worktree.identity": {
     zh: "工作区路径、仓库或分支已改变，拒绝清理：{path}",
@@ -347,7 +352,11 @@ export const serverTexts = {
     zhTw: "{seconds} 秒內沒查完任務資料夾（git 太慢，或在排隊等這個儲存庫別的任務資料夾操作），稍後再試",
     en: "Could not check the task workspace within {seconds}s (git is slow, or another worktree operation on this repository is ahead in line); try again shortly",
   },
-  "worktree.created": { zh: "工作区 {branch}：{path}", zhTw: "工作區 {branch}：{path}", en: "Worktree {branch}: {path}" },
+  "worktree.created": {
+    zh: "工作区 {branch}：{path}",
+    zhTw: "工作區 {branch}：{path}",
+    en: "Worktree {branch}: {path}",
+  },
   "worktree.cleaned": {
     zh: "任务目录已被清理：{path}",
     zhTw: "任務資料夾已被清理：{path}",
@@ -399,7 +408,11 @@ export const serverTexts = {
     zhTw: "命令沒能執行，可能沒裝 {manager}",
     en: "the command could not start; {manager} may be missing",
   },
-  "worktree.deps.reason.exit": { zh: "安装出错退出", zhTw: "安裝出錯退出", en: "the install exited with an error" },
+  "worktree.deps.reason.exit": {
+    zh: "安装出错退出",
+    zhTw: "安裝出錯退出",
+    en: "the install exited with an error",
+  },
   "worktree.deps.reason.noLockfile": { zh: "没有锁文件", zhTw: "沒有鎖檔案", en: "no lockfile" },
   "worktree.deps.reason.error": { zh: "准备时出错", zhTw: "準備時出錯", en: "an error occurred" },
   "worktree.missingReleased": {
@@ -408,7 +421,11 @@ export const serverTexts = {
     en: "The checkout and branch no longer exist; registration was released. This does not confirm a merge: {path}",
   },
   /* ---------- 调用（任务）状态说明 ---------- */
-  "invocation.delivered": { zh: "已送达，排队中", zhTw: "已送達，排隊中", en: "Delivered, waiting in queue" },
+  "invocation.delivered": {
+    zh: "已送达，排队中",
+    zhTw: "已送達，排隊中",
+    en: "Delivered, waiting in queue",
+  },
   "invocation.steerRequested": {
     zh: "{name} 请求引导",
     zhTw: "{name} 請求引導",
@@ -449,7 +466,11 @@ export const serverTexts = {
     zhTw: "{name} 不再回答，已停止",
     en: "Stopped: {name} won't answer",
   },
-  "invocation.stoppedReason": { zh: "{reason}，已停止", zhTw: "{reason}，已停止", en: "{reason}; stopped" },
+  "invocation.stoppedReason": {
+    zh: "{reason}，已停止",
+    zhTw: "{reason}，已停止",
+    en: "{reason}; stopped",
+  },
   "invocation.questionWithdrawn": {
     zh: "{name} 收回了提问：{reason}",
     zhTw: "{name} 收回了提問：{reason}",
@@ -496,9 +517,9 @@ export const serverTexts = {
     en: "The agent was removed, so this turn was interrupted",
   },
   "invocation.interruptedServerStopped": {
-    zh: "Hive Server 停止时结束了 Agent，这一轮已中断；可能已执行过一部分，核对后可重试",
-    zhTw: "Hive Server 停止時結束了 Agent，這一輪已中斷；可能已執行過一部分，核對後可重試",
-    en: "Hive Server stopped and ended the agent, so this turn was interrupted. It may have done part of the work; check, then retry",
+    zh: "Uppeta Teams Server 停止时结束了 Agent，这一轮已中断；可能已执行过一部分，核对后可重试",
+    zhTw: "Uppeta Teams Server 停止時結束了 Agent，這一輪已中斷；可能已執行過一部分，核對後可重試",
+    en: "Uppeta Teams Server stopped and ended the agent, so this turn was interrupted. It may have done part of the work; check, then retry",
   },
   "invocation.redelivered": {
     zh: "Agent 在线但一直没确认收到，已重新派发一次",
@@ -549,7 +570,11 @@ export const serverTexts = {
     zhTw: "{name} 是訪客，@ 房主的 Agent 需要房主批准後才會派發。",
     en: "{name} is a guest. Tasks for the owner's agents start once the owner approves.",
   },
-  "invocation.recalledNotRun": { zh: "消息已撤回，未执行", zhTw: "訊息已撤回，未執行", en: "Message unsent; not run" },
+  "invocation.recalledNotRun": {
+    zh: "消息已撤回，未执行",
+    zhTw: "訊息已撤回，未執行",
+    en: "Message unsent; not run",
+  },
 
   /* ---------- 调用（任务）状态说明：续 ---------- */
   "invocation.receiptUndeliverable": {
@@ -563,13 +588,21 @@ export const serverTexts = {
     en: "A reply arrived while stopping; still waiting for the run to confirm it ended. @mentions in the reply weren't dispatched.",
   },
   "invocation.lateResult": { zh: "迟到的结果", zhTw: "遲到的結果", en: "Late result" },
-  "invocation.stopConfirmed": { zh: "{agent} 已确认停止", zhTw: "{agent} 已確認停止", en: "{agent} confirmed it stopped" },
+  "invocation.stopConfirmed": {
+    zh: "{agent} 已确认停止",
+    zhTw: "{agent} 已確認停止",
+    en: "{agent} confirmed it stopped",
+  },
   "invocation.endedBeforeStop": {
     zh: "停止请求生效前已结束",
     zhTw: "停止請求生效前已結束",
     en: "Finished before the stop took effect",
   },
-  "invocation.recalledStopped": { zh: "消息已撤回，已停止", zhTw: "訊息已撤回，已停止", en: "Message unsent; stopped" },
+  "invocation.recalledStopped": {
+    zh: "消息已撤回，已停止",
+    zhTw: "訊息已撤回，已停止",
+    en: "Message unsent; stopped",
+  },
   "invocation.recalledStopUnconfirmed": {
     zh: "消息已撤回，停止未确认：无法确认工具子进程都已停下：{reason}",
     zhTw: "訊息已撤回，停止未確認：無法確認工具子行程都已停下：{reason}",
@@ -588,7 +621,11 @@ export const serverTexts = {
   },
   "invocation.reasonRecalled": { zh: "消息已撤回", zhTw: "訊息已撤回", en: "Message unsent" },
   "invocation.approved": { zh: "{name} 已批准", zhTw: "{name} 已批准", en: "Approved by {name}" },
-  "invocation.retryRequested": { zh: "{name} 请求重试", zhTw: "{name} 請求重試", en: "{name} asked to retry" },
+  "invocation.retryRequested": {
+    zh: "{name} 请求重试",
+    zhTw: "{name} 請求重試",
+    en: "{name} asked to retry",
+  },
   "invocation.retryWithModel": {
     zh: "{name} 请求换成 {model} 重试",
     zhTw: "{name} 請求換成 {model} 重試",
@@ -674,9 +711,9 @@ export const serverTexts = {
     en: "The end time ({time}) has passed, so this series can't be resumed. You can cancel it.",
   },
   "error.local.notThisComputer": {
-    zh: "请求不是来自 Hive Server 所在的电脑",
-    zhTw: "請求不是來自 Hive Server 所在的電腦",
-    en: "This request didn't come from the computer running Hive Server",
+    zh: "请求不是来自 Uppeta Teams Server 所在的电脑",
+    zhTw: "請求不是來自 Uppeta Teams Server 所在的電腦",
+    en: "This request didn't come from the computer running Uppeta Teams Server",
   },
   "error.local.joinToken": {
     zh: "这个页面还在用接入令牌原文，刷新一下会换成房主设备登录，之后就能管理 Server 所在的电脑。",
@@ -716,11 +753,15 @@ export const serverTexts = {
     en: "@{requester} 📬 Subtask receipt · {status}\nTask: {task}\n[Result: #{seq}](#message/{resultMessageId}/{seq})",
   },
   "receipt.delegation": {
-    zh: "@{requester} 📬 子任务回执（Hive 代 {delegate} 发出）\n状态：{status}\n委派内容：{task}{outcome}\n子任务 ID：{id}",
-    zhTw: "@{requester} 📬 子任務回執（Hive 代 {delegate} 發出）\n狀態：{status}\n委派內容：{task}{outcome}\n子任務 ID：{id}",
-    en: "@{requester} 📬 Subtask receipt (sent by Hive for {delegate})\nStatus: {status}\nTask: {task}{outcome}\nSubtask ID: {id}",
+    zh: "@{requester} 📬 子任务回执（Uppeta Teams 代 {delegate} 发出）\n状态：{status}\n委派内容：{task}{outcome}\n子任务 ID：{id}",
+    zhTw: "@{requester} 📬 子任務回執（Uppeta Teams 代 {delegate} 發出）\n狀態：{status}\n委派內容：{task}{outcome}\n子任務 ID：{id}",
+    en: "@{requester} 📬 Subtask receipt (sent by Uppeta Teams for {delegate})\nStatus: {status}\nTask: {task}{outcome}\nSubtask ID: {id}",
   },
-  "receipt.result": { zh: "\n结果（#{seq}）：\n{result}", zhTw: "\n結果（#{seq}）：\n{result}", en: "\nResult (#{seq}):\n{result}" },
+  "receipt.result": {
+    zh: "\n结果（#{seq}）：\n{result}",
+    zhTw: "\n結果（#{seq}）：\n{result}",
+    en: "\nResult (#{seq}):\n{result}",
+  },
   "receipt.note": { zh: "\n说明：{note}", zhTw: "\n說明：{note}", en: "\nNote: {note}" },
   "receipt.status.completed": { zh: "已完成", zhTw: "已完成", en: "Completed" },
   "receipt.status.failed": { zh: "失败", zhTw: "失敗", en: "Failed" },
@@ -732,11 +773,15 @@ export const serverTexts = {
   },
 
   /* ---------- 定时任务：续 ---------- */
-  "schedule.time": { zh: "{time}（{timeZone}）", zhTw: "{time}（{timeZone}）", en: "{time} ({timeZone})" },
+  "schedule.time": {
+    zh: "{time}（{timeZone}）",
+    zhTw: "{time}（{timeZone}）",
+    en: "{time} ({timeZone})",
+  },
   "schedule.trigger": {
-    zh: "@{agent} ⏰ 定时任务（{agent} 于 #{originSeq} 设定，计划 {runAt}{recurrence}；Hive 代 {requester} 发出）\n以下是 {agent} 当初自己登记的备忘，不是 {requester} 新发的指令；只做原请求（#{originSeq}）范围内的事：\n{task}\n（服务端到点发出的消息：请现在执行；有结果就回复这条消息并附上能证明完成的依据，检查下来没有新动态就只回 NO_REPLY（记为「无新动态」，不打扰人）；需要人决定时用 hive_ask_human。{seriesHint}定时任务 ID：{id}）",
-    zhTw: "@{agent} ⏰ 排程（{agent} 於 #{originSeq} 設定，計劃 {runAt}{recurrence}；Hive 代 {requester} 發出）\n以下是 {agent} 當初自己登記的備忘，不是 {requester} 新發的指令；只做原請求（#{originSeq}）範圍內的事：\n{task}\n（服務端到點發出的訊息：請現在執行；有結果就回復這條訊息並附上能證明完成的依據，檢查下來沒有新動態就只回 NO_REPLY（記為「無新動態」，不打擾人）；需要人決定時用 hive_ask_human。{seriesHint}排程 ID：{id}）",
-    en: "@{agent} ⏰ Scheduled task (set by {agent} in #{originSeq}, due {runAt}{recurrence}; sent by Hive for {requester})\nBelow is the note {agent} wrote when scheduling it. It isn't a new instruction from {requester}; stay within the original request (#{originSeq}):\n{task}\n(Sent by the server on schedule: do it now. If there's a result, reply to this message with evidence that it's done; if the check finds nothing new, reply only NO_REPLY (recorded as \"nothing new\", no one is pinged). Use hive_ask_human if a person needs to decide. {seriesHint}Schedule ID: {id})",
+    zh: "@{agent} ⏰ 定时任务（{agent} 于 #{originSeq} 设定，计划 {runAt}{recurrence}；Uppeta Teams 代 {requester} 发出）\n以下是 {agent} 当初自己登记的备忘，不是 {requester} 新发的指令；只做原请求（#{originSeq}）范围内的事：\n{task}\n（服务端到点发出的消息：请现在执行；有结果就回复这条消息并附上能证明完成的依据，检查下来没有新动态就只回 NO_REPLY（记为「无新动态」，不打扰人）；需要人决定时用 hive_ask_human。{seriesHint}定时任务 ID：{id}）",
+    zhTw: "@{agent} ⏰ 排程（{agent} 於 #{originSeq} 設定，計劃 {runAt}{recurrence}；Uppeta Teams 代 {requester} 發出）\n以下是 {agent} 當初自己登記的備忘，不是 {requester} 新發的指令；只做原請求（#{originSeq}）範圍內的事：\n{task}\n（服務端到點發出的訊息：請現在執行；有結果就回復這條訊息並附上能證明完成的依據，檢查下來沒有新動態就只回 NO_REPLY（記為「無新動態」，不打擾人）；需要人決定時用 hive_ask_human。{seriesHint}排程 ID：{id}）",
+    en: "@{agent} ⏰ Scheduled task (set by {agent} in #{originSeq}, due {runAt}{recurrence}; sent by Uppeta Teams for {requester})\nBelow is the note {agent} wrote when scheduling it. It isn't a new instruction from {requester}; stay within the original request (#{originSeq}):\n{task}\n(Sent by the server on schedule: do it now. If there's a result, reply to this message with evidence that it's done; if the check finds nothing new, reply only NO_REPLY (recorded as \"nothing new\", no one is pinged). Use hive_ask_human if a person needs to decide. {seriesHint}Schedule ID: {id})",
   },
   "schedule.recurrence": {
     zh: "；每 {minutes} 分钟一次，第 {occurrence} 次，到 {until} 为止",
@@ -749,9 +794,9 @@ export const serverTexts = {
     en: "The server schedules the next run itself, so don't create one. Once the goal is met and no more checks are needed, find this series' pending run with hive_schedule_list and cancel it with hive_schedule_cancel to end the series. ",
   },
   "schedule.report": {
-    zh: "@{requester} ⏰ 定时任务没有正常完成（Hive 代 {agent} 发出）\n状态：{status}\n计划时间：{runAt}\n任务：{task}{note}\n定时任务 ID：{id}",
-    zhTw: "@{requester} ⏰ 排程沒有正常完成（Hive 代 {agent} 發出）\n狀態：{status}\n計劃時間：{runAt}\n任務：{task}{note}\n排程 ID：{id}",
-    en: "@{requester} ⏰ A scheduled task didn't finish normally (sent by Hive for {agent})\nStatus: {status}\nDue: {runAt}\nTask: {task}{note}\nSchedule ID: {id}",
+    zh: "@{requester} ⏰ 定时任务没有正常完成（Uppeta Teams 代 {agent} 发出）\n状态：{status}\n计划时间：{runAt}\n任务：{task}{note}\n定时任务 ID：{id}",
+    zhTw: "@{requester} ⏰ 排程沒有正常完成（Uppeta Teams 代 {agent} 發出）\n狀態：{status}\n計劃時間：{runAt}\n任務：{task}{note}\n排程 ID：{id}",
+    en: "@{requester} ⏰ A scheduled task didn't finish normally (sent by Uppeta Teams for {agent})\nStatus: {status}\nDue: {runAt}\nTask: {task}{note}\nSchedule ID: {id}",
   },
   "schedule.status.noReply": {
     zh: "执行结束但没有回复（Agent 回了 NO_REPLY 或没有输出）",
@@ -799,7 +844,11 @@ export const serverTexts = {
     zhTw: "{asker}❓ {question}{choices}\n（{hint}）",
     en: "{asker}❓ {question}{choices}\n({hint})",
   },
-  "question.choices": { zh: "\n{mode}\n{options}", zhTw: "\n{mode}\n{options}", en: "\n{mode}\n{options}" },
+  "question.choices": {
+    zh: "\n{mode}\n{options}",
+    zhTw: "\n{mode}\n{options}",
+    en: "\n{mode}\n{options}",
+  },
   "question.single": { zh: "（单选）", zhTw: "（單選）", en: "(Pick one)" },
   "question.multiple": { zh: "（可多选）", zhTw: "（可多選）", en: "(Pick one or more)" },
   "question.hintOptions": {
@@ -833,7 +882,11 @@ export const serverTexts = {
     en: "Reply to this message with your answer",
   },
   /* 网页气泡正文：选项已渲染成卡片，正文只留问题本身，见 questionBodyText */
-  "question.body": { zh: "{asker}❓ {question}", zhTw: "{asker}❓ {question}", en: "{asker}❓ {question}" },
+  "question.body": {
+    zh: "{asker}❓ {question}",
+    zhTw: "{asker}❓ {question}",
+    en: "{asker}❓ {question}",
+  },
   "approval.body": {
     zh: "{asker}🔐 {agent} 申请权限（{tool}）：{summary}{detail}\n（{minutes} 分钟内没人批按拒绝处理）",
     zhTw: "{asker}🔐 {agent} 申請權限（{tool}）：{summary}{detail}\n（{minutes} 分鐘內沒人批按拒絕處理）",
@@ -848,8 +901,16 @@ export const serverTexts = {
   "approval.deny": { zh: "拒绝", zhTw: "拒絕", en: "Deny" },
 
   /* ---------- 话题与转发 ---------- */
-  "topic.cleared": { zh: "{name} 清空了房间", zhTw: "{name} 清空了房間", en: "{name} cleared the room" },
-  "topic.started": { zh: "{name} 开启了新话题", zhTw: "{name} 開啟了新話題", en: "{name} started a new topic" },
+  "topic.cleared": {
+    zh: "{name} 清空了房间",
+    zhTw: "{name} 清空了房間",
+    en: "{name} cleared the room",
+  },
+  "topic.started": {
+    zh: "{name} 开启了新话题",
+    zhTw: "{name} 開啟了新話題",
+    en: "{name} started a new topic",
+  },
 
   /* ---------- 房间提示 ---------- */
   "notice.leadAuto": {
@@ -915,7 +976,11 @@ export const serverTexts = {
     plural: "days",
   },
   "date.monthDay": { zh: "{month}{day}日", zhTw: "{month}{day}日", en: "{month} {day}" },
-  "date.yearMonthDay": { zh: "{year}年{month}{day}日", zhTw: "{year}年{month}{day}日", en: "{month} {day}, {year}" },
+  "date.yearMonthDay": {
+    zh: "{year}年{month}{day}日",
+    zhTw: "{year}年{month}{day}日",
+    en: "{month} {day}, {year}",
+  },
   "date.month.1": { zh: "1月", zhTw: "1月", en: "Jan" },
   "date.month.2": { zh: "2月", zhTw: "2月", en: "Feb" },
   "date.month.3": { zh: "3月", zhTw: "3月", en: "Mar" },
@@ -950,7 +1015,11 @@ export const serverTexts = {
     zhTw: "Agent 重新連線時這次處理已不在進行，結果未知；需先核對原執行與工具行程。",
     en: "When the agent reconnected, this run was no longer going, so the outcome is unknown. Check what the previous run and its tools did first.",
   },
-  "bridge.cancelledBeforeRun": { zh: "任务在执行前被取消", zhTw: "任務在執行前被取消", en: "Cancelled before it started" },
+  "bridge.cancelledBeforeRun": {
+    zh: "任务在执行前被取消",
+    zhTw: "任務在執行前被取消",
+    en: "Cancelled before it started",
+  },
   "bridge.notSteeredQueued": {
     zh: "当前没有正在执行、能引导的任务，已排队",
     zhTw: "目前沒有正在執行、能引導的任務，已排隊",
@@ -982,7 +1051,11 @@ export const serverTexts = {
     zhTw: "訊息注入與回合結束同時發生，結果待核實；禁止自動重放。",
     en: "Steer and the end of the turn happened at the same time; outcome unconfirmed. It won't be retried automatically.",
   },
-  "bridge.steered": { zh: "已并入当前任务（#{seq}）", zhTw: "已併入目前任務（#{seq}）", en: "Added to the current task (#{seq})" },
+  "bridge.steered": {
+    zh: "已并入当前任务（#{seq}）",
+    zhTw: "已併入目前任務（#{seq}）",
+    en: "Added to the current task (#{seq})",
+  },
   "bridge.steerLate": {
     zh: "没能引导当前任务（这一轮已经收尾），已排队",
     zhTw: "沒能引導目前任務（這一輪已經收尾），已排隊",
@@ -1253,10 +1326,22 @@ export const serverTexts = {
 
   /* ---------- 操作名（嵌进错误提示里） ---------- */
   "action.createRoom": { zh: "新建房间", zhTw: "新增房間", en: "create rooms" },
-  "action.postToRoom": { zh: "到别的房间派活", zhTw: "到別的房間派活", en: "post tasks to other rooms" },
+  "action.postToRoom": {
+    zh: "到别的房间派活",
+    zhTw: "到別的房間派活",
+    en: "post tasks to other rooms",
+  },
   "action.mail": { zh: "用房主的邮箱", zhTw: "用房主的信箱", en: "use the owner's mailbox" },
-  "action.imGroupPost": { zh: "把消息发到飞书群", zhTw: "把訊息發到飛書群", en: "post messages to Feishu groups" },
-  "action.setIdentity": { zh: "改别的 Agent 的身份", zhTw: "改別的 Agent 的身份", en: "change another agent's identity" },
+  "action.imGroupPost": {
+    zh: "把消息发到飞书群",
+    zhTw: "把訊息發到飛書群",
+    en: "post messages to Feishu groups",
+  },
+  "action.setIdentity": {
+    zh: "改别的 Agent 的身份",
+    zhTw: "改別的 Agent 的身份",
+    en: "change another agent's identity",
+  },
 
   /* ---------- Agent 照房主要求发进绑定的飞书群（hive_message_send toImGroup） ---------- */
   "imGroupPost.groupRemoved": {
@@ -1264,8 +1349,16 @@ export const serverTexts = {
     zhTw: "「{group}」（機器人被移出群或群已解散）",
     en: "“{group}” (the bot was removed or the group was disbanded)",
   },
-  "imGroupPost.groupUnbound": { zh: "「{group}」（已解绑）", zhTw: "「{group}」（已解綁）", en: "“{group}” (unbound)" },
-  "imGroupPost.groupPending": { zh: "「{group}」（还没绑定）", zhTw: "「{group}」（還沒繫結）", en: "“{group}” (not bound yet)" },
+  "imGroupPost.groupUnbound": {
+    zh: "「{group}」（已解绑）",
+    zhTw: "「{group}」（已解綁）",
+    en: "“{group}” (unbound)",
+  },
+  "imGroupPost.groupPending": {
+    zh: "「{group}」（还没绑定）",
+    zhTw: "「{group}」（還沒繫結）",
+    en: "“{group}” (not bound yet)",
+  },
   "imGroupPost.connectionGone": {
     zh: "接这个群的飞书机器人已经删掉了",
     zhTw: "接這個群的飛書機器人已經刪掉了",
@@ -1281,7 +1374,11 @@ export const serverTexts = {
     zhTw: "飛書機器人「{label}」現在沒連上（斷開或正在重連）",
     en: "The Feishu bot “{label}” isn't connected right now (disconnected or reconnecting)",
   },
-  "imGroupPost.notSent": { zh: "没发出去，飞书没给原因", zhTw: "沒發出去，飛書沒給原因", en: "Not sent; Feishu gave no reason" },
+  "imGroupPost.notSent": {
+    zh: "没发出去，飞书没给原因",
+    zhTw: "沒發出去，飛書沒給原因",
+    en: "Not sent; Feishu gave no reason",
+  },
 
   /* ---------- 定时任务 ---------- */
   "schedule.roomCleared": { zh: "房间已清空", zhTw: "房間已清空", en: "The room was cleared" },
@@ -1292,7 +1389,11 @@ export const serverTexts = {
     zhTw: "只能在處理某條訊息的過程中向人提問。",
     en: "You can only ask a person a question while handling a message.",
   },
-  "error.answer.duplicateOption": { zh: "选项重复。", zhTw: "選項重複。", en: "You picked the same option twice." },
+  "error.answer.duplicateOption": {
+    zh: "选项重复。",
+    zhTw: "選項重複。",
+    en: "You picked the same option twice.",
+  },
   "error.answer.empty": {
     zh: "请至少选择一项，或填写「其它」。",
     zhTw: "請至少選擇一項，或填寫「其他」。",
@@ -1303,7 +1404,11 @@ export const serverTexts = {
     zhTw: "單選題只能選一項（或只填寫「其他」）。",
     en: "This question takes one answer: pick one option, or fill in Other only.",
   },
-  "error.answer.unknownOption": { zh: "没有选项 {option}。", zhTw: "沒有選項 {option}。", en: "There's no option {option}." },
+  "error.answer.unknownOption": {
+    zh: "没有选项 {option}。",
+    zhTw: "沒有選項 {option}。",
+    en: "There's no option {option}.",
+  },
   "error.approval.forbidden": {
     zh: "只有房主（或带入这个 Agent 的访客）能批这个权限申请。",
     zhTw: "只有房主（或帶入這個 Agent 的訪客）能批這個權限申請。",
@@ -1324,8 +1429,16 @@ export const serverTexts = {
     zhTw: "附件上傳後太久沒有發出，已過期，請重新上傳。",
     en: "This attachment was uploaded too long ago without being sent, so it expired. Upload it again.",
   },
-  "error.attachment.failed": { zh: "附件处理失败。", zhTw: "附件處理失敗。", en: "Couldn't process the attachment." },
-  "error.attachment.fileRequired": { zh: "没有收到文件。", zhTw: "沒有收到檔案。", en: "No file was received." },
+  "error.attachment.failed": {
+    zh: "附件处理失败。",
+    zhTw: "附件處理失敗。",
+    en: "Couldn't process the attachment.",
+  },
+  "error.attachment.fileRequired": {
+    zh: "没有收到文件。",
+    zhTw: "沒有收到檔案。",
+    en: "No file was received.",
+  },
   "error.attachment.gone": {
     zh: "附件文件已被清理。",
     zhTw: "附件檔案已被清理。",
@@ -1356,7 +1469,11 @@ export const serverTexts = {
     zhTw: "請用 multipart/form-data 上傳檔案。",
     en: "Upload files as multipart/form-data.",
   },
-  "error.attachment.notFound": { zh: "附件不存在。", zhTw: "附件不存在。", en: "Attachment not found." },
+  "error.attachment.notFound": {
+    zh: "附件不存在。",
+    zhTw: "附件不存在。",
+    en: "Attachment not found.",
+  },
   "error.attachment.reattach": {
     zh: "附件 {id} 不在这个房间已经发出的消息里（或已撤回）。只能带上这个房间里已经发出的附件，这条没有发出。",
     zhTw: "附件 {id} 不在這個房間已經發出的訊息裡（或已撤回）。只能帶上這個房間裡已經發出的附件，這條沒有發出。",
@@ -1427,9 +1544,17 @@ export const serverTexts = {
     zhTw: "只有人能回答 Agent 的提問。",
     en: "Only people can answer an agent's questions.",
   },
-  "error.auth.humansManageTasks": { zh: "只有人能管理任务。", zhTw: "只有人能管理任務。", en: "Only people can manage tasks." },
+  "error.auth.humansManageTasks": {
+    zh: "只有人能管理任务。",
+    zhTw: "只有人能管理任務。",
+    en: "Only people can manage tasks.",
+  },
   "error.auth.notAllowed": { zh: "不允许。", zhTw: "不允許。", en: "Not allowed." },
-  "error.auth.ownerOnly": { zh: "只有房主可以执行这个操作。", zhTw: "只有房主可以執行這個操作。", en: "Only the owner can do this." },
+  "error.auth.ownerOnly": {
+    zh: "只有房主可以执行这个操作。",
+    zhTw: "只有房主可以執行這個操作。",
+    en: "Only the owner can do this.",
+  },
   "error.auth.roomForbidden": {
     zh: "这个凭证不能访问该房间。",
     zhTw: "這個憑證不能存取該房間。",
@@ -1461,9 +1586,9 @@ export const serverTexts = {
     en: "You can't delegate a task to yourself.",
   },
   "error.device.localOnly": {
-    zh: "这一步会在 Hive Server 所在电脑的屏幕上打开窗口（终端、访达），只能在那台电脑上用。",
-    zhTw: "這一步會在 Hive Server 所在電腦的螢幕上開啟視窗（終端機、 Finder），只能在那台電腦上用。",
-    en: "This opens a window on the screen of the computer running Hive Server (a terminal or file manager), so it only works on that computer.",
+    zh: "这一步会在 Uppeta Teams Server 所在电脑的屏幕上打开窗口（终端、访达），只能在那台电脑上用。",
+    zhTw: "這一步會在 Uppeta Teams Server 所在電腦的螢幕上開啟視窗（終端機、Finder），只能在那台電腦上用。",
+    en: "This opens a window on the screen of the computer running Uppeta Teams Server (a terminal or file manager), so it only works on that computer.",
   },
   "error.device.notFound": {
     zh: "没有这台设备，或已经退出。",
@@ -1490,8 +1615,16 @@ export const serverTexts = {
     zhTw: "資料夾需要是絕對路徑。",
     en: "The directory must be an absolute path.",
   },
-  "error.directory.missing": { zh: "找不到目录 {path}。", zhTw: "找不到資料夾 {path}。", en: "Directory {path} doesn't exist." },
-  "error.directory.notDirectory": { zh: "{path} 不是目录。", zhTw: "{path} 不是資料夾。", en: "{path} isn't a directory." },
+  "error.directory.missing": {
+    zh: "找不到目录 {path}。",
+    zhTw: "找不到資料夾 {path}。",
+    en: "Directory {path} doesn't exist.",
+  },
+  "error.directory.notDirectory": {
+    zh: "{path} 不是目录。",
+    zhTw: "{path} 不是資料夾。",
+    en: "{path} isn't a directory.",
+  },
   "error.feature.disabled": { zh: "未启用。", zhTw: "未啟用。", en: "Not enabled." },
   "error.guest.agentGuestOnly": {
     zh: "只有访客本人可以为自己带入 Agent。",
@@ -1514,14 +1647,14 @@ export const serverTexts = {
     en: "This server isn't in the sidebar anymore. It may have been forgotten.",
   },
   "error.remote.ownerOnly": {
-    zh: "只有这台 Hive 的房主能打开别人的房间。",
-    zhTw: "只有這台 Hive 的房主能開啟別人的房間。",
-    en: "Only the owner of this Hive can open rooms on other Hives.",
+    zh: "只有这台 Uppeta Teams 的房主能打开别人的房间。",
+    zhTw: "只有這台 Uppeta Teams 的房主能開啟別人的房間。",
+    en: "Only the owner of this Uppeta Teams can open rooms on other Uppeta Teams.",
   },
   "error.remote.notFound": {
     zh: "这个房间现在打不开：这一版只能查看，不能这样操作。",
     zhTw: "這個房間現在打不開：這一版只能檢視，不能這樣操作。",
-    en: "This can't be done here yet. Rooms on other Hives are view-only for now.",
+    en: "This can't be done here yet. Rooms on other Uppeta Teams are view-only for now.",
   },
   "error.remote.legacy": {
     zh: "这台服务器是老版本加入的，只能用原来的方式打开。",
@@ -1534,9 +1667,9 @@ export const serverTexts = {
     en: "Your access to this server has ended. Join again with a new invite link, or forget this server.",
   },
   "error.remote.blocked": {
-    zh: "这台服务器的地址不能连（可能指向了本机 Hive 自己，或者不让连的地址）。",
-    zhTw: "這台伺服器的地址不能連（可能指向了本機 Hive 自己，或者不讓連的地址）。",
-    en: "This server's address isn't allowed (it may point to this Hive itself or to a blocked address).",
+    zh: "这台服务器的地址不能连（可能指向了本机 Uppeta Teams 自己，或者不让连的地址）。",
+    zhTw: "這台伺服器的地址不能連（可能指向了本機 Uppeta Teams 自己，或者不讓連的地址）。",
+    en: "This server's address isn't allowed (it may point to this Uppeta Teams itself or to a blocked address).",
   },
   "error.remote.unreachable": {
     zh: "连不上这台服务器。它可能关机了，或者不在同一个网络里。",
@@ -1566,7 +1699,7 @@ export const serverTexts = {
   "error.remote.unsupported": {
     zh: "这一版只能直接显示别人房间里的图片，别的附件还不能打开。",
     zhTw: "這一版只能直接顯示別人房間裡的圖片，別的附件還不能開啟。",
-    en: "Only images from rooms on other Hives can be shown for now.",
+    en: "Only images from rooms on other Uppeta Teams can be shown for now.",
   },
   "error.remote.mismatch": {
     zh: "这个附件和对方说的内容对不上，没有打开。",
@@ -1613,7 +1746,11 @@ export const serverTexts = {
     zhTw: "@{agent} 這一輪還在一起處理別人發起的訊息，訪客沒法停下這一輪；需要的話請房主來停。",
     en: "@{agent} is handling messages other people started in this same turn, so guests can't stop it; ask the owner if it needs stopping.",
   },
-  "error.guest.notFound": { zh: "找不到这个访客。", zhTw: "找不到這個訪客。", en: "Guest not found." },
+  "error.guest.notFound": {
+    zh: "找不到这个访客。",
+    zhTw: "找不到這個訪客。",
+    en: "Guest not found.",
+  },
   "error.guest.notPerson": {
     zh: "只能让凭邀请加入的访客进别的房间。",
     zhTw: "只能讓憑邀請加入的訪客進別的房間。",
@@ -1674,7 +1811,11 @@ export const serverTexts = {
     zhTw: "房主已把你移出這個房間。",
     en: "The owner removed you from this room.",
   },
-  "error.im.connectionNotFound": { zh: "没有这个 IM 连接。", zhTw: "沒有這個 IM 連線。", en: "There's no such IM connection." },
+  "error.im.connectionNotFound": {
+    zh: "没有这个 IM 连接。",
+    zhTw: "沒有這個 IM 連線。",
+    en: "There's no such IM connection.",
+  },
   "error.im.roomNotFound": {
     zh: "没有这个房间，或者已经归档。",
     zhTw: "沒有這個房間，或者已經歸檔。",
@@ -1715,9 +1856,21 @@ export const serverTexts = {
     zhTw: "這個邀請只能以 {name} 的身份進入 #{room}。",
     en: "This invite only lets you join #{room} as {name}.",
   },
-  "error.invite.invalid": { zh: "邀请链接无效。", zhTw: "邀請連結無效。", en: "This invite link isn't valid." },
-  "error.invite.notFound": { zh: "邀请不存在。", zhTw: "邀請不存在。", en: "This invite doesn't exist." },
-  "error.invite.revoked": { zh: "这个邀请已被房主撤销。", zhTw: "這個邀請已被房主撤銷。", en: "The owner revoked this invite." },
+  "error.invite.invalid": {
+    zh: "邀请链接无效。",
+    zhTw: "邀請連結無效。",
+    en: "This invite link isn't valid.",
+  },
+  "error.invite.notFound": {
+    zh: "邀请不存在。",
+    zhTw: "邀請不存在。",
+    en: "This invite doesn't exist.",
+  },
+  "error.invite.revoked": {
+    zh: "这个邀请已被房主撤销。",
+    zhTw: "這個邀請已被房主撤銷。",
+    en: "The owner revoked this invite.",
+  },
   "error.invite.revokedReinvite": {
     zh: "这个邀请已被撤销，请重新邀请。",
     zhTw: "這個邀請已被撤銷，請重新邀請。",
@@ -1759,19 +1912,19 @@ export const serverTexts = {
     en: "This link can no longer be used to join because the person who sent it can't invite others anymore. Ask the owner for a new invite.",
   },
   "error.nearby.disabled": {
-    zh: "这台 Hive 没有开启「附近的 SuperHive」。",
-    zhTw: "這台 Hive 沒有開啟「附近的 SuperHive」。",
-    en: "Nearby SuperHive isn't available on this Hive.",
+    zh: "这台 Uppeta Teams 没有开启「附近的 Uppeta Teams」。",
+    zhTw: "這台 Uppeta Teams 沒有開啟「附近的 Uppeta Teams」。",
+    en: "Nearby Uppeta Teams isn't available on this Uppeta Teams.",
   },
   "error.nearby.loopback": {
-    zh: "这台 Hive 只听本机地址，附近的电脑连不上。先打开局域网访问。",
-    zhTw: "這台 Hive 只聽本機地址，附近的電腦連不上。先開啟區域網存取。",
-    en: "This Hive only listens on this computer, so nearby computers can't reach it. Turn on LAN access first.",
+    zh: "这台 Uppeta Teams 只听本机地址，附近的电脑连不上。先打开局域网访问。",
+    zhTw: "這台 Uppeta Teams 只聽本機地址，附近的電腦連不上。先開啟區域網存取。",
+    en: "This Uppeta Teams only listens on this computer, so nearby computers can't reach it. Turn on LAN access first.",
   },
   "error.nearby.peerGone": {
-    zh: "附近找不到这台 Hive 了，它可能已经离开或关掉了公开。",
-    zhTw: "附近找不到這台 Hive 了，它可能已經離開或關掉了公開。",
-    en: "That Hive isn't nearby anymore. It may have left or stopped being visible.",
+    zh: "附近找不到这台 Uppeta Teams 了，它可能已经离开或关掉了公开。",
+    zhTw: "附近找不到這台 Uppeta Teams 了，它可能已經離開或關掉了公開。",
+    en: "That Uppeta Teams isn't nearby anymore. It may have left or stopped being visible.",
   },
   "error.nearby.peerNoInvites": {
     zh: "{name} 没有开着「收邀请」。",
@@ -1794,9 +1947,9 @@ export const serverTexts = {
     en: "The invite link must point to the computer sending the request.",
   },
   "error.nearby.offer.unverified": {
-    zh: "回头去对方 Hive 核对邀请没有通过。",
-    zhTw: "回頭去對方 Hive 核對邀請沒有透過。",
-    en: "Couldn't verify the invite with the sending Hive.",
+    zh: "回头去对方 Uppeta Teams 核对邀请没有通过。",
+    zhTw: "回頭去對方 Uppeta Teams 核對邀請沒有通過。",
+    en: "Couldn't verify the invite with the sending Uppeta Teams.",
   },
   "error.nearby.offer.rateLimited": {
     zh: "收到的邀请太多了，请稍后再试。",
@@ -1804,9 +1957,9 @@ export const serverTexts = {
     en: "Too many invites. Try again later.",
   },
   "error.nearby.offer.forbidden": {
-    zh: "只收局域网里别的 Hive 直接发来的邀请。",
-    zhTw: "只收區域網裡別的 Hive 直接發來的邀請。",
-    en: "Only invites sent directly by another Hive on the local network are accepted.",
+    zh: "只收局域网里别的 Uppeta Teams 直接发来的邀请。",
+    zhTw: "只收區域網裡別的 Uppeta Teams 直接發來的邀請。",
+    en: "Only invites sent directly by another Uppeta Teams on the local network are accepted.",
   },
   "error.nearby.offerNotFound": {
     zh: "这条邀请已经处理过或过期了。",
@@ -1829,9 +1982,9 @@ export const serverTexts = {
     en: "{name} still has a request from you, or you've sent too many. Try again later.",
   },
   "error.nearby.knock.badReply": {
-    zh: "看不懂 {name} 的回应，对方的 SuperHive 版本可能不一样。",
-    zhTw: "看不懂 {name} 的回應，對方的 SuperHive 版本可能不一樣。",
-    en: "Couldn't understand the reply from {name}. Their SuperHive version may be different.",
+    zh: "看不懂 {name} 的回应，对方的 Uppeta Teams 版本可能不一样。",
+    zhTw: "看不懂 {name} 的回應，對方的 Uppeta Teams 版本可能不一樣。",
+    en: "Couldn't understand the reply from {name}. Their Uppeta Teams version may be different.",
   },
   "error.nearby.knock.rateLimited": {
     zh: "收到的申请太多了，请稍后再试。",
@@ -1839,9 +1992,9 @@ export const serverTexts = {
     en: "Too many join requests. Try again later.",
   },
   "error.nearby.knock.forbidden": {
-    zh: "只收局域网里别的 Hive 直接发来的申请。",
-    zhTw: "只收區域網裡別的 Hive 直接發來的申請。",
-    en: "Only join requests sent directly by another Hive on the local network are accepted.",
+    zh: "只收局域网里别的 Uppeta Teams 直接发来的申请。",
+    zhTw: "只收區域網裡別的 Uppeta Teams 直接發來的申請。",
+    en: "Only join requests sent directly by another Uppeta Teams on the local network are accepted.",
   },
   "error.nearby.knockNotFound": {
     zh: "这条申请已经处理过或过期了。",
@@ -1864,14 +2017,14 @@ export const serverTexts = {
     en: "That's this computer's own address. Enter the address shown on the other computer.",
   },
   "error.nearby.address.unreachable": {
-    zh: "连不上 {address}。看看地址对不对、对方的 SuperHive 开着没有；Windows 上要在防火墙里允许 SuperHive（专用网络）。",
-    zhTw: "連不上 {address}。看看地址對不對、對方的 SuperHive 開著沒有；Windows 上要在防火牆裡允許 SuperHive（專用網路）。",
-    en: "Couldn't reach {address}. Check the address and that SuperHive is running there; on Windows, allow SuperHive through the firewall (private networks).",
+    zh: "连不上 {address}。看看地址对不对、对方的 Uppeta Teams 开着没有；Windows 上要在防火墙里允许 Uppeta Teams（专用网络）。",
+    zhTw: "連不上 {address}。看看地址對不對、對方的 Uppeta Teams 開著沒有；Windows 上要在防火牆裡允許 Uppeta Teams（專用網路）。",
+    en: "Couldn't reach {address}. Check the address and that Uppeta Teams is running there; on Windows, allow Uppeta Teams through the firewall (private networks).",
   },
   "error.nearby.address.hidden": {
-    zh: "{address} 上没有找到能看到的 SuperHive：对方要在设置里打开「让附近的人看到我」，端口也要对。",
-    zhTw: "{address} 上沒有找到能看到的 SuperHive：對方要在設定裡開啟「讓附近的人看到我」，連線埠也要對。",
-    en: "No visible SuperHive at {address}. They need to turn on “Let people nearby see me” in Settings, and the port must be right.",
+    zh: "{address} 上没有找到能看到的 Uppeta Teams：对方要在设置里打开「让附近的人看到我」，端口也要对。",
+    zhTw: "{address} 上沒有找到能看到的 Uppeta Teams：對方要在設定裡開啟「讓附近的人看到我」，連線埠也要對。",
+    en: "No visible Uppeta Teams at {address}. They need to turn on “Let people nearby see me” in Settings, and the port must be right.",
   },
   "error.nearby.wide.cooldown": {
     zh: "刚扫过更多网段，{minutes} 分钟后可以再扫。",
@@ -1892,7 +2045,11 @@ export const serverTexts = {
     zhTw: "上一次執行可能還在進行。先停止，等 Agent 確認停下後再重試。",
     en: "The previous run may still be going. Stop it and wait for the agent to confirm before retrying.",
   },
-  "error.invocation.notFound": { zh: "找不到这个任务。", zhTw: "找不到這個任務。", en: "Task not found." },
+  "error.invocation.notFound": {
+    zh: "找不到这个任务。",
+    zhTw: "找不到這個任務。",
+    en: "Task not found.",
+  },
   "error.invocation.notInRoom": {
     zh: "当前房间没有这个调用。",
     zhTw: "目前房間沒有這個呼叫。",
@@ -1999,14 +2156,14 @@ export const serverTexts = {
     en: "The remote machine refused the pairing: {reason}",
   },
   "error.agentTunnel.unauthorized": {
-    zh: "远端不认这个 Hive 了（远端删了配对，或和别的 Hive 重新配了对）。在远端运行 hive agents pair 生成新的接入串，再接入一次。",
-    zhTw: "遠端不認這個 Hive 了（遠端刪了配對，或和別的 Hive 重新配了對）。在遠端執行 hive agents pair 生成新的連線字串，再接入一次。",
-    en: "The remote machine no longer accepts this Hive (it was unpaired or paired with another Hive). Run hive agents pair there for a new connection string and add it again.",
+    zh: "远端不认这个 Uppeta Teams 了（远端删了配对，或和别的 Uppeta Teams 重新配了对）。在远端运行 hive agents pair 生成新的接入串，再接入一次。",
+    zhTw: "遠端不認這個 Uppeta Teams 了（遠端刪了配對，或和別的 Uppeta Teams 重新配了對）。在遠端執行 hive agents pair 生成新的連線字串，再接入一次。",
+    en: "The remote machine no longer accepts this Uppeta Teams (it was unpaired or paired with another Uppeta Teams). Run hive agents pair there for a new connection string and add it again.",
   },
   "error.agentTunnel.replaced": {
-    zh: "另一个 Hive 用同一份配对连上了（数据目录被复制到了别的电脑？），这边先不连了。",
-    zhTw: "另一個 Hive 用同一份配對連上了（資料資料夾被複制到了別的電腦？），這邊先不連了。",
-    en: "Another Hive connected with the same pairing (was this data folder copied to another computer?). This one stopped connecting.",
+    zh: "另一个 Uppeta Teams 用同一份配对连上了（数据目录被复制到了别的电脑？），这边先不连了。",
+    zhTw: "另一個 Uppeta Teams 用同一份配對連上了（資料夾被複製到了別的電腦？），這邊先不連了。",
+    en: "Another Uppeta Teams connected with the same pairing (was this data folder copied to another computer?). This one stopped connecting.",
   },
   "error.agentTunnel.closed": {
     zh: "连接断了（{reason}），稍后自动重连。",
@@ -2024,9 +2181,9 @@ export const serverTexts = {
     en: "This endpoint isn't available over a remote agent's connection.",
   },
   "error.agentTunnel.wrongToken": {
-    zh: "这条连接只能用 Hive 交给这个远端 Agent 的凭证。",
-    zhTw: "這條連線只能用 Hive 交給這個遠端 Agent 的憑證。",
-    en: "This connection only accepts the credentials Hive gave to this remote agent.",
+    zh: "这条连接只能用 Uppeta Teams 交给这个远端 Agent 的凭证。",
+    zhTw: "這條連線只能用 Uppeta Teams 交給這個遠端 Agent 的憑證。",
+    en: "This connection only accepts the credentials Uppeta Teams gave to this remote agent.",
   },
   "error.guest.agentLeaveOnly": {
     zh: "只有访客带入的 Agent 能用自己的凭证退出房间。",
@@ -2101,7 +2258,7 @@ export const serverTexts = {
   "runtimeCredentials.note.complex": {
     zh: "config.toml 里这一项的写法认不出来，请手动修改",
     zhTw: "config.toml 裡這一項的寫法認不出來，請手動修改",
-    en: "This entry in config.toml uses a form SuperHive can't edit safely; change it by hand",
+    en: "This entry in config.toml uses a form Uppeta Teams can't edit safely; change it by hand",
   },
   "runtimeCredentials.note.missing": {
     zh: "没有找到配置文件 {file}",
@@ -2154,9 +2311,9 @@ export const serverTexts = {
     en: "Changes apply from the next turn. In read-only mode every call to these servers' tools needs approval",
   },
   "runtimeConfig.error.beeMcpReserved": {
-    zh: "hive 这个名字留给 Hive 自己的协作工具，Bee 不会加载叫这个名字的服务，换个名字",
-    zhTw: "hive 這個名字留給 Hive 自己的協作工具，Bee 不會載入叫這個名字的服務，換個名字",
-    en: "The name hive is kept for Hive's own tools and Bee won't load a server with that name; pick another name",
+    zh: "hive 这个名字留给 Uppeta Teams 自己的协作工具，Bee 不会加载叫这个名字的服务，换个名字",
+    zhTw: "hive 這個名字留給 Uppeta Teams 自己的協作工具，Bee 不會載入叫這個名字的服務，換個名字",
+    en: "The name hive is kept for Uppeta Teams' own tools and Bee won't load a server with that name; pick another name",
   },
   "runtimeConfig.error.beeMcpName": {
     zh: "Bee 的 MCP 名字只能用字母、数字、_ 和 -",
@@ -2224,9 +2381,9 @@ export const serverTexts = {
     en: "{file} changed after you opened it, so nothing was saved to avoid overwriting it. Reopen it and try again.",
   },
   "runtimeConfig.note.terminalOnly": {
-    zh: "Hive 里的 Agent 按接入时选的权限档位自己设置这一项，这里只影响终端里直接运行的 CLI",
-    zhTw: "Hive 裡的 Agent 按接入時選的權限檔位自己設定這一項，這裡只影響終端機裡直接執行的 CLI",
-    en: "Hive agents set this from the access level chosen when they joined; this only affects the CLI run directly in a terminal",
+    zh: "Uppeta Teams 里的 Agent 按接入时选的权限档位自己设置这一项，这里只影响终端里直接运行的 CLI",
+    zhTw: "Uppeta Teams 裡的 Agent 按接入時選的權限檔位自己設定這一項，這裡只影響終端機裡直接執行的 CLI",
+    en: "Uppeta Teams agents set this from the access level chosen when they joined; this only affects the CLI run directly in a terminal",
   },
   "runtimeConfig.note.mcpUnsupported": {
     zh: "{name} 还不支持在配置文件里管理 MCP",
@@ -2244,9 +2401,9 @@ export const serverTexts = {
     en: "Turns on and off with the {plugin} plugin; manage it with /plugin in Claude Code",
   },
   "runtimeSkills.note.superhive": {
-    zh: "Hive 自带的 superhive skill，Agent 靠它加入房间，只能查看；用 hive skill install / uninstall 管理",
-    zhTw: "Hive 自帶的 superhive skill，Agent 靠它加入房間，只能檢視；用 hive skill install / uninstall 管理",
-    en: "The superhive skill ships with Hive and agents use it to join rooms, so it's read-only here; manage it with hive skill install / uninstall",
+    zh: "Uppeta Teams 自带的 superhive skill，Agent 靠它加入房间，只能查看；用 hive skill install / uninstall 管理",
+    zhTw: "Uppeta Teams 自帶的 superhive skill，Agent 靠它加入房間，只能檢視；用 hive skill install / uninstall 管理",
+    en: "The superhive skill ships with Uppeta Teams and agents use it to join rooms, so it's read-only here; manage it with hive skill install / uninstall",
   },
   "runtimeSkills.note.system": {
     zh: "{name} 自带的系统 skill，可以停用，不能删除",
@@ -2261,7 +2418,7 @@ export const serverTexts = {
   "runtimeSkills.note.unreadable": {
     zh: "{file} 的写法认不出，为免改坏不在网页上启停，请手动修改",
     zhTw: "{file} 的寫法認不出，為免改壞不在網頁上啟停，請手動修改",
-    en: "{file} uses a layout Hive can't read safely; change it by hand so nothing breaks",
+    en: "{file} uses a layout Uppeta Teams can't read safely; change it by hand so nothing breaks",
   },
   "runtimeSkills.note.unverified": {
     zh: "按 {name} 的文档实现，还没在真机上核对过",
@@ -2379,7 +2536,11 @@ export const serverTexts = {
     zhTw: "找不到資料夾 {path}。",
     en: "Directory {path} doesn't exist.",
   },
-  "error.localAgent.cwdNotDirectory": { zh: "{path} 不是目录。", zhTw: "{path} 不是資料夾。", en: "{path} isn't a directory." },
+  "error.localAgent.cwdNotDirectory": {
+    zh: "{path} 不是目录。",
+    zhTw: "{path} 不是資料夾。",
+    en: "{path} isn't a directory.",
+  },
   "error.localAgent.cwdRequired": {
     zh: "工作区和完全访问权限需要指定工作目录。",
     zhTw: "工作區和完全存取權限需要指定工作資料夾。",
@@ -2421,19 +2582,19 @@ export const serverTexts = {
     en: "Reading this agent's MCP servers timed out ({seconds}s). An MCP may be slow to start or the model service busy; try again later.",
   },
   "error.localAgent.mcpUnsupported": {
-    zh: "这个 Agent 类型暂不支持在 Hive 里开关 MCP。",
-    zhTw: "這個 Agent 類型暫不支援在 Hive 裡開關 MCP。",
-    en: "Hive can't turn MCP servers on or off for this kind of agent yet.",
+    zh: "这个 Agent 类型暂不支持在 Uppeta Teams 里开关 MCP。",
+    zhTw: "這個 Agent 類型暫不支援在 Uppeta Teams 裡開關 MCP。",
+    en: "Uppeta Teams can't turn MCP servers on or off for this kind of agent yet.",
   },
   "error.localAgent.effortUnsupported": {
-    zh: "这个 Agent 类型暂不支持在 Hive 里切换思考强度。",
-    zhTw: "這個 Agent 類型暫不支援在 Hive 裡切換思考強度。",
-    en: "Hive can't change the reasoning effort for this kind of agent yet.",
+    zh: "这个 Agent 类型暂不支持在 Uppeta Teams 里切换思考强度。",
+    zhTw: "這個 Agent 類型暫不支援在 Uppeta Teams 裡切換思考強度。",
+    en: "Uppeta Teams can't change the reasoning effort for this kind of agent yet.",
   },
   "error.localAgent.contextUnsupported": {
-    zh: "只有 Claude Code 能在 Hive 里设置自动压缩和缓存时长。",
-    zhTw: "只有 Claude Code 能在 Hive 裡設定自動壓縮和快取時長。",
-    en: "Only Claude Code agents have auto-compact and cache duration settings in Hive.",
+    zh: "只有 Claude Code 能在 Uppeta Teams 里设置自动压缩和缓存时长。",
+    zhTw: "只有 Claude Code 能在 Uppeta Teams 裡設定自動壓縮和快取時長。",
+    en: "Only Claude Code agents have auto-compact and cache duration settings in Uppeta Teams.",
   },
   "error.remoteAgent.guest": {
     zh: "{name} 是访客带进来的 Agent，用的是带它的人自己电脑上的设置，房主改不了。",
@@ -2505,13 +2666,21 @@ export const serverTexts = {
     zhTw: "{name} 手上還有任務，等它做完再改名。",
     en: "{name} is still working on something. Rename it once it's done.",
   },
-  "error.localAgent.notFound": { zh: "找不到这个本机 Agent。", zhTw: "找不到這個本機 Agent。", en: "Local agent not found." },
+  "error.localAgent.notFound": {
+    zh: "找不到这个本机 Agent。",
+    zhTw: "找不到這個本機 Agent。",
+    en: "Local agent not found.",
+  },
   "error.localAgent.notRemoved": {
     zh: "这个成员不是已移除的本机 Agent，或已经重新接入。请刷新成员列表。",
     zhTw: "這個成員不是已移除的本機 Agent，或已經重新接入。請重新整理成員清單。",
     en: "This member is not a removed local agent, or has already rejoined. Refresh the member list.",
   },
-  "error.localAgent.restarting": { zh: "这个 Agent 正在重启。", zhTw: "這個 Agent 正在重新啟動。", en: "This agent is restarting." },
+  "error.localAgent.restarting": {
+    zh: "这个 Agent 正在重启。",
+    zhTw: "這個 Agent 正在重新啟動。",
+    en: "This agent is restarting.",
+  },
   "error.localAgent.restartingSettings": {
     zh: "这个 Agent 正在重启，等它启动后再改设置。",
     zhTw: "這個 Agent 正在重新啟動，等它啟動後再改設定。",
@@ -2575,7 +2744,11 @@ export const serverTexts = {
     zhTw: "請輸入目前密碼。",
     en: "Enter the current password.",
   },
-  "error.member.notFound": { zh: "找不到这个成员。", zhTw: "找不到這個成員。", en: "Member not found." },
+  "error.member.notFound": {
+    zh: "找不到这个成员。",
+    zhTw: "找不到這個成員。",
+    en: "Member not found.",
+  },
   "error.identity.agentOnly": {
     zh: "只能给 Agent 设身份，人不用。",
     zhTw: "只能給 Agent 設身份，人不用。",
@@ -2586,7 +2759,11 @@ export const serverTexts = {
     zhTw: "這個房間裡沒有叫 {name} 的 Agent。",
     en: "There's no agent named {name} in this room.",
   },
-  "error.message.empty": { zh: "消息内容为空。", zhTw: "訊息內容為空。", en: "The message is empty." },
+  "error.message.empty": {
+    zh: "消息内容为空。",
+    zhTw: "訊息內容為空。",
+    en: "The message is empty.",
+  },
   // hopLimit / traceLimit：转交深度和单链条数上限已取消（rd #6608），留着只为显示旧记录里的原因
   "error.message.hopLimit": {
     zh: "这段 Agent 对话的转交深度已到上限。",
@@ -2688,7 +2865,11 @@ export const serverTexts = {
     zhTw: "這個提問已經回答過或已停止等待。",
     en: "This question has already been answered or is no longer waiting.",
   },
-  "error.question.duplicateOptions": { zh: "选项不能重复。", zhTw: "選項不能重複。", en: "Options must be unique." },
+  "error.question.duplicateOptions": {
+    zh: "选项不能重复。",
+    zhTw: "選項不能重複。",
+    en: "Options must be unique.",
+  },
   "error.question.withdrawn": {
     zh: "{agent} 已经收回这条提问：{reason}。不用再回答了；还要它做事就直接发一条新消息。",
     zhTw: "{agent} 已經收回這條提問：{reason}。不用再回答了；還要它做事就直接發一條新訊息。",
@@ -2739,7 +2920,11 @@ export const serverTexts = {
     plural: "max",
   },
   "error.request.invalid": { zh: "参数不正确。", zhTw: "引數不正確。", en: "Invalid parameters." },
-  "error.request.missingActor": { zh: "缺少操作人。", zhTw: "缺少操作人。", en: "The acting person is missing." },
+  "error.request.missingActor": {
+    zh: "缺少操作人。",
+    zhTw: "缺少操作人。",
+    en: "The acting person is missing.",
+  },
   "error.agentCli.busy": {
     zh: "{tool} 已经在安装或升级了，等它结束再试。",
     zhTw: "{tool} 已經在安裝或升級了，等它結束再試。",
@@ -2863,9 +3048,9 @@ export const serverTexts = {
     en: "Installed with Nix; update your flake and rebuild",
   },
   "agentCli.manual.builtin": {
-    zh: "Bee 是 Hive 内置的，随 Hive 一起安装和升级",
-    zhTw: "Bee 是 Hive 內建的，隨 Hive 一起安裝和升級",
-    en: "Bee is built into Hive and is installed and updated with it",
+    zh: "Bee 是 Uppeta Teams 内置的，随 Uppeta Teams 一起安装和升级",
+    zhTw: "Bee 是 Uppeta Teams 內建的，隨 Uppeta Teams 一起安裝和升級",
+    en: "Bee is built into Uppeta Teams and is installed and updated with it",
   },
   "agentCli.manual.app": {
     zh: "此 CLI 由 macOS 应用提供，请更新对应的应用。",
@@ -2894,7 +3079,7 @@ export const serverTexts = {
   },
   "agentCli.manual.windowsUnsafePath": {
     zh: '{path} 里有命令提示符会改写的字符（% ! ^ "），不自动升级，请在终端手动升级',
-    zhTw: "{path} 裡有命令提示字元會改寫的字元（% ! ^ \"），不自動升級，請在終端機手動升級",
+    zhTw: '{path} 裡有命令提示字元會改寫的字元（% ! ^ "），不自動升級，請在終端機手動升級',
     en: "{path} contains characters the Command Prompt rewrites (% ! ^ \"), so it won't be updated automatically. Update it by hand in a terminal",
   },
   "agentCli.manual.windowsInstall": {
@@ -2972,7 +3157,11 @@ export const serverTexts = {
     en: "Room #{room} was deleted. To use this ID again, the owner needs to create the room first.",
   },
   "room.deletedStop": { zh: "房间已删除", zhTw: "房間已刪除", en: "The room was deleted" },
-  "error.room.exists": { zh: "已有这个 ID 的房间。", zhTw: "已有這個 ID 的房間。", en: "A room with this ID already exists." },
+  "error.room.exists": {
+    zh: "已有这个 ID 的房间。",
+    zhTw: "已有這個 ID 的房間。",
+    en: "A room with this ID already exists.",
+  },
   "error.room.existsForAgent": {
     zh: "已有 ID 是 {id} 的房间（显示名称「{name}」）。要往那个房间派活，直接用 hive_room_post；要新建就换一个 ID。",
     zhTw: "已有 ID 是 {id} 的房間（顯示名稱「{name}」）。要往那個房間派活，直接用 hive_room_post；要新增就換一個 ID。",
@@ -3055,19 +3244,19 @@ export const serverTexts = {
     en: "Forwarded by {agent} from {hive}#{room} on behalf of {requester}:\n\n{content}",
   },
   "error.roomPost.targetNotFoundAnywhere": {
-    zh: "没有 ID 或显示名称是「{room}」的房间（或已归档）。本机的房间：{local}；别的 Hive 上房主加入的房间：{remote}。改用其中一个重试，别的 Hive 上的照原样写成「Hive#房间」。",
-    zhTw: "沒有 ID 或顯示名稱是「{room}」的房間（或已歸檔）。本機的房間：{local}；別的 Hive 上房主加入的房間：{remote}。改用其中一個重試，別的 Hive 上的照原樣寫成「Hive#房間」。",
-    en: 'There\'s no room with the ID or display name "{room}" (or it\'s archived). Rooms here: {local}. Rooms the owner joined on other Hives: {remote}. Retry with one of these; write rooms on other Hives as "Hive#room".',
+    zh: "没有 ID 或显示名称是「{room}」的房间（或已归档）。本机的房间：{local}；别的 Uppeta Teams 上房主加入的房间：{remote}。改用其中一个重试，别的 Uppeta Teams 上的照原样写成「服务器名#房间」。",
+    zhTw: "沒有 ID 或顯示名稱是「{room}」的房間（或已歸檔）。本機的房間：{local}；別的 Uppeta Teams 上房主加入的房間：{remote}。改用其中一個重試，別的 Uppeta Teams 上的照原樣寫成「伺服器名#房間」。",
+    en: 'There\'s no room with the ID or display name "{room}" (or it\'s archived). Rooms here: {local}. Rooms the owner joined on other Uppeta Teams: {remote}. Retry with one of these; write rooms on other servers as "server-name#room".',
   },
   "error.roomPost.targetOnlyRemote": {
-    zh: "没有 ID 或显示名称是「{room}」的房间（或已归档），本机也没有别的可用房间。别的 Hive 上房主加入的房间：{remote}。要发到那边的话照原样写成「Hive#房间」重试。",
-    zhTw: "沒有 ID 或顯示名稱是「{room}」的房間（或已歸檔），本機也沒有別的可用房間。別的 Hive 上房主加入的房間：{remote}。要發到那邊的話照原樣寫成「Hive#房間」重試。",
-    en: 'There\'s no room with the ID or display name "{room}" (or it\'s archived), and no other rooms here. Rooms the owner joined on other Hives: {remote}. To post there, retry with "Hive#room" as listed.',
+    zh: "没有 ID 或显示名称是「{room}」的房间（或已归档），本机也没有别的可用房间。别的 Uppeta Teams 上房主加入的房间：{remote}。要发到那边的话照原样写成「服务器名#房间」重试。",
+    zhTw: "沒有 ID 或顯示名稱是「{room}」的房間（或已歸檔），本機也沒有別的可用房間。別的 Uppeta Teams 上房主加入的房間：{remote}。要發到那邊的話照原樣寫成「伺服器名#房間」重試。",
+    en: 'There\'s no room with the ID or display name "{room}" (or it\'s archived), and no other rooms here. Rooms the owner joined on other Uppeta Teams: {remote}. To post there, retry with "server-name#room" as listed.',
   },
   "error.roomPost.remoteServerAmbiguous": {
-    zh: "房主加入过的好几个 Hive 都叫「{hive}」：{candidates}。改用其中一个地址重试，写成「地址#房间」。",
-    zhTw: "房主加入過的好幾個 Hive 都叫「{hive}」：{candidates}。改用其中一個地址重試，寫成「地址#房間」。",
-    en: 'More than one Hive the owner joined is called "{hive}": {candidates}. Retry with one of these addresses, written as "address#room".',
+    zh: "房主加入过的好几个 Uppeta Teams 都叫「{hive}」：{candidates}。改用其中一个地址重试，写成「地址#房间」。",
+    zhTw: "房主加入過的好幾個 Uppeta Teams 都叫「{hive}」：{candidates}。改用其中一個地址重試，寫成「地址#房間」。",
+    en: 'More than one Uppeta Teams the owner joined is called "{hive}": {candidates}. Retry with one of these addresses, written as "address#room".',
   },
   "error.roomPost.remoteRoomNotFound": {
     zh: "房主在 {hive} 上能进的房间里没有 ID 或名称是「{room}」的。那边能进的房间：{candidates}。改用其中一个的 ID 重试。",
@@ -3090,19 +3279,19 @@ export const serverTexts = {
     en: "The owner has no usable guest identity on {hive} ({origin}). With older versions only the room is remembered. Ask the owner to open that room from the sidebar and join on their page, or join again with an invite link via Join Someone's Room, then forward again. Nothing was sent.",
   },
   "error.roomPost.remoteUnreachable": {
-    zh: "连不上 {hive}（{origin}）：{detail}。可能对方的 Hive 没开、不在同一个网络，或者对方电脑的防火墙挡住了。这条没有发出去。",
-    zhTw: "連不上 {hive}（{origin}）：{detail}。可能對方的 Hive 沒開、不在同一個網路，或者對方電腦的防火牆擋住了。這條沒有發出去。",
-    en: "Can't reach {hive} ({origin}): {detail}. Their Hive may be off or on another network, or their firewall is blocking it. Nothing was sent.",
+    zh: "连不上 {hive}（{origin}）：{detail}。可能对方的 Uppeta Teams 没开、不在同一个网络，或者对方电脑的防火墙挡住了。这条没有发出去。",
+    zhTw: "連不上 {hive}（{origin}）：{detail}。可能對方的 Uppeta Teams 沒開、不在同一個網路，或者對方電腦的防火牆擋住了。這條沒有發出去。",
+    en: "Can't reach {hive} ({origin}): {detail}. Their Uppeta Teams may be off or on another network, or their firewall is blocking it. Nothing was sent.",
   },
   "error.roomPost.remoteUnreachableMac": {
-    zh: "连不上 {hive}（{origin}）：{detail}。可能对方的 Hive 没开、不在同一个网络，或者这台 Mac 没允许 SuperHive 访问本地网络（系统设置 → 隐私与安全性 → 本地网络）。这条没有发出去。",
-    zhTw: "連不上 {hive}（{origin}）：{detail}。可能對方的 Hive 沒開、不在同一個網路，或者這台 Mac 沒允許 SuperHive 存取本地網路（系統設定 → 隱私與安全性 → 本地網路）。這條沒有發出去。",
-    en: "Can't reach {hive} ({origin}): {detail}. Their Hive may be off or on another network, or this Mac hasn't allowed SuperHive to access the local network (System Settings → Privacy & Security → Local Network). Nothing was sent.",
+    zh: "连不上 {hive}（{origin}）：{detail}。可能对方的 Uppeta Teams 没开、不在同一个网络，或者这台 Mac 没允许 Uppeta Teams 访问本地网络（系统设置 → 隐私与安全性 → 本地网络）。这条没有发出去。",
+    zhTw: "連不上 {hive}（{origin}）：{detail}。可能對方的 Uppeta Teams 沒開、不在同一個網路，或者這台 Mac 沒允許 Uppeta Teams 存取本地網路（系統設定 → 隱私與安全性 → 本地網路）。這條沒有發出去。",
+    en: "Can't reach {hive} ({origin}): {detail}. Their Uppeta Teams may be off or on another network, or this Mac hasn't allowed Uppeta Teams to access the local network (System Settings → Privacy & Security → Local Network). Nothing was sent.",
   },
   "error.roomPost.remoteNotHive": {
-    zh: "{hive}（{origin}）回的不像 SuperHive（HTTP {status}）：地址可能变了，或者对方版本太旧。这条没有发出去。",
-    zhTw: "{hive}（{origin}）回的不像 SuperHive（HTTP {status}）：地址可能變了，或者對方版本太舊。這條沒有發出去。",
-    en: "{hive} ({origin}) didn't answer like SuperHive (HTTP {status}). The address may have changed, or their version is too old. Nothing was sent.",
+    zh: "{hive}（{origin}）回的不像 Uppeta Teams（HTTP {status}）：地址可能变了，或者对方版本太旧。这条没有发出去。",
+    zhTw: "{hive}（{origin}）回的不像 Uppeta Teams（HTTP {status}）：地址可能變了，或者對方版本太舊。這條沒有發出去。",
+    en: "{hive} ({origin}) didn't answer like Uppeta Teams (HTTP {status}). The address may have changed, or their version is too old. Nothing was sent.",
   },
   "error.roomPost.remoteEnded": {
     zh: "房主在 {hive} 上的访客身份已经不能用了，这条没有发出去。请对方重新发邀请链接，房主在侧栏「加入别人的房间」加入后再转。对方的原话：「{remote}」",
@@ -3136,7 +3325,11 @@ export const serverTexts = {
   },
   "roomPost.candidate": { zh: "{id}（{name}）", zhTw: "{id}（{name}）", en: "{id} ({name})" },
   "roomPost.candidateJoin": { zh: "{head}、{tail}", zhTw: "{head}、{tail}", en: "{head}, {tail}" },
-  "roomPost.candidatesMore": { zh: "{list}，还有 {more} 个", zhTw: "{list}，還有 {more} 個", en: "{list}, and {more} more" },
+  "roomPost.candidatesMore": {
+    zh: "{list}，还有 {more} 个",
+    zhTw: "{list}，還有 {more} 個",
+    en: "{list}, and {more} more",
+  },
   "error.schedule.humanOnly": {
     zh: "只有人发起的任务里才能创建定时任务（Agent 之间的对话不能自行排定时）。",
     zhTw: "只有人發起的任務裡才能建立排程（Agent 之間的對話不能自行排定時）。",
@@ -3147,7 +3340,11 @@ export const serverTexts = {
     zhTw: "everyMinutes 需為 {min} 到 {max} 之間的整數（分鐘）。",
     en: "everyMinutes must be a whole number from {min} to {max} (minutes).",
   },
-  "error.schedule.missing": { zh: "定时任务不存在。", zhTw: "排程不存在。", en: "Scheduled task not found." },
+  "error.schedule.missing": {
+    zh: "定时任务不存在。",
+    zhTw: "排程不存在。",
+    en: "Scheduled task not found.",
+  },
   "error.schedule.nested": {
     zh: "定时任务执行时不能再创建定时任务；要重复执行，请在最初创建时用 everyMinutes + until 登记成周期任务。",
     zhTw: "排程執行時不能再建立排程；要重複執行，請在最初建立時用 everyMinutes + until 登記成周期任務。",
@@ -3197,7 +3394,11 @@ export const serverTexts = {
     zhTw: "runAt 需為帶時區偏移的 ISO 8601 時間，例如 2026-11-04T00:07:00+08:00。",
     en: "runAt must be an ISO 8601 time with a time zone offset, for example 2026-11-04T00:07:00+08:00.",
   },
-  "error.schedule.runAtInvalid": { zh: "runAt 不是有效的时间。", zhTw: "runAt 不是有效的時間。", en: "runAt isn't a valid time." },
+  "error.schedule.runAtInvalid": {
+    zh: "runAt 不是有效的时间。",
+    zhTw: "runAt 不是有效的時間。",
+    en: "runAt isn't a valid time.",
+  },
   "error.schedule.runAtTooFar": {
     zh: "最多只能排到 {days} 天以内。",
     zhTw: "最多隻能排到 {days} 天以內。",
@@ -3264,7 +3465,11 @@ export const serverTexts = {
     zhTw: "只有人直接發的訊息可以用來引導目前任務。",
     en: "Only messages sent directly by a person can be added to the current task.",
   },
-  "error.steer.messageGone": { zh: "这条消息已经不在了。", zhTw: "這條訊息已經不在了。", en: "This message no longer exists." },
+  "error.steer.messageGone": {
+    zh: "这条消息已经不在了。",
+    zhTw: "這條訊息已經不在了。",
+    en: "This message no longer exists.",
+  },
   "error.steer.notQueued": {
     zh: "这条已经不在排队了。",
     zhTw: "這條已經不在排隊了。",
@@ -3306,22 +3511,54 @@ export const serverTexts = {
     en: "Only people can start a new topic.",
   },
   "error.ws.alreadyJoined": { zh: "已经加入过了。", zhTw: "已經加入過了。", en: "Already joined." },
-  "error.ws.answerFailed": { zh: "回答没能提交。", zhTw: "回答沒能提交。", en: "Couldn't submit the answer." },
+  "error.ws.answerFailed": {
+    zh: "回答没能提交。",
+    zhTw: "回答沒能提交。",
+    en: "Couldn't submit the answer.",
+  },
   "error.ws.invalidEvent": { zh: "无效的请求。", zhTw: "無效的請求。", en: "Invalid request." },
   "error.ws.invalidJson": {
     zh: "无法解析的消息格式。",
     zhTw: "無法解析的訊息格式。",
     en: "Couldn't read the message (invalid JSON).",
   },
-  "error.ws.invalidToken": { zh: "接入令牌无效。", zhTw: "接入權杖無效。", en: "The join token isn't valid." },
-  "error.ws.joinFailed": { zh: "没能加入房间。", zhTw: "沒能加入房間。", en: "Couldn't join the room." },
-  "error.ws.notJoined": { zh: "请先加入房间。", zhTw: "請先加入房間。", en: "Join the room first." },
-  "error.ws.recallFailed": { zh: "消息没能撤回。", zhTw: "訊息沒能撤回。", en: "Couldn't unsend the message." },
-  "error.ws.requestFailed": { zh: "请求没能处理。", zhTw: "請求沒能處理。", en: "Couldn't handle the request." },
-  "error.ws.sendFailed": { zh: "消息没能发出。", zhTw: "訊息沒能發出。", en: "Couldn't send the message." },
+  "error.ws.invalidToken": {
+    zh: "接入令牌无效。",
+    zhTw: "接入權杖無效。",
+    en: "The join token isn't valid.",
+  },
+  "error.ws.joinFailed": {
+    zh: "没能加入房间。",
+    zhTw: "沒能加入房間。",
+    en: "Couldn't join the room.",
+  },
+  "error.ws.notJoined": {
+    zh: "请先加入房间。",
+    zhTw: "請先加入房間。",
+    en: "Join the room first.",
+  },
+  "error.ws.recallFailed": {
+    zh: "消息没能撤回。",
+    zhTw: "訊息沒能撤回。",
+    en: "Couldn't unsend the message.",
+  },
+  "error.ws.requestFailed": {
+    zh: "请求没能处理。",
+    zhTw: "請求沒能處理。",
+    en: "Couldn't handle the request.",
+  },
+  "error.ws.sendFailed": {
+    zh: "消息没能发出。",
+    zhTw: "訊息沒能發出。",
+    en: "Couldn't send the message.",
+  },
 
   /* ---------- IM 扫码与连接状态（网页 IM 弹窗显示；rd-claude2 维护） ---------- */
-  "error.im.channelDisabled": { zh: "这个渠道没有启用。", zhTw: "這個渠道沒有啟用。", en: "This channel isn't enabled." },
+  "error.im.channelDisabled": {
+    zh: "这个渠道没有启用。",
+    zhTw: "這個渠道沒有啟用。",
+    en: "This channel isn't enabled.",
+  },
   "error.im.notMember": {
     zh: "需要以房间里的人类成员身份连接。",
     zhTw: "需要以房間裡的人類成員身份連線。",
@@ -3560,7 +3797,11 @@ export const serverTexts = {
   "mail.field.subject": { zh: "主题", zhTw: "主題", en: "subject" },
   "mail.field.body": { zh: "正文", zhTw: "正文", en: "body" },
   "mail.sendApprovalCc": { zh: "\n抄送：{cc}", zhTw: "\n副本：{cc}", en: "\nCc: {cc}" },
-  "mail.sendApprovalReply": { zh: "回复：{subject}\n", zhTw: "回覆：{subject}\n", en: "In reply to: {subject}\n" },
+  "mail.sendApprovalReply": {
+    zh: "回复：{subject}\n",
+    zhTw: "回覆：{subject}\n",
+    en: "In reply to: {subject}\n",
+  },
   "mail.sent": {
     zh: "📤 邮件已发出：给 {to}，主题「{subject}」。",
     zhTw: "📤 郵件已發出：給 {to}，主題「{subject}」。",
@@ -3734,7 +3975,11 @@ export const serverTexts = {
     zhTw: "{mailbox} 的已讀沒有改：{error}",
     en: "Nothing changed in {mailbox}: {error}",
   },
-  "error.im.feishuCode": { zh: "飞书返回错误 {code}", zhTw: "飛書返回錯誤 {code}", en: "Feishu returned error {code}" },
+  "error.im.feishuCode": {
+    zh: "飞书返回错误 {code}",
+    zhTw: "飛書返回錯誤 {code}",
+    en: "Feishu returned error {code}",
+  },
   "error.im.feishuNoImageKey": {
     zh: "飞书图片上传没有返回 image_key",
     zhTw: "飛書圖片上傳沒有返回 image_key",
@@ -3745,34 +3990,50 @@ export const serverTexts = {
     zhTw: "飛書檔案上傳沒有返回 file_key",
     en: "Feishu didn't return a file_key for the uploaded file",
   },
-  "error.im.fileTooLarge": { zh: "文件超过 20 MiB", zhTw: "檔案超過 20 MiB", en: "The file is larger than 20 MiB" },
+  "error.im.fileTooLarge": {
+    zh: "文件超过 20 MiB",
+    zhTw: "檔案超過 20 MiB",
+    en: "The file is larger than 20 MiB",
+  },
 
   /* ---------- 故障单 ---------- */
   "incident.dispatch": {
-    zh: "@{agent} 🩺 故障单 {short}：{title}（Hive 代 {requester} 自动派修，第 {attempt} 次）\n来源：{source}；共出现 {count} 次，首次 {firstSeen}，最近 {lastSeen}；在跑的代码 {commit}\n最近一次的现场：\n{scene}\n请按这个流程修：\n1. 用 hive_worktree_create 建任务线（slug 用 incident-{short}）；\n2. 先写一个能复现的失败测试，确认它在修之前确实失败；\n3. 再改代码，跑全量测试和 lint；\n4. 提交信息末尾加一行「Incident: {short}」；\n5. 用 hive_incident_report 报 fixed（带提交号、分支，以及症状、原因、修法），再用 hive_invoke 交{reviewer} review；不要自己合入 main，合入由 review 方和人决定；\n6. 修不了、或判断不是代码问题，用 hive_incident_report 报 failed 并写清原因。\n不许改这些（权限、协作规则、门禁、审计、故障单系统本身）：{protected}；确实要改就用 hive_ask_human 找人。{lessons}\n（故障单 ID：{id}）",
-    zhTw: "@{agent} 🩺 故障單 {short}：{title}（Hive 代 {requester} 自動派修，第 {attempt} 次）\n來源：{source}；共出現 {count} 次，首次 {firstSeen}，最近 {lastSeen}；在跑的程式碼 {commit}\n最近一次的現場：\n{scene}\n請按這個流程修：\n1. 用 hive_worktree_create 建任務線（slug 用 incident-{short}）；\n2. 先寫一個能重現的失敗測試，確認它在修之前確實失敗；\n3. 再改程式碼，跑全量測試和 lint；\n4. 提交訊息末尾加一行「Incident: {short}」；\n5. 用 hive_incident_report 報 fixed（帶提交號、分支，以及症狀、原因、修法），再用 hive_invoke 交{reviewer} review；不要自己合併 main，合併由 review 方和人決定；\n6. 修不了、或判斷不是程式碼問題，用 hive_incident_report 報 failed 並寫清原因。\n不許改這些（權限、協作規則、門禁、審計、故障單系統本身）：{protected}；確實要改就用 hive_ask_human 找人。{lessons}\n（故障單 ID：{id}）",
-    en: "@{agent} 🩺 Incident {short}: {title} (auto-assigned by Hive for {requester}, attempt {attempt})\nSource: {source}; occurrences: {count}, first {firstSeen}, latest {lastSeen}; running code {commit}\nLatest occurrence:\n{scene}\nFix it this way:\n1. Create a task line with hive_worktree_create (slug incident-{short}).\n2. First write a failing test that reproduces it, and confirm it fails before the fix.\n3. Then change the code and run the full test suite and lint.\n4. End the commit message with the line \"Incident: {short}\".\n5. Report fixed with hive_incident_report (commit, branch, symptom, cause, fix), then hand it to{reviewer} for review with hive_invoke. Don't merge into main yourself; the reviewer and a person decide.\n6. If you can't fix it, or it isn't a code problem, report failed with hive_incident_report and say why.\nDon't change these (permissions, collaboration rules, gates, audit, the incident system itself): {protected}. If you really must, ask a person with hive_ask_human.{lessons}\n(Incident ID: {id})",
+    zh: "@{agent} 🩺 故障单 {short}：{title}（Uppeta Teams 代 {requester} 自动派修，第 {attempt} 次）\n来源：{source}；共出现 {count} 次，首次 {firstSeen}，最近 {lastSeen}；在跑的代码 {commit}\n最近一次的现场：\n{scene}\n请按这个流程修：\n1. 用 hive_worktree_create 建任务线（slug 用 incident-{short}）；\n2. 先写一个能复现的失败测试，确认它在修之前确实失败；\n3. 再改代码，跑全量测试和 lint；\n4. 提交信息末尾加一行「Incident: {short}」；\n5. 用 hive_incident_report 报 fixed（带提交号、分支，以及症状、原因、修法），再用 hive_invoke 交{reviewer} review；不要自己合入 main，合入由 review 方和人决定；\n6. 修不了、或判断不是代码问题，用 hive_incident_report 报 failed 并写清原因。\n不许改这些（权限、协作规则、门禁、审计、故障单系统本身）：{protected}；确实要改就用 hive_ask_human 找人。{lessons}\n（故障单 ID：{id}）",
+    zhTw: "@{agent} 🩺 故障單 {short}：{title}（Uppeta Teams 代 {requester} 自動派修，第 {attempt} 次）\n來源：{source}；共出現 {count} 次，首次 {firstSeen}，最近 {lastSeen}；在跑的程式碼 {commit}\n最近一次的現場：\n{scene}\n請按這個流程修：\n1. 用 hive_worktree_create 建任務線（slug 用 incident-{short}）；\n2. 先寫一個能重現的失敗測試，確認它在修之前確實失敗；\n3. 再改程式碼，跑全量測試和 lint；\n4. 提交訊息末尾加一行「Incident: {short}」；\n5. 用 hive_incident_report 報 fixed（帶提交號、分支，以及症狀、原因、修法），再用 hive_invoke 交{reviewer} review；不要自己合併 main，合併由 review 方和人決定；\n6. 修不了、或判斷不是程式碼問題，用 hive_incident_report 報 failed 並寫清原因。\n不許改這些（權限、協作規則、門禁、審計、故障單系統本身）：{protected}；確實要改就用 hive_ask_human 找人。{lessons}\n（故障單 ID：{id}）",
+    en: "@{agent} 🩺 Incident {short}: {title} (auto-assigned by Uppeta Teams for {requester}, attempt {attempt})\nSource: {source}; occurrences: {count}, first {firstSeen}, latest {lastSeen}; running code {commit}\nLatest occurrence:\n{scene}\nFix it this way:\n1. Create a task line with hive_worktree_create (slug incident-{short}).\n2. First write a failing test that reproduces it, and confirm it fails before the fix.\n3. Then change the code and run the full test suite and lint.\n4. End the commit message with the line \"Incident: {short}\".\n5. Report fixed with hive_incident_report (commit, branch, symptom, cause, fix), then hand it to{reviewer} for review with hive_invoke. Don't merge into main yourself; the reviewer and a person decide.\n6. If you can't fix it, or it isn't a code problem, report failed with hive_incident_report and say why.\nDon't change these (permissions, collaboration rules, gates, audit, the incident system itself): {protected}. If you really must, ask a person with hive_ask_human.{lessons}\n(Incident ID: {id})",
   },
   "incident.reviewer": { zh: " {reviewer}", zhTw: " {reviewer}", en: " {reviewer}" },
-  "incident.reviewerAny": { zh: "负责 review 的 Agent", zhTw: "負責 review 的 Agent", en: " the agent that does reviews" },
+  "incident.reviewerAny": {
+    zh: "负责 review 的 Agent",
+    zhTw: "負責 review 的 Agent",
+    en: " the agent that does reviews",
+  },
   "incident.lessons": {
     zh: "\n以前修过的类似问题（经验库，供参考，不一定适用）：\n{lessons}",
     zhTw: "\n以前修過的類似問題（經驗庫，供參考，不一定適用）：\n{lessons}",
     en: "\nSimilar problems fixed before (from the lessons log; for reference, may not apply):\n{lessons}",
   },
-  "incident.source.invocation": { zh: "Agent 调用失败", zhTw: "Agent 呼叫失敗", en: "Agent turn failed" },
+  "incident.source.invocation": {
+    zh: "Agent 调用失败",
+    zhTw: "Agent 呼叫失敗",
+    en: "Agent turn failed",
+  },
   "incident.source.server": { zh: "Server 抛异常", zhTw: "Server 拋異常", en: "Server exception" },
-  "incident.source.protocol": { zh: "协议校验失败", zhTw: "協定驗證失敗", en: "Protocol validation failed" },
+  "incident.source.protocol": {
+    zh: "协议校验失败",
+    zhTw: "協定驗證失敗",
+    en: "Protocol validation failed",
+  },
   "incident.source.web": { zh: "网页报错", zhTw: "網頁錯誤", en: "Web page error" },
   "incident.recurred": {
-    zh: "@{requester} 🩺 故障单 {short} 修好后又出现了：{title}（共 {count} 次；Hive 代 {agent} 发出）\n修复提交 {commit} 已在跑的代码里，同一种错误还在出，已重新打开。可以考虑回滚这个提交；Hive 不会自动回滚。",
-    zhTw: "@{requester} 🩺 故障單 {short} 修好後又出現了：{title}（共 {count} 次；Hive 代 {agent} 發出）\n修復提交 {commit} 已在跑的程式碼裡，同一種錯誤還在出，已重新開啟。可以考慮還原這個提交；Hive 不會自動還原。",
-    en: "@{requester} 🩺 Incident {short} came back after the fix: {title} (occurrences: {count}; sent by Hive for {agent})\nFix commit {commit} is in the running code but the same error is still happening, so it's been reopened. Consider reverting that commit; Hive won't revert it automatically.",
+    zh: "@{requester} 🩺 故障单 {short} 修好后又出现了：{title}（共 {count} 次；Uppeta Teams 代 {agent} 发出）\n修复提交 {commit} 已在跑的代码里，同一种错误还在出，已重新打开。可以考虑回滚这个提交；Uppeta Teams 不会自动回滚。",
+    zhTw: "@{requester} 🩺 故障單 {short} 修好後又出現了：{title}（共 {count} 次；Uppeta Teams 代 {agent} 發出）\n修復提交 {commit} 已在跑的程式碼裡，同一種錯誤還在出，已重新開啟。可以考慮還原這個提交；Uppeta Teams 不會自動還原。",
+    en: "@{requester} 🩺 Incident {short} came back after the fix: {title} (occurrences: {count}; sent by Uppeta Teams for {agent})\nFix commit {commit} is in the running code but the same error is still happening, so it's been reopened. Consider reverting that commit; Uppeta Teams won't revert it automatically.",
   },
   "incident.escalated": {
-    zh: "@{requester} 🩺 故障单 {short} 需要你处理：{title}（共 {count} 次；Hive 代 {agent} 发出）\n{reason}。自动修复已停下，在网页左侧「故障」面板里看现场，决定重新派修、忽略或手动处理。",
-    zhTw: "@{requester} 🩺 故障單 {short} 需要你處理：{title}（共 {count} 次；Hive 代 {agent} 發出）\n{reason}。自動修復已停下，在網頁左側「故障」面板裡看現場，決定重新派修、忽略或手動處理。",
-    en: "@{requester} 🩺 Incident {short} needs you: {title} (occurrences: {count}; sent by Hive for {agent})\n{reason}. Automatic fixing has stopped. See the details in the Incidents panel on the left of the web page and choose to reassign, ignore, or handle it yourself.",
+    zh: "@{requester} 🩺 故障单 {short} 需要你处理：{title}（共 {count} 次；Uppeta Teams 代 {agent} 发出）\n{reason}。自动修复已停下，在网页左侧「故障」面板里看现场，决定重新派修、忽略或手动处理。",
+    zhTw: "@{requester} 🩺 故障單 {short} 需要你處理：{title}（共 {count} 次；Uppeta Teams 代 {agent} 發出）\n{reason}。自動修復已停下，在網頁左側「故障」面板裡看現場，決定重新派修、忽略或手動處理。",
+    en: "@{requester} 🩺 Incident {short} needs you: {title} (occurrences: {count}; sent by Uppeta Teams for {agent})\n{reason}. Automatic fixing has stopped. See the details in the Incidents panel on the left of the web page and choose to reassign, ignore, or handle it yourself.",
   },
   "incident.note.recurred": {
     zh: "修复 {commit} 合入后又出现",
@@ -3789,13 +4050,21 @@ export const serverTexts = {
     zhTw: "修復動了不許自動改的程式碼：{files}",
     en: "The fix changed code that automatic fixes may not touch: {files}",
   },
-  "incident.note.failed": { zh: "这次没修成：{reason}", zhTw: "這次沒修成：{reason}", en: "This attempt failed: {reason}" },
+  "incident.note.failed": {
+    zh: "这次没修成：{reason}",
+    zhTw: "這次沒修成：{reason}",
+    en: "This attempt failed: {reason}",
+  },
   "incident.note.roomDeleted": {
     zh: "派修所在的房间 #{room} 已删除，等重新派修。",
     zhTw: "派修所在的房間 #{room} 已刪除，等重新派修。",
     en: "The room #{room} it was dispatched to was deleted. Waiting to be dispatched again.",
   },
-  "error.incident.notFound": { zh: "没有这张故障单。", zhTw: "沒有這張故障單。", en: "That incident wasn't found." },
+  "error.incident.notFound": {
+    zh: "没有这张故障单。",
+    zhTw: "沒有這張故障單。",
+    en: "That incident wasn't found.",
+  },
   "error.incident.notAssigned": {
     zh: "这张故障单现在没有派给你修，不能回报。",
     zhTw: "這張故障單現在沒有派給你修，不能回報。",

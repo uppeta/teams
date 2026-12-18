@@ -1019,7 +1019,7 @@ export function GuestAgentDialog({
               </small>
               {target?.kind === "agent" && (
                 <p className="guest-agent-client">
-                  <span>{t("装了 SuperHive 客户端？不用开终端：")}</span>
+                  <span>{t("装了 Uppeta Teams 客户端？不用开终端：")}</span>
                   <a
                     className={buttonClass({ size: "sm" }, "invite-client-link")}
                     href={agentJoinLink(target)}

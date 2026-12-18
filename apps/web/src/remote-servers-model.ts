@@ -314,7 +314,7 @@ export function remoteAgentGroups(groups: readonly RemoteServerGroup[]): RemoteS
 
 /** 组头的名字：对方 Hive 的名字；没起过名字的都叫 SuperHive（默认名），几个放在一起分不清，就写地址 */
 function displayName(name: string | undefined, host: string): string {
-  return name && name !== "SuperHive" ? name : host;
+  return name && name !== "SuperHive" && name !== "Uppeta Teams" ? name : host;
 }
 
 function hostOf(origin: string): string {

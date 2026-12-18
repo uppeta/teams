@@ -957,8 +957,8 @@ export function App({
         setConnectionState("offline");
         setError(
           controller.signal.aborted
-            ? t("等待 Hive Server 响应超时，请确认服务已启动并检查网络。")
-            : t("无法连接 Hive Server。请确认服务已启动并检查网络：{0}", {
+            ? t("等待 Uppeta Teams Server 响应超时，请确认服务已启动并检查网络。")
+            : t("无法连接 Uppeta Teams Server。请确认服务已启动并检查网络：{0}", {
                 0: reason instanceof Error ? reason.message : String(reason),
               }),
         );
@@ -2101,7 +2101,7 @@ export function App({
     error:
       error ??
       (connectionState === "offline"
-        ? t("与 Hive Server 的连接已中断，正在自动重试。")
+        ? t("与 Uppeta Teams Server 的连接已中断，正在自动重试。")
         : undefined),
     retrying: !error && connectionState === "offline",
   };
@@ -2186,7 +2186,7 @@ export function App({
       ...(systemNoticeSource() === "insecure"
         ? {
             unavailable: t(
-              "这个地址不是 https，浏览器不让弹系统通知，用 SuperHive 客户端打开能收到；页面内照样会提醒。",
+              "这个地址不是 https，浏览器不让弹系统通知，用 Uppeta Teams 客户端打开能收到；页面内照样会提醒。",
             ),
           }
         : systemNoticeSource() === "page" &&
@@ -2267,7 +2267,7 @@ export function App({
   }
 
   async function roomRequest(path: string, method: string, body: unknown): Promise<RoomSummary> {
-    if (!meta) throw new Error(t("尚未连接 Hive Server。"));
+    if (!meta) throw new Error(t("尚未连接 Uppeta Teams Server。"));
     const response = await fetch(`${base}${path}`, {
       method,
       headers: {
@@ -2825,7 +2825,7 @@ export function App({
             "会关掉它的页面，清掉你在那边的访客身份；要回去得重新用邀请链接加入。只有你的 Agent 还在的房间留在下面。",
           )
         : t(
-            "会从侧栏里拿掉它的房间，本机 Hive 不再记着你在那边的访客身份；要回去得重新用邀请链接加入。已经打开的标签页不受影响。",
+            "会从侧栏里拿掉它的房间，本机 Uppeta Teams 不再记着你在那边的访客身份；要回去得重新用邀请链接加入。已经打开的标签页不受影响。",
           ),
       confirmLabel: t("忘掉"),
       danger: true,
@@ -2992,7 +2992,7 @@ export function App({
 
   /** 房主改 Agent 在这个房间的身份；成功后 Server 广播 presence.changed，成员栏、@ 补全跟着更新 */
   async function saveAgentIdentity(participant: Participant, identity: string) {
-    if (!meta) throw new Error(t("尚未连接 Hive Server。"));
+    if (!meta) throw new Error(t("尚未连接 Uppeta Teams Server。"));
     const response = await fetch(
       `${base}/api/rooms/${encodeURIComponent(participant.roomId)}/participants/${encodeURIComponent(participant.id)}/identity`,
       {

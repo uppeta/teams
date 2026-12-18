@@ -240,7 +240,7 @@ function AgentCommandFallback({ target }: { target: Omit<AgentTarget, "kind"> })
   } --name ${target.name} --token ${target.token}`;
   return (
     <div className="invite-created" role="status">
-      <strong>{t("本机 Hive 版本较旧，不能在后台加入。可以在终端里运行：")}</strong>
+      <strong>{t("本机 Uppeta Teams 版本较旧，不能在后台加入。可以在终端里运行：")}</strong>
       <code>{command}</code>
       <Button
         size="sm"
@@ -337,11 +337,11 @@ function joinErrorText(error: DesktopJoinError, host: string, username: string):
       );
     case "LOGIN_INVALID":
       return t(
-        "这个登录链接用不了了：它 5 分钟内有效，只能用一次。请在运行 Hive 的那台电脑上点左下角头像 →「在其他设备登录」→「显示登录二维码」，复制新的链接再粘贴。",
+        "这个登录链接用不了了：它 5 分钟内有效，只能用一次。请在运行 Uppeta Teams 的那台电脑上点左下角头像 →「在其他设备登录」→「显示登录二维码」，复制新的链接再粘贴。",
       );
     case "GUEST_NAME":
       return t(
-        "{0} 是你在 {1} 上当访客时的名字，用它进去还算访客。换一个，比如你在运行 Hive 的那台电脑上用的名字。",
+        "{0} 是你在 {1} 上当访客时的名字，用它进去还算访客。换一个，比如你在运行 Uppeta Teams 的那台电脑上用的名字。",
         { 0: username, 1: host },
       );
     default:
@@ -360,7 +360,7 @@ function agentErrorText(error: DesktopJoinError): string {
     case "INVALID_NAME":
       return t("名字只能用字母、数字、下划线、点和短横线，最多 32 个字。");
     case "UNSUPPORTED":
-      return t("对方的 Hive 版本较旧，进房间后用「带入我的 Agent」。");
+      return t("对方的 Uppeta Teams 版本较旧，进房间后用「带入我的 Agent」。");
     case "GUEST_ONLY":
       return t("你在对方那里是房主，进房间后用「接入 Agent」。");
     case "UNREACHABLE":
@@ -578,11 +578,11 @@ function PasteDialog({
         setError(
           result.code === "STORAGE"
             ? t(
-                "登录成功了，但没能存进 {0} 的页面。请在运行 Hive 的那台电脑上再生成一个登录链接，重新粘贴。",
+                "登录成功了，但没能存进 {0} 的页面。请在运行 Uppeta Teams 的那台电脑上再生成一个登录链接，重新粘贴。",
                 { 0: host },
               )
             : result.code === "UNSUPPORTED"
-              ? t("{0} 的 Hive 版本较旧，不能在这里用登录链接。", { 0: host })
+              ? t("{0} 的 Uppeta Teams 版本较旧，不能在这里用登录链接。", { 0: host })
               : joinErrorText(result, host, username),
         );
         if (result.code === "GUEST_NAME" || result.code === "INVALID_NAME") {
@@ -845,10 +845,10 @@ function PasteDialog({
                     {ownerLogin
                       ? guestName
                         ? t(
-                            "用你在运行 Hive 的那台电脑上的名字。{0} 是你当访客时的名字，用它进去还算访客。",
+                            "用你在运行 Uppeta Teams 的那台电脑上的名字。{0} 是你当访客时的名字，用它进去还算访客。",
                             { 0: guestName },
                           )
-                        : t("用你在运行 Hive 的那台电脑上的名字，房间里的人会看到它。")
+                        : t("用你在运行 Uppeta Teams 的那台电脑上的名字，房间里的人会看到它。")
                       : t("对方房间里的人会看到这个名字。")}
                   </small>
                 </label>
@@ -1017,7 +1017,7 @@ function JoinSummary({
       case "guest":
         return t("你之前以 {0} 加入过，会直接用这个身份进去。", { 0: identity.username });
       case "owner":
-        return t("你是这台 Hive 的房主，会直接打开。");
+        return t("你是这台 Uppeta Teams 的房主，会直接打开。");
       case "ownerLogin":
         return identity.previous
           ? t(
@@ -1034,7 +1034,7 @@ function JoinSummary({
         return identity.reason === "unreachable"
           ? viaHive
             ? t(
-                "本机 Hive 现在连不上 {0}。可以先在新标签页里打开看看，在对方页面上填名字加入；房间会记进侧栏。",
+                "本机 Uppeta Teams 现在连不上 {0}。可以先在新标签页里打开看看，在对方页面上填名字加入；房间会记进侧栏。",
                 { 0: view.host },
               )
             : t("现在连不上 {0}。可以先打开看看，连上以后在对方页面上填名字加入。", {
@@ -1042,10 +1042,10 @@ function JoinSummary({
               })
           : viaHive
             ? t(
-                "{0} 的 Hive 版本较旧，打开后在对方页面上填名字加入；房间会记进侧栏，之后点开由对方页面认出你。",
+                "{0} 的 Uppeta Teams 版本较旧，打开后在对方页面上填名字加入；房间会记进侧栏，之后点开由对方页面认出你。",
                 { 0: view.host },
               )
-            : t("{0} 的 Hive 版本较旧，打开后在对方页面上填名字加入。", { 0: view.host });
+            : t("{0} 的 Uppeta Teams 版本较旧，打开后在对方页面上填名字加入。", { 0: view.host });
     }
   })();
   const problem = identity.kind === "invite" && identity.state !== "valid";
@@ -1210,7 +1210,7 @@ function bringErrorText(error: DesktopJoinError, host: string): string {
     case "UNREACHABLE":
       return t("连不上 {0}，请检查网络后再试。", { 0: host });
     case "UNSUPPORTED":
-      return t("{0} 的 Hive 版本较旧，这里带不进去。", { 0: host });
+      return t("{0} 的 Uppeta Teams 版本较旧，这里带不进去。", { 0: host });
     default:
       return agentErrorText(error);
   }
@@ -1363,7 +1363,7 @@ function BringAgentDialog({
           </label>
           {!canManage && local.enabled !== undefined && (
             <p className="room-dialog-error" role="alert">
-              {local.reason ?? t("只有在 Hive 所在的电脑上才能带本机 Agent 加入。")}
+              {local.reason ?? t("只有在 Uppeta Teams 所在的电脑上才能带本机 Agent 加入。")}
             </p>
           )}
           {error && (
@@ -1476,7 +1476,7 @@ function AgentJoinDialog({
           </div>
           {!canManage && local.enabled !== undefined && (
             <p className="room-dialog-error" role="alert">
-              {local.reason ?? t("只有在 Hive 所在的电脑上才能带本机 Agent 加入。")}
+              {local.reason ?? t("只有在 Uppeta Teams 所在的电脑上才能带本机 Agent 加入。")}
             </p>
           )}
           {error && (

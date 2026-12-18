@@ -49,7 +49,7 @@ const servers: DesktopRemoteServer[] = [
     url: "http://10.0.0.2:8787/#kx001",
     lastOpenedAt: "2026-12-04T09:00:00Z",
     open: true,
-    name: "小明的 Hive",
+    name: "小明的 Uppeta Teams",
     reportedAt: new Date(Date.now() - 5_000).toISOString(),
     rooms: [
       room("kx001", { name: "设计评审", unread: true, mention: true, attention: 2, running: 1 }),
@@ -193,7 +193,7 @@ afterEach(() => {
 });
 
 describe("别人的房间并进房间列表", () => {
-  it("你去过的：一行，名字右边只有 ↗ 图标（对方 Hive 是谁在悬停里），未读、@ 我、等你处理的标记和本机房间行同一套；只有 Agent 在的房间留在最下面", async () => {
+  it("你去过的：一行，名字右边只有 ↗ 图标（对方 Uppeta Teams 是谁在悬停里），未读、@ 我、等你处理的标记和本机房间行同一套；只有 Agent 在的房间留在最下面", async () => {
     installBridge();
     const { local } = installLocal();
     render(<Harness local={local} />);
@@ -201,7 +201,7 @@ describe("别人的房间并进房间列表", () => {
     // 最下面只剩还有只有 Agent 在的房间的服务器：10.0.0.3 的房间你都进得去，不再列
     const sections = within(group).getAllByRole("group");
     expect(sections.map((section) => section.getAttribute("aria-label"))).toEqual([
-      "小明的 Hive",
+      "小明的 Uppeta Teams",
       "10.0.0.9:8787",
     ]);
 
@@ -214,16 +214,16 @@ describe("别人的房间并进房间列表", () => {
         .getByRole("button", { name: /^# 设计评审/ })
         .getAttribute("aria-label"),
     ).toBe(
-      "# 设计评审，小明的 Hive（10.0.0.2:8787），2 个任务需要处理，有人 @ 你，有未读消息，1 个任务进行中",
+      "# 设计评审，小明的 Uppeta Teams（10.0.0.2:8787），2 个任务需要处理，有人 @ 你，有未读消息，1 个任务进行中",
     );
     expect(design.querySelector(".room-task.attention")?.textContent).toBe("2");
     expect(design.querySelector(".room-task.mention")?.textContent).toBe("@");
     expect(design.querySelector(".room-task.running")).not.toBeNull();
     expect(design.querySelector(".room-unread")).not.toBeNull();
-    // 标签只剩图标（不撞名不写服务器名）；读屏名字和悬停说清是谁的 Hive、地址
+    // 标签只剩图标（不撞名不写服务器名）；读屏名字和悬停说清是谁的 Uppeta Teams、地址
     const tag = design.querySelector<HTMLElement>(".room-item-remote")!;
     expect(tag.textContent).toBe("");
-    expect(tag.getAttribute("aria-label")).toBe("小明的 Hive（10.0.0.2:8787）");
+    expect(tag.getAttribute("aria-label")).toBe("小明的 Uppeta Teams（10.0.0.2:8787）");
     expect(tag.hasAttribute("data-stale")).toBe(false);
     expect(tag.querySelectorAll("svg")).toHaveLength(1);
     // 对方窗口里正开着的房间：标签里带个小圆点，不画成本机的「当前房间」（常亮的只有一个）
@@ -235,7 +235,7 @@ describe("别人的房间并进房间列表", () => {
       within(current)
         .getByRole("button", { name: /^# 房间 general/ })
         .getAttribute("aria-label"),
-    ).toBe("# 房间 general，小明的 Hive（10.0.0.2:8787），窗口已打开");
+    ).toBe("# 房间 general，小明的 Uppeta Teams（10.0.0.2:8787），窗口已打开");
     // 窗口没开着的服务器：标签里带个小时钟，悬停说这是什么时候的数；没有「窗口已打开」的圆点
     const closed = row(/^# 设计，10\.0\.0\.3:8787，/);
     expect(closed.querySelector(".remote-server-open-dot")).toBeNull();
@@ -262,12 +262,14 @@ describe("别人的房间并进房间列表", () => {
 
     // 最下面的组头：写服务器名字和只有 Agent 在的房间数；窗口开着带小圆点
     const [first, agentOnly] = sections;
-    expect(within(first!).getByText("小明的 Hive").textContent).toBe("小明的 Hive");
+    expect(within(first!).getByText("小明的 Uppeta Teams").textContent).toBe("小明的 Uppeta Teams");
     expect(within(first!).getByLabelText("窗口已打开")).not.toBeNull();
     const toggle = within(first!)
       .getAllByRole("button")
       .find((button) => button.getAttribute("aria-expanded") !== null)!;
-    expect(toggle.getAttribute("aria-label")).toBe("小明的 Hive，1 个房间只有你的 Agent 在");
+    expect(toggle.getAttribute("aria-label")).toBe(
+      "小明的 Uppeta Teams，1 个房间只有你的 Agent 在",
+    );
     // 只有 Agent 在的房间（kx002 你没进去过）：同一个房间的两个 Agent 并成一行；在线的只写名字，不在线的才写状态
     const agentRoom = within(first!).getByRole("button", {
       name: /^# kx002，guest-bot · 在线、review-bot · 已离线，打开设置$/,
@@ -313,7 +315,7 @@ describe("别人的房间并进房间列表", () => {
     expect(event.type).toBe("contextmenu");
     expect(entry.id).toBe("remote:http://10.0.0.2:8787#kx001");
     expect(entry.room.name).toBe("设计评审");
-    expect(entry.serverName).toBe("小明的 Hive");
+    expect(entry.serverName).toBe("小明的 Uppeta Teams");
     expect(menu.mock.calls[0]).toHaveLength(2);
     const more = within(design).getByRole("button", { name: "设计评审 房间的更多操作" });
     fireEvent.click(more);
@@ -324,7 +326,7 @@ describe("别人的房间并进房间列表", () => {
     installBridge();
     const { local } = installLocal();
     render(<Harness local={local} />);
-    const first = (await screen.findAllByRole("group", { name: "小明的 Hive" }))[0]!;
+    const first = (await screen.findAllByRole("group", { name: "小明的 Uppeta Teams" }))[0]!;
     const toggle = within(first)
       .getAllByRole("button")
       .find((button) => button.getAttribute("aria-expanded") !== null)!;
@@ -340,7 +342,7 @@ describe("别人的房间并进房间列表", () => {
     ]);
     cleanup();
     render(<Harness local={local} />);
-    const again = (await screen.findAllByRole("group", { name: "小明的 Hive" }))[0]!;
+    const again = (await screen.findAllByRole("group", { name: "小明的 Uppeta Teams" }))[0]!;
     const toggleAgain = within(again)
       .getAllByRole("button")
       .find((button) => button.getAttribute("aria-expanded") !== null)!;
@@ -413,7 +415,7 @@ describe("别人的房间并进房间列表", () => {
     );
   });
 
-  it("本机端口（SSH 隧道转过来的）：组头悬停说清这是这台电脑上的端口，一般连到别的电脑上的 Hive", async () => {
+  it("本机端口（SSH 隧道转过来的）：组头悬停说清这是这台电脑上的端口，一般连到别的电脑上的 Uppeta Teams", async () => {
     installBridge([]);
     const { local } = installLocal([
       join("join-9", "http://127.0.0.1:18787", "build", "macmini-bee", "online"),
@@ -424,7 +426,7 @@ describe("别人的房间并进房间列表", () => {
       section.closest(".remote-servers")?.querySelector(".remote-servers-title")?.textContent,
     ).toBe("你的 Agent 在别人的服务器上");
     expect(await hoverTooltip(within(section).getByText("127.0.0.1:18787"))).toBe(
-      "127.0.0.1:18787 是这台电脑上的端口，一般是转到别的电脑上的 Hive（比如 SSH 隧道）",
+      "127.0.0.1:18787 是这台电脑上的端口，一般是转到别的电脑上的 Uppeta Teams（比如 SSH 隧道）",
     );
   });
 
@@ -432,7 +434,7 @@ describe("别人的房间并进房间列表", () => {
     const { remote, push } = installBridge();
     const { local } = installLocal();
     render(<Harness local={local} />);
-    const group = (await screen.findAllByRole("group", { name: "小明的 Hive" }))[0]!;
+    const group = (await screen.findAllByRole("group", { name: "小明的 Uppeta Teams" }))[0]!;
     const forget = within(group).getByRole("button", { name: /^忘掉 10\.0\.0\.2:8787/ });
     fireEvent.click(forget);
     fireEvent.click(within(group).getByRole("button", { name: "取消" }));
@@ -445,7 +447,7 @@ describe("别人的房间并进房间列表", () => {
     expect(remote.remove).toHaveBeenCalledWith("http://10.0.0.2:8787");
     // 桌面端推来新列表：忘掉的服务器没了，并进房间列表的那两行也没了；10.0.0.3 的还在
     push(servers.slice(1));
-    expect(screen.queryByRole("group", { name: "小明的 Hive" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "小明的 Uppeta Teams" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^# 设计评审/ })).toBeNull();
     expect(screen.getByRole("button", { name: /^# 设计，10\.0\.0\.3:8787，/ })).toBeTruthy();
   });
@@ -538,13 +540,13 @@ describe("别人的房间的旧数据", () => {
   });
 });
 
-describe("浏览器里（网页版）：本机 Hive 记着的你以访客身份加入的房间", () => {
+describe("浏览器里（网页版）：本机 Uppeta Teams 记着的你以访客身份加入的房间", () => {
   const hiveServers: GuestServer[] = [
     {
       origin: "http://10.0.0.2:8787",
       key: "6c67d0d5187e",
       host: "10.0.0.2:8787",
-      name: "小明的 Hive",
+      name: "小明的 Uppeta Teams",
       username: "alice",
       rooms: [
         { id: "kx001", name: "设计评审", unread: true },
@@ -598,14 +600,14 @@ describe("浏览器里（网页版）：本机 Hive 记着的你以访客身份�
     return { local, guestRooms };
   }
 
-  it("没有桌面端也列出来：图标的读屏名字写对方 Hive 的名字，未读照本机 Hive 问到的；悬停说清数从哪来、连不上时说连不上", async () => {
+  it("没有桌面端也列出来：图标的读屏名字写对方 Uppeta Teams 的名字，未读照本机 Uppeta Teams 问到的；悬停说清数从哪来、连不上时说连不上", async () => {
     const { local, guestRooms } = installHive();
     render(<Harness local={local} />);
     const design = (await screen.findByRole("button", { name: /^# 设计评审/ })).closest(
       ".room-item",
     )!;
     expect(design.querySelector(".room-item-remote")?.getAttribute("aria-label")).toContain(
-      "小明的 Hive",
+      "小明的 Uppeta Teams",
     );
     expect(design.querySelector(".room-unread")).not.toBeNull();
     const weekly = screen.getByRole("button", { name: /^# 周会/ }).closest(".room-item")!;
@@ -614,7 +616,7 @@ describe("浏览器里（网页版）：本机 Hive 记着的你以访客身份�
     const ops = screen.getByRole("button", { name: /^# 运维/ }).closest(".room-item")!;
     const tag = ops.querySelector<HTMLElement>(".room-item-remote")!;
     expect(await hoverTooltip(tag, { from: tag.previousElementSibling! })).toMatch(
-      /^10\.0\.0\.9:8787，本机 Hive 现在连不上 10\.0\.0\.9:8787，显示的是上次问到的/,
+      /^10\.0\.0\.9:8787，本机 Uppeta Teams 现在连不上 10\.0\.0\.9:8787，显示的是上次问到的/,
     );
   });
 
@@ -641,7 +643,7 @@ describe("浏览器里（网页版）：本机 Hive 记着的你以访客身份�
     open.mockRestore();
   });
 
-  it("要不到交接码（本机 Hive 一时出错）：照样打开对方的房间，由对方页面自己认", async () => {
+  it("要不到交接码（本机 Uppeta Teams 一时出错）：照样打开对方的房间，由对方页面自己认", async () => {
     const tab = {
       opener: {} as unknown,
       closed: false,
@@ -660,7 +662,7 @@ describe("浏览器里（网页版）：本机 Hive 记着的你以访客身份�
     open.mockRestore();
   });
 
-  it("刚加入、忘掉以后马上重拉；不是房主（本机 Hive 不给用）时整块不出", async () => {
+  it("刚加入、忘掉以后马上重拉；不是房主（本机 Uppeta Teams 不给用）时整块不出", async () => {
     const { local, guestRooms } = installHive();
     render(<Harness local={local} />);
     await screen.findByRole("button", { name: /^# 设计评审/ });
@@ -674,7 +676,7 @@ describe("浏览器里（网页版）：本机 Hive 记着的你以访客身份�
     expect(document.querySelector(".remote-room")).toBeNull();
   });
 
-  /** 别人房间里 @ 你的一条摘要（本机 Hive 的后台连接记的） */
+  /** 别人房间里 @ 你的一条摘要（本机 Uppeta Teams 的后台连接记的） */
   const mentionOf = (roomId: string, minute: number): RemoteMention => ({
     key: "6c67d0d5187e",
     roomId,
@@ -687,7 +689,7 @@ describe("浏览器里（网页版）：本机 Hive 记着的你以访客身份�
   const rowOf = (name: string) =>
     screen.getByRole("button", { name: new RegExp(`^# ${name}`) }).closest(".room-item")!;
 
-  it("@ 角标：本机 Hive 报了还没看的 @、摘要里有那个房间、房间还有未读的，标 @；悬停说明跟着写", async () => {
+  it("@ 角标：本机 Uppeta Teams 报了还没看的 @、摘要里有那个房间、房间还有未读的，标 @；悬停说明跟着写", async () => {
     const { local } = installHive([{ ...hiveServers[0]!, mentions: 1 }, hiveServers[1]!], true, [
       mentionOf("kx001", 5),
       mentionOf("kx002", 3),
@@ -703,7 +705,7 @@ describe("浏览器里（网页版）：本机 Hive 记着的你以访客身份�
     expect(rowOf("周会").querySelector(".room-task.mention")).toBeNull();
   });
 
-  it("本机 Hive 推 guest-rooms.changed：那一台直接换上，未读点、@ 角标跟着变，不用等轮询", async () => {
+  it("本机 Uppeta Teams 推 guest-rooms.changed：那一台直接换上，未读点、@ 角标跟着变，不用等轮询", async () => {
     const { local, guestRooms } = installHive();
     render(<Harness local={local} />);
     await screen.findByRole("button", { name: /^# 周会/ });
@@ -713,7 +715,7 @@ describe("浏览器里（网页版）：本机 Hive 记着的你以访客身份�
       emitRemoteRoomsEvent({
         type: "remote.mention",
         mention: mentionOf("kx002", 7),
-        hiveName: "小明的 Hive",
+        hiveName: "小明的 Uppeta Teams",
         roomName: "周会",
       });
       emitRemoteRoomsEvent({
@@ -736,7 +738,7 @@ describe("浏览器里（网页版）：本机 Hive 记着的你以访客身份�
     expect(guestRooms.list).toHaveBeenCalledTimes(calls);
   });
 
-  it("轮询：本机 Hive 太旧（没有 @ 摘要）时 30 秒一次；每一台都连着后台连接的放宽到 2 分钟", async () => {
+  it("轮询：本机 Uppeta Teams 太旧（没有 @ 摘要）时 30 秒一次；每一台都连着后台连接的放宽到 2 分钟", async () => {
     vi.useFakeTimers();
     try {
       const old = installHive();
@@ -767,7 +769,7 @@ describe("浏览器里（网页版）：本机 Hive 记着的你以访客身份�
       expect(live.guestRooms.mentions).toHaveBeenCalledTimes(2);
       cleanup();
 
-      // 有一台是太新的档位（没有后台连接）、或本机 Hive 没开后台连接（沙箱预览，不报条数）：照旧 30 秒
+      // 有一台是太新的档位（没有后台连接）、或本机 Uppeta Teams 没开后台连接（沙箱预览，不报条数）：照旧 30 秒
       for (const list of [
         [linked[0]!, { ...linked[1]!, tier: "too-new" as const }],
         hiveServers.map((server) => ({ ...server, tier: "full" as const })),
@@ -784,7 +786,7 @@ describe("浏览器里（网页版）：本机 Hive 记着的你以访客身份�
     }
   });
 
-  it("「@ 我时推到飞书私聊」：改了以后用本机 Hive 回的那一台换上", async () => {
+  it("「@ 我时推到飞书私聊」：改了以后用本机 Uppeta Teams 回的那一台换上", async () => {
     let state: RemoteServersState | undefined;
     const { local, guestRooms } = installHive();
     render(<Harness local={local} onState={(next) => (state = next)} />);
@@ -802,7 +804,7 @@ describe("浏览器里（网页版）：本机 Hive 记着的你以访客身份�
         origin: "http://10.0.0.2:8787",
         key: "6c67d0d5187e",
         host: "10.0.0.2:8787",
-        name: "小明的 Hive",
+        name: "小明的 Uppeta Teams",
         rooms: [{ id: "kx001", name: "设计评审", unread: false }],
         refreshedAt: fresh,
         status: "ok",
@@ -841,7 +843,7 @@ describe("浏览器里（网页版）：本机 Hive 记着的你以访客身份�
     open.mockRestore();
   });
 
-  it("本机 Hive 拉不到（旧版 Server）：当作没有，列表照常、算到齐了", async () => {
+  it("本机 Uppeta Teams 拉不到（旧版 Server）：当作没有，列表照常、算到齐了", async () => {
     const { local } = installHive(new Error("404"));
     const states: boolean[] = [];
     render(<Harness local={local} onState={(state) => states.push(state.ready)} />);

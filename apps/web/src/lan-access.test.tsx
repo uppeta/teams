@@ -102,7 +102,7 @@ describe("允许局域网设备访问", () => {
   });
 
   it("Windows 防火墙拦着、还没放行时提示去放行，附上程序路径，说明只在本机用可以不管；放行了就不提示", async () => {
-    const program = "C:\\Users\\rd\\AppData\\Local\\SuperHive\\app-0.5.0\\SuperHive.exe";
+    const program = "C:\\Users\\rd\\AppData\\Local\\Uppeta Teams\\app-0.5.0\\Uppeta Teams.exe";
     installBridge({
       state: { enabled: true, managed: true, restarting: false },
       firewall: { status: "blocked", program },
@@ -120,7 +120,7 @@ describe("允许局域网设备访问", () => {
     const second = render(<OwnerDevicesPanel local={local} />);
     expect(
       await screen.findByText(
-        /Windows 防火墙还没放行 SuperHive，手机和其他电脑可能连不上；只在这台电脑上用可以不管/,
+        /Windows 防火墙还没放行 Uppeta Teams，手机和其他电脑可能连不上；只在这台电脑上用可以不管/,
       ),
     ).toBeTruthy();
     second.unmount();

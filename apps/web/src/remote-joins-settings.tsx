@@ -124,7 +124,7 @@ export function RemoteJoinsGroup({
           <h4>{t("带到别处的 Agent")}</h4>
           <p>
             {t(
-              "这台电脑上被带进别人 Hive 房间的 Agent。在这里看它在不在线、让它离线或退出对方的房间；侧栏最下面「你的 Agent 在别人的服务器上」里点一下也能做。",
+              "这台电脑上被带进别人 Uppeta Teams 房间的 Agent。在这里看它在不在线、让它离线或退出对方的房间；侧栏最下面「你的 Agent 在别人的服务器上」里点一下也能做。",
             )}
           </p>
         </div>

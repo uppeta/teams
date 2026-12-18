@@ -261,7 +261,7 @@ export function ProviderChoices({
 
   const builtin = (
     <section className="provider-group" role="group" aria-labelledby={`${ids}-builtin`}>
-      <GroupHead id={`${ids}-builtin`} title={t("内置")} hint={t("Hive 自带，不用另装")} />
+      <GroupHead id={`${ids}-builtin`} title={t("内置")} hint={t("Uppeta Teams 自带，不用另装")} />
       <div className="provider-bee-row">
         {beeProblem ? (
           <div className="provider-missing-card provider-bee-unavailable" data-provider="bee">

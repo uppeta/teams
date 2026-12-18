@@ -10,6 +10,7 @@ import {
   type ImGroupStatus,
 } from "@superhive/protocol";
 import type { SecretBox } from "./secret-box.js";
+import { imLocaleOf } from "./im-texts.js";
 import type { ImRich } from "./types.js";
 
 /** 渠道私有的非机密配置，如飞书 appId、区域；机密部分加密后单独存放 */
@@ -212,7 +213,7 @@ export function publicConnection(
 ): ImConnection {
   return {
     level: connection.level,
-    locale: connection.config.locale === "en" ? "en" : "zh-CN",
+    locale: imLocaleOf(connection.config.locale),
     // 没设过的（包括以前的连接）都是「所有房间」
     scope: connection.config.scope === "current" ? "current" : "all",
     crossRoomAll: connection.config.crossRoomAll === "true",

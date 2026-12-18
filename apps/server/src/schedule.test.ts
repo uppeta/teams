@@ -217,7 +217,7 @@ describe("hive_schedule", () => {
     });
     // 任务正文里的 @ 被转义，不会借定时任务唤醒别人
     expect(fired.content).toContain("＠rd-codex");
-    expect(fired.content).toContain("Hive 代 Alice 发出");
+    expect(fired.content).toContain("Uppeta Teams 代 Alice 发出");
     const firedSchedule = scheduleOf(
       await alice.next(
         (event) => event.type === "schedule.updated" && event.schedule.status === "fired",

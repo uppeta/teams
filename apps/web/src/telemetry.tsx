@@ -299,7 +299,7 @@ export function TelemetryNotice({
     event.preventDefault();
     close();
   };
-  const title = t("帮我们把 SuperHive 做得更好");
+  const title = t("帮我们把 Uppeta Teams 做得更好");
 
   return (
     <UpdateCornerPortal>

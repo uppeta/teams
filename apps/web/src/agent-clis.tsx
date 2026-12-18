@@ -596,7 +596,7 @@ function AgentCliCard({
       )}
       {info.builtin && (
         <small className="agent-cli-path">
-          {t("随 Hive 安装和升级，配置在 {0}", { 0: "~/.superhive/bee" })}
+          {t("随 Uppeta Teams 安装和升级，配置在 {0}", { 0: "~/.superhive/bee" })}
         </small>
       )}
       {needsSetup && (
@@ -606,7 +606,7 @@ function AgentCliCard({
       )}
       {info.builtin && info.status === "broken" && !info.nodeGap && (
         <p className="settings-note warning">
-          {t("这个 Hive 安装包里缺少内置的 Bee，重新安装 Hive 即可。")}
+          {t("这个 Uppeta Teams 安装包里缺少内置的 Bee，重新安装 Uppeta Teams 即可。")}
         </p>
       )}
       {launched && !launched.runnable && launched.error && (
@@ -629,7 +629,7 @@ function AgentCliCard({
         <p className="settings-note warning">
           {info.builtin
             ? t(
-                "内置的 Bee 需要 Node {0}，跑 Agent 的是 Node {1}。升级 Node 后重启 Hive，或改用桌面版（自带新版 Node）。",
+                "内置的 Bee 需要 Node {0}，跑 Agent 的是 Node {1}。升级 Node 后重启 Uppeta Teams，或改用桌面版（自带新版 Node）。",
                 {
                   0: info.nodeGap.required,
                   1: info.nodeGap.current,
@@ -805,7 +805,7 @@ export function CommandSteps({
  */
 export function apiKeyBillingNote(name: string): string {
   return t(
-    "这台电脑的环境里有 {0}，Hive 拉起的 Claude Code 会按 API key 计费，不走订阅。要走订阅，从启动 Hive 的环境里去掉它，再重启 Hive。",
+    "这台电脑的环境里有 {0}，Uppeta Teams 拉起的 Claude Code 会按 API key 计费，不走订阅。要走订阅，从启动 Uppeta Teams 的环境里去掉它，再重启 Uppeta Teams。",
     { 0: name },
   );
 }

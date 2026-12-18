@@ -61,7 +61,7 @@ describe("AccessGate", () => {
     });
     expect(screen.getByText("连接失败")).toBeTruthy();
     expect(
-      screen.getByText("等待 Hive Server 响应超时，请确认服务已启动并检查网络。"),
+      screen.getByText("等待 Uppeta Teams Server 响应超时，请确认服务已启动并检查网络。"),
     ).toBeTruthy();
     expect(screen.getByText("正在自动重试，服务恢复后会直接进入。")).toBeTruthy();
   });

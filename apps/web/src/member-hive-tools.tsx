@@ -7,7 +7,7 @@ export function memberHiveToolsHint(participant: Participant): string | undefine
   const tools = participant.hiveTools;
   if (participant.type !== "agent" || tools?.status !== "unavailable") return undefined;
   const base = t(
-    "{0} 连不上 Hive 工具（MCP）：读不到附件和图片、看不到白板、不能委派，回复仍由 Bridge 代发。升级到最新版并重启这个 Agent；仍不行请查看它的日志。",
+    "{0} 连不上 Uppeta Teams 工具（MCP）：读不到附件和图片、看不到白板、不能委派，回复仍由 Bridge 代发。升级到最新版并重启这个 Agent；仍不行请查看它的日志。",
     { 0: participant.username },
   );
   return tools.detail ? `${base}\n${t("原因：{0}", { 0: tools.detail })}` : base;

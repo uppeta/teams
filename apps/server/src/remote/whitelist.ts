@@ -150,7 +150,7 @@ function cleanMeta(raw: unknown, base: RelayBase) {
   const meta = parsed.data;
   return {
     value: {
-      name: cleanRoomName(meta.name) || "SuperHive",
+      name: cleanRoomName(meta.name) || "Uppeta Teams",
       roomId: meta.roomId,
       httpUrl: base.http,
       wsUrl: base.ws,

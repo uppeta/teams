@@ -52,7 +52,7 @@ function api(initial: TelemetryStatus, mode: "local" | "device" = "local") {
 }
 
 describe("TelemetryNotice", () => {
-  const title = "帮我们把 SuperHive 做得更好";
+  const title = "帮我们把 Uppeta Teams 做得更好";
   const card = () => screen.queryByRole("region", { name: title });
   /** 让假时钟往前走，并等 Server 的回应落地 */
   const advance = (ms: number) =>

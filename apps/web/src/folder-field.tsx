@@ -163,7 +163,13 @@ export function FolderBrowser({
           ? { key: "drives", label: t("此电脑"), drives: true as const }
           : { key: "root", label: t("整台电脑"), path: "/" },
         ...(listing.defaults.launch && listing.defaults.launch !== home
-          ? [{ key: "launch", label: t("启动 Hive 的文件夹"), path: listing.defaults.launch }]
+          ? [
+              {
+                key: "launch",
+                label: t("启动 Uppeta Teams 的文件夹"),
+                path: listing.defaults.launch,
+              },
+            ]
           : []),
       ]
     : [];

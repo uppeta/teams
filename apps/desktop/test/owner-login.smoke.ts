@@ -254,12 +254,12 @@ test("a guest pastes the owner sign-in link into Join someone else's room and be
   expect(other.url()).not.toContain("login=");
   expect(remoteServersFile()).not.toContain(ticket);
   expect(remoteServersFile()).not.toContain("login=");
-  // Server 那边多了一台房主设备，名字是「系统 · SuperHive」
+  // Server 那边多了一台房主设备，名字是「系统 · Uppeta Teams」
   const { devices } = await hostApi<{ devices: Array<{ name: string; source: string }> }>(
     "/api/local/owner-devices",
   );
   expect(devices).toEqual([expect.objectContaining({ source: "pair" })]);
-  expect(devices[0]!.name).toMatch(/^(Mac|Windows|Linux) · SuperHive$/);
+  expect(devices[0]!.name).toMatch(/^(Mac|Windows|Linux) · Uppeta Teams$/);
 
   // 侧栏照样列出那台服务器的房间（房主页面也汇报）
   const remoteRooms = () =>
@@ -284,7 +284,7 @@ test("a guest pastes the owner sign-in link into Join someone else's room and be
 
   // 同一个链接再贴一次：已经是房主，直接打开，票不再用
   const again = await openJoinPanel(pair.url);
-  await expect(again.getByText("你是这台 Hive 的房主，会直接打开。")).toBeVisible({
+  await expect(again.getByText("你是这台 Uppeta Teams 的房主，会直接打开。")).toBeVisible({
     timeout: 20_000,
   });
   await again.getByRole("button", { name: /^(取消|Cancel)$/ }).click();

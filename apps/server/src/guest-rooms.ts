@@ -433,7 +433,7 @@ export type GuestRoomLookup =
 const normalizeQuery = (value: string) =>
   value.trim().replace(/^#+/, "").trim().toLocaleLowerCase();
 
-const DEFAULT_HIVE_NAME = "SuperHive";
+const DEFAULT_HIVE_NAME = "Uppeta Teams";
 
 /** 你在那台 Hive 上没有能用的访客身份（老版本对方只记下了房间、没换到令牌） */
 export class GuestRoomsPostIdentityError extends Error {
@@ -775,7 +775,7 @@ export class GuestRooms {
       },
       isLocal,
       serverName: (origin) => this.store.get(origin)?.name,
-      deviceName: "SuperHive",
+      deviceName: "Uppeta Teams",
     };
   }
 

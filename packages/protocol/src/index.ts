@@ -2192,7 +2192,7 @@ export const imDeliveryStatsSchema = z.object({
   filtered: z.number().int().nonnegative(),
 });
 /** IM 机器人说话用的语言（卡片、按钮、提示）；用户和 Agent 写的内容不翻译 */
-export const imLocaleSchema = z.enum(["zh-CN", "en"]);
+export const imLocaleSchema = z.enum(["zh-CN", "zh-TW", "en"]);
 /** IM 连接接收哪些房间的推送：all=房主所在的所有房间（默认），current=只收当前房间 */
 export const imScopeSchema = z.enum(["all", "current"]);
 export const imConnectionSchema = z.object({

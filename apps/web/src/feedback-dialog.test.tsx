@@ -123,7 +123,7 @@ describe("feedback dialog", () => {
     const preview = screen.getByRole("region", { name: "最终正文预览" });
     expect(preview.textContent).not.toContain("secret");
     expect(preview.textContent).not.toContain("alice");
-    expect(preview.textContent).not.toContain("SuperHive:");
+    expect(preview.textContent).not.toContain("Uppeta Teams:");
     expect(preview.textContent).not.toContain("Codex: 0.100.0");
     fireEvent.click(screen.getByRole("button", { name: "去 GitHub 确认提交" }));
     expect(open).toHaveBeenCalledWith(
@@ -213,7 +213,7 @@ describe("feedback dialog", () => {
       "Unrecognized flag: --cwd",
     );
     // 出问题的那次调用和那个 Agent 先展开
-    expect(screen.getByText(/OpenCode 不认识 SuperHive 传给它的参数/)).toBeTruthy();
+    expect(screen.getByText(/OpenCode 不认识 Uppeta Teams 传给它的参数/)).toBeTruthy();
     await runtimesLoaded();
     await waitFor(() => expect(screen.queryByText("正在读取日志…")).toBeNull());
     await waitFor(() => expect(screen.queryByText("正在读取…")).toBeNull());

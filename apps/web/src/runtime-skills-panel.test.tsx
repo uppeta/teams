@@ -77,7 +77,7 @@ describe("SkillsSection", () => {
       "终端里的 Claude Code 也一起变",
     );
     const superhive = screen.getByText("superhive").closest("li")!;
-    expect(within(superhive).getByText("Hive 自带")).toBeTruthy();
+    expect(within(superhive).getByText("Uppeta Teams 自带")).toBeTruthy();
     expect(within(superhive).queryByRole("switch")).toBeNull();
     expect(within(superhive).queryByRole("button", { name: /^删除/ })).toBeNull();
 

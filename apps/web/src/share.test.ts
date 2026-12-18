@@ -30,7 +30,7 @@ describe("buildShareMarkdown", () => {
       ],
       "general",
     );
-    expect(markdown).toContain("# SuperHive · #general 对话分享");
+    expect(markdown).toContain("# Uppeta Teams · #general 对话分享");
     expect(markdown).toContain("共 2 条消息");
     expect(markdown.indexOf("提问 **加粗**")).toBeLessThan(markdown.indexOf("回复"));
     expect(markdown).toContain("**bot** `AGENT`");

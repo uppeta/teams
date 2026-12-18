@@ -687,7 +687,7 @@ function McpStatusLine({ status }: { status: McpServerStatus }) {
     status.state === "needs-auth"
       ? t("Bee 下一轮会在房间里发登录链接，登录完把跳转后的地址贴回去。")
       : status.state === "reserved"
-        ? t("hive 这个名字留给 Hive 自己的协作工具，换个名字。")
+        ? t("hive 这个名字留给 Uppeta Teams 自己的协作工具，换个名字。")
         : status.state === "failed"
           ? status.error
           : undefined;
@@ -1190,7 +1190,7 @@ function PromptSection({ api, provider, config, onSaved }: SectionProps) {
       description={
         isBuiltinRuntime(provider)
           ? t("对这台电脑上内置 Bee 的所有会话生效。")
-          : t("对这台电脑上这个 CLI 的所有会话生效，包括 Hive 里的 Agent 和终端里的 CLI。")
+          : t("对这台电脑上这个 CLI 的所有会话生效，包括 Uppeta Teams 里的 Agent 和终端里的 CLI。")
       }
     >
       <FileEditor

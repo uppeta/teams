@@ -19,7 +19,7 @@ const MODES: ReadonlyArray<{ value: NetworkProxyMode; label: () => string; hint:
   {
     value: "system",
     label: () => t("跟随系统"),
-    hint: () => t("沿用启动 Hive 时终端里的代理变量；没有就用系统设置里的代理（推荐）"),
+    hint: () => t("沿用启动 Uppeta Teams 时终端里的代理变量；没有就用系统设置里的代理（推荐）"),
   },
   {
     value: "manual",
@@ -43,7 +43,7 @@ const problemText: Record<ProxyUrlProblem, string> = localized(() => ({
 }));
 
 const sourceText: Record<NetworkProxyState["effective"]["source"], string> = localized(() => ({
-  env: t("来自启动 Hive 时的环境变量"),
+  env: t("来自启动 Uppeta Teams 时的环境变量"),
   system: t("来自系统代理设置"),
   manual: t("手动填写"),
   none: t("直连"),
@@ -147,7 +147,7 @@ export function NetworkProxySettingsGroup({ local }: { local: LocalAgentsState }
           <h4>{t("网络代理")}</h4>
           <p>
             {t(
-              "影响 Hive 在这台电脑上启动的 Agent（以及它们调用的 claude、agy 等命令行工具）、邮箱收发和桌面端的检查、下载更新，不改系统设置。连不上海外的模型服务或 Gmail 时在这里设置。",
+              "影响 Uppeta Teams 在这台电脑上启动的 Agent（以及它们调用的 claude、agy 等命令行工具）、邮箱收发和桌面端的检查、下载更新，不改系统设置。连不上海外的模型服务或 Gmail 时在这里设置。",
             )}
           </p>
         </div>
@@ -223,7 +223,7 @@ export function NetworkProxySettingsGroup({ local }: { local: LocalAgentsState }
           </label>
           <p className="settings-note">
             {t(
-              "逗号分隔。本机回环地址（localhost、127.0.0.1、::1）和 Hive 自己的地址总会直连，不用写。",
+              "逗号分隔。本机回环地址（localhost、127.0.0.1、::1）和 Uppeta Teams 自己的地址总会直连，不用写。",
             )}
           </p>
         </div>

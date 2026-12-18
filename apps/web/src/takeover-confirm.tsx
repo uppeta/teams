@@ -31,10 +31,10 @@ function TakeoverConfirmBody({
       <span className="takeover-confirm-line">
         {platform === "darwin"
           ? t(
-              "换完以后，这台电脑的 Hive 归桌面端管，跟着客户端一起升级。关掉窗口 Hive 照常在后台运行；退出桌面端（⌘Q 或菜单栏图标里的「退出」）时 Hive 会停止，本机 Agent、飞书机器人、定时任务跟着断开。",
+              "换完以后，这台电脑的 Uppeta Teams 归桌面端管，跟着客户端一起升级。关掉窗口 Uppeta Teams 照常在后台运行；退出桌面端（⌘Q 或菜单栏图标里的「退出」）时 Uppeta Teams 会停止，本机 Agent、飞书机器人、定时任务跟着断开。",
             )
           : t(
-              "换完以后，这台电脑的 Hive 归桌面端管，跟着客户端一起升级。关掉窗口 Hive 照常在后台运行（缩到托盘）；在托盘图标里选「退出 SuperHive」时 Hive 会停止，本机 Agent、飞书机器人、定时任务跟着断开。",
+              "换完以后，这台电脑的 Uppeta Teams 归桌面端管，跟着客户端一起升级。关掉窗口 Uppeta Teams 照常在后台运行（缩到托盘）；在托盘图标里选「退出 Uppeta Teams」时 Uppeta Teams 会停止，本机 Agent、飞书机器人、定时任务跟着断开。",
             )}
       </span>
       {cliAutostart ? (
@@ -50,7 +50,9 @@ function TakeoverConfirmBody({
               defaultChecked
               onChange={(event) => onAutostart(event.currentTarget.checked)}
             />
-            <span>{t("同时开启「登录电脑后自动打开 SuperHive」，重启电脑后 Hive 自动恢复")}</span>
+            <span>
+              {t("同时开启「登录电脑后自动打开 Uppeta Teams」，重启电脑后 Uppeta Teams 自动恢复")}
+            </span>
           </label>
         )
       )}

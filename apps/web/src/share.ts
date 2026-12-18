@@ -16,7 +16,7 @@ export function formatShareTimestamp(iso: string): string {
 export function buildShareMarkdown(messages: ChatMessage[], roomName: string): string {
   const sorted = [...messages].sort((a, b) => a.seq - b.seq);
   const lines: string[] = [
-    t("# SuperHive · #{0} 对话分享", { 0: roomName }),
+    t("# Uppeta Teams · #{0} 对话分享", { 0: roomName }),
     "",
     t("> 共 {0} 条消息 · 导出于 {1}", {
       0: sorted.length,

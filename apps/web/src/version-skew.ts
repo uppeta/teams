@@ -92,18 +92,20 @@ export function takeoverBlockerText(
 ): string {
   switch (reason) {
     case "dev":
-      return t("开发版 Hive（pnpm dev）由开发环境管，在这里升级 superhive 后它会自己换代码。");
+      return t(
+        "开发版 Uppeta Teams（pnpm dev）由开发环境管，在这里升级 superhive 后它会自己换代码。",
+      );
     case "no-token":
-      return t("这个 Hive 是老版本起的，桌面端请不动它：升级后在终端里重启一次。");
+      return t("这个 Uppeta Teams 是老版本起的，桌面端请不动它：升级后在终端里重启一次。");
     case "custom-config":
       return t(
-        "这个 Hive 带自定义配置（端口、对外地址或关闭了本机 Agent），桌面端不替你改：在终端里升级，配置会沿用。",
+        "这个 Uppeta Teams 带自定义配置（端口、对外地址或关闭了本机 Agent），桌面端不替你改：在终端里升级，配置会沿用。",
       );
     case "server-newer":
       return t("这个 Server 不比桌面端旧，不用换。");
     case "no-handover":
       return t(
-        "这个 Hive 是旧版本，换掉它会让本机 Agent 下线：在终端里升级，或等 Agent 空闲再换。",
+        "这个 Uppeta Teams 是旧版本，换掉它会让本机 Agent 下线：在终端里升级，或等 Agent 空闲再换。",
       );
     case "cli-autostart":
       return t(
@@ -111,7 +113,7 @@ export function takeoverBlockerText(
       );
     case "systemd":
       return t(
-        "这个 Hive 是老版本的 hive autostart 用 systemd 拉起的，换掉它时 systemd 会把本机 Agent 一起停掉：按下面的命令在终端里升级（新版会先把自启改好），或等 Agent 空闲再换。",
+        "这个 Uppeta Teams 是老版本的 hive autostart 用 systemd 拉起的，换掉它时 systemd 会把本机 Agent 一起停掉：按下面的命令在终端里升级（新版会先把自启改好），或等 Agent 空闲再换。",
       );
   }
 }

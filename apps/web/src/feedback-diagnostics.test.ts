@@ -207,7 +207,7 @@ describe("prefill from where the problem happened", () => {
     const block = invocationDiagnostics(target.invocation, help);
     expect(block).toContain("状态: 失败 · 第 3 次执行");
     expect(block).toContain("时间: 2026-12-01 17:32 UTC");
-    expect(block).toContain("说明: OpenCode 不认识 SuperHive 传给它的参数");
+    expect(block).toContain("说明: OpenCode 不认识 Uppeta Teams 传给它的参数");
     expect(block).toContain(`报错: ${OPENCODE_ERROR}`);
     expect(block).not.toContain("private-room");
   });

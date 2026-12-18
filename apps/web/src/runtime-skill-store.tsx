@@ -249,7 +249,7 @@ export function SkillStore({ api }: { api: SkillStoreApi }) {
       )}
       <p className="runtime-store-foot">
         {t(
-          "搜索结果来自 skills.sh，内容由各仓库作者维护，Hive 没有审核过。装之前先看看 SKILL.md 和里面的脚本。",
+          "搜索结果来自 skills.sh，内容由各仓库作者维护，Uppeta Teams 没有审核过。装之前先看看 SKILL.md 和里面的脚本。",
         )}
       </p>
       {open && (

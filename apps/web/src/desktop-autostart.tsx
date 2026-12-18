@@ -25,7 +25,7 @@ export function confirmReplaceCliAutostart(): Promise<boolean> {
   return confirmAction({
     title: t("改成由桌面端在登录后打开？"),
     message: t(
-      "终端里开着 hive autostart，登录后会拉起命令行那份 Hive。两个都开着时谁先起来就用谁的，桌面端可能又连回旧版。确认后会关掉终端的开机自启（同 hive autostart off），改由桌面端负责。",
+      "终端里开着 hive autostart，登录后会拉起命令行那份 Uppeta Teams。两个都开着时谁先起来就用谁的，桌面端可能又连回旧版。确认后会关掉终端的开机自启（同 hive autostart off），改由桌面端负责。",
     ),
     confirmLabel: t("关掉终端的，改由桌面端负责"),
   });
@@ -46,14 +46,14 @@ function backgroundNote(platform: string, connected: boolean): string {
   // 连着终端里起的 Hive（hive start）：它不归桌面端管，退出桌面端也不会停
   if (connected)
     return t(
-      "现在连着的是终端里起的 Hive（hive start），关掉窗口或退出 SuperHive 都不会停止它，要停在终端里运行 hive stop。下面的开关管的是登录后由 SuperHive 自己起 Hive。",
+      "现在连着的是终端里起的 Uppeta Teams（hive start），关掉窗口或退出 Uppeta Teams 都不会停止它，要停在终端里运行 hive stop。下面的开关管的是登录后由 Uppeta Teams 自己起 Uppeta Teams。",
     );
   if (platform === "darwin")
     return t(
-      "关掉窗口 Hive 照常在后台运行，点 Dock 或菜单栏里的 SuperHive 图标回到窗口。退出 SuperHive（⌘Q 或菜单栏图标里的「退出」）才会停止 Hive，本机 Agent 跟着下线。",
+      "关掉窗口 Uppeta Teams 照常在后台运行，点 Dock 或菜单栏里的 Uppeta Teams 图标回到窗口。退出 Uppeta Teams（⌘Q 或菜单栏图标里的「退出」）才会停止 Uppeta Teams，本机 Agent 跟着下线。",
     );
   return t(
-    "关掉窗口 Hive 照常在后台运行，点托盘里的 SuperHive 图标回到窗口。在托盘图标里选「退出 SuperHive」才会停止 Hive，本机 Agent 跟着下线。",
+    "关掉窗口 Uppeta Teams 照常在后台运行，点托盘里的 Uppeta Teams 图标回到窗口。在托盘图标里选「退出 Uppeta Teams」才会停止 Uppeta Teams，本机 Agent 跟着下线。",
   );
 }
 
@@ -140,9 +140,9 @@ export function DesktopAutostartGroup({
           <SettingsSwitch
             checked={state.enabled}
             disabled={busy}
-            label={t("登录电脑后自动打开 SuperHive")}
+            label={t("登录电脑后自动打开 Uppeta Teams")}
             description={t(
-              "登录后在后台把 Hive 跑起来，不弹窗口；本机 Agent、飞书机器人、定时任务跟着恢复。",
+              "登录后在后台把 Uppeta Teams 跑起来，不弹窗口；本机 Agent、飞书机器人、定时任务跟着恢复。",
             )}
             onChange={(checked) => void set(checked)}
           />
@@ -151,7 +151,7 @@ export function DesktopAutostartGroup({
             <div className="desktop-autostart-approval" role="status">
               <p>
                 {t(
-                  "macOS 还没允许 SuperHive 在登录时打开：到「系统设置 → 通用 → 登录项」里把 SuperHive 打开。",
+                  "macOS 还没允许 Uppeta Teams 在登录时打开：到「系统设置 → 通用 → 登录项」里把 Uppeta Teams 打开。",
                 )}
               </p>
               <Button size="sm" onClick={() => void api.openSettings()}>
@@ -163,7 +163,7 @@ export function DesktopAutostartGroup({
             <div className="desktop-autostart-approval" role="status">
               <p>
                 {t(
-                  "终端里也开着 hive autostart：登录后两个都会去起 Hive，谁先起来就用谁的。留一个就够了。",
+                  "终端里也开着 hive autostart：登录后两个都会去起 Uppeta Teams，谁先起来就用谁的。留一个就够了。",
                 )}
               </p>
               <Button size="sm" onClick={() => void set(true)}>
@@ -174,7 +174,7 @@ export function DesktopAutostartGroup({
           {state.cli && !state.enabled && (
             <p className="settings-note">
               {t(
-                "终端里开着 hive autostart，登录后由命令行那份 Hive 负责。打开上面的开关会先问你要不要改成由桌面端负责。",
+                "终端里开着 hive autostart，登录后由命令行那份 Uppeta Teams 负责。打开上面的开关会先问你要不要改成由桌面端负责。",
               )}
             </p>
           )}

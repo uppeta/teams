@@ -468,10 +468,10 @@ export function SidePanel({
                                         key="local"
                                         content={
                                           local.mode === "device"
-                                            ? t("由 {0} 上的 Hive Server 启动", {
+                                            ? t("由 {0} 上的 Uppeta Teams Server 启动", {
                                                 0: local.hostLabel ?? t("Server 所在电脑"),
                                               })
-                                            : t("由本机 Hive Server 启动")
+                                            : t("由本机 Uppeta Teams Server 启动")
                                         }
                                       >
                                         <span>
@@ -699,7 +699,7 @@ export function offlineReconnectHint(
       !context.localAgentNames.has(participant.username.toLocaleLowerCase()));
   return joined
     ? // 命令单独一行：和说明挤在一起时会在名字的连字符处折行
-      `${t("到它那台电脑上，在 SuperHive 客户端的 设置 →「这台电脑」→「带到别处的 Agent」里点「重新上线」；只用命令行的，运行这条命令：")}\nnpx superhive agents start ${participant.username}`
+      `${t("到它那台电脑上，在 Uppeta Teams 客户端的 设置 →「这台电脑」→「带到别处的 Agent」里点「重新上线」；只用命令行的，运行这条命令：")}\nnpx superhive agents start ${participant.username}`
     : undefined;
 }
 

@@ -533,12 +533,12 @@ function useDesktopServerInfo(): DesktopServerInfo | undefined {
 
 /** 状态栏「来源」一行：桌面端自带的（哪份数据）、开发版、还是本机已经在跑的 */
 export function serverSourceLabel(info: DesktopServerInfo): string {
-  if (info.kind === "owned") return t("桌面端自带的 Hive · {0}", { 0: info.dataDir });
+  if (info.kind === "owned") return t("桌面端自带的 Uppeta Teams · {0}", { 0: info.dataDir });
   if (info.via === "dev")
     return info.repo
-      ? t("开发版 Hive（pnpm dev · {0}）", { 0: info.repo })
-      : t("开发版 Hive（pnpm dev）");
-  return t("本机已在运行的 Hive");
+      ? t("开发版 Uppeta Teams（pnpm dev · {0}）", { 0: info.repo })
+      : t("开发版 Uppeta Teams（pnpm dev）");
+  return t("本机已在运行的 Uppeta Teams");
 }
 
 export function StatusBar(props: StatusBarProps) {
@@ -758,7 +758,7 @@ export function StatusBar(props: StatusBarProps) {
           }
           label={
             <>
-              {meta?.name ?? "Hive"}
+              {meta?.name ?? "Uppeta Teams"}
               {version && <span className="status-item-meta">{version}</span>}
               {/* 桌面端里两边版本不一样时，把客户端的版本也写出来（一样的只在弹层里列） */}
               {desktop && skew.kind !== "none" && serverInfo?.appVersion && (
@@ -772,7 +772,7 @@ export function StatusBar(props: StatusBarProps) {
               {devFallback && <span className="status-connection-own">{t("桌面端自带")}</span>}
             </>
           }
-          tooltip={t("Hive 连接：{0}", { 0: connectionLabel(connectionState) })}
+          tooltip={t("Uppeta Teams 连接：{0}", { 0: connectionLabel(connectionState) })}
           popover={(close) => (
             <>
               <PopoverSection>
@@ -872,14 +872,16 @@ export function StatusBar(props: StatusBarProps) {
                 {devFallback && serverInfo?.kind === "owned" && (
                   <p className="status-popover-note">
                     {t(
-                      "开发版 Hive（pnpm dev）{0} 秒没起来，桌面端先用 {1} 的数据自己起了一个。要连回开发版：退出桌面端，等开发版起来再打开（两边用同一份数据时，桌面端不退出开发版起不来）。",
+                      "开发版 Uppeta Teams（pnpm dev）{0} 秒没起来，桌面端先用 {1} 的数据自己起了一个。要连回开发版：退出桌面端，等开发版起来再打开（两边用同一份数据时，桌面端不退出开发版起不来）。",
                       { 0: Math.round(devFallback.waitedMs / 1000), 1: serverInfo.dataDir },
                     )}
                   </p>
                 )}
                 {connectionState === "offline" && (
                   <p className="status-popover-note">
-                    {t("连不上 Hive Server，会自动重连；一直连不上请检查 Server 是否还在运行。")}
+                    {t(
+                      "连不上 Uppeta Teams Server，会自动重连；一直连不上请检查 Server 是否还在运行。",
+                    )}
                   </p>
                 )}
               </PopoverSection>

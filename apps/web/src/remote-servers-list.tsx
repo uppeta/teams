@@ -107,16 +107,18 @@ function staleReason(
   if (hive?.via === "hive") {
     switch (hive.hiveStatus) {
       case "unreachable":
-        return t("本机 Hive 现在连不上 {0}，显示的是上次问到的", { 0: hive.host });
+        return t("本机 Uppeta Teams 现在连不上 {0}，显示的是上次问到的", { 0: hive.host });
       case "ended":
         return t("你在那边的访客身份已到期或被移出，显示的是上次问到的");
       case "legacy":
         return t("对方是旧版本，只记下了房间；未读要打开房间才看得到");
       case "pending":
-        return t("本机 Hive 正在向对方问这个房间的情况");
+        return t("本机 Uppeta Teams 正在向对方问这个房间的情况");
       default:
         // 刚问过的不算旧：不挂小时钟
-        return stale ? t("本机 Hive 每分钟问一次；@ 你、等你处理要打开房间才看得到") : undefined;
+        return stale
+          ? t("本机 Uppeta Teams 每分钟问一次；@ 你、等你处理要打开房间才看得到")
+          : undefined;
     }
   }
   switch (stale) {
@@ -550,7 +552,9 @@ export function RemoteServerList({
   const title = t("你的 Agent 在别人的服务器上");
   return (
     <div className="remote-servers" role="group" aria-label={title}>
-      <Tooltip content={t("这台电脑上的 Agent 被带进了别人的 Hive，你本人没进去的房间列在这里")}>
+      <Tooltip
+        content={t("这台电脑上的 Agent 被带进了别人的 Uppeta Teams，你本人没进去的房间列在这里")}
+      >
         <div className="remote-servers-title">{title}</div>
       </Tooltip>
       {groups.map((group) => (
@@ -609,7 +613,9 @@ function RemoteServerSection({
   const name = t("{0}，{1} 个房间只有你的 Agent 在", { 0: group.name, 1: group.agents.length });
   // 组头悬停说清这是哪儿：地址，本机端口再说一句一般是转到别的电脑的隧道
   const where = loopbackPort(group.host)
-    ? t("{0} 是这台电脑上的端口，一般是转到别的电脑上的 Hive（比如 SSH 隧道）", { 0: group.host })
+    ? t("{0} 是这台电脑上的端口，一般是转到别的电脑上的 Uppeta Teams（比如 SSH 隧道）", {
+        0: group.host,
+      })
     : group.name === group.host
       ? undefined
       : group.host;

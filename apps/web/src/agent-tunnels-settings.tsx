@@ -18,7 +18,7 @@ const stateText: Record<AgentTunnel["state"], string> = localized(() => ({
   connected: t("已连接"),
   retrying: t("重连中"),
   unauthorized: t("远端不认了"),
-  replaced: t("被另一个 Hive 顶替"),
+  replaced: t("被另一个 Uppeta Teams 顶替"),
   disabled: t("已断开"),
 }));
 

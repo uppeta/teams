@@ -330,7 +330,7 @@ describe("single connection room navigation", () => {
         {
           kind: "toast",
           roomId: "general",
-          title: "Bob 在 SuperHive 提到了你",
+          title: "Bob 在 Uppeta Teams 提到了你",
           body: "general 3",
           tag: "mention-general",
           waiting: false,
@@ -373,7 +373,7 @@ describe("single connection room navigation", () => {
     }
   });
 
-  it("别人的房间：本机 Hive 推的 guest-rooms.changed、remote.mention 转给侧栏和右下角提示，切房间中途也转", () => {
+  it("别人的房间：本机 Uppeta Teams 推的 guest-rooms.changed、remote.mention 转给侧栏和右下角提示，切房间中途也转", () => {
     const got: string[] = [];
     const stop = onRemoteRoomsEvent((event) => got.push(event.type));
     try {

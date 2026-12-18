@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AGENT_INSTRUCTIONS } from "./agent-instructions.js";
+import {
+  AGENT_INSTRUCTIONS,
+  AGENT_INSTRUCTIONS_ZH_TW,
+  agentInstructions,
+  agentInstructionsLocale,
+} from "./agent-instructions.js";
 import { renderSkill, SKILL_RULES_BEGIN, SKILL_RULES_END, skillRules } from "./agent-skill.js";
 
 const skillFile = new URL("../../../skills/superhive/SKILL.md", import.meta.url);
@@ -24,7 +29,7 @@ describe("skills/superhive/SKILL.md", () => {
     expect(rendered).toBe(
       `前言\n${SKILL_RULES_BEGIN}\n\n${skillRules()}\n\n${SKILL_RULES_END}\n后记\n`,
     );
-    expect(skillRules()).not.toContain("# SuperHive Agent Instructions");
+    expect(skillRules()).not.toContain("# Uppeta Teams Agent Instructions");
     expect(AGENT_INSTRUCTIONS).toContain(skillRules().split("\n")[0]!);
     expect(() => renderSkill("没有标记")).toThrow();
   });
@@ -54,5 +59,22 @@ describe("skills/superhive/SKILL.md", () => {
       "你就是主 Agent 或房间没设主 Agent 时，交给另一个在线、不忙的 Agent，实在没人就在回复里 @ 人说明需要谁 review",
     );
     expect(AGENT_INSTRUCTIONS).toContain("派活时指定了 review 方的交给指定的");
+  });
+
+  it("繁体版规则：条目和简体版一一对应，语言参数认得 zh-TW", () => {
+    const numbered = (text: string) => text.split("\n").filter((line) => /^\d+\. /.test(line));
+    // 繁体版多一条「房间语言是繁体时用繁体回复」
+    expect(numbered(AGENT_INSTRUCTIONS_ZH_TW).length).toBe(numbered(AGENT_INSTRUCTIONS).length + 1);
+    expect(AGENT_INSTRUCTIONS_ZH_TW).toContain("# Uppeta Teams Agent Instructions");
+    expect(AGENT_INSTRUCTIONS_ZH_TW).toContain("繁體中文（台灣用語）");
+    expect(AGENT_INSTRUCTIONS_ZH_TW).toContain("用 hive_invoke 委派");
+    expect(AGENT_INSTRUCTIONS_ZH_TW).not.toMatch(/SuperHive|蜂巢|\bHive\b/);
+    expect(AGENT_INSTRUCTIONS).not.toMatch(/SuperHive|蜂巢|\bHive\b/);
+    expect(agentInstructionsLocale("zh-TW")).toBe("zh-TW");
+    expect(agentInstructionsLocale("zh-Hant")).toBe("zh-TW");
+    expect(agentInstructionsLocale("en")).toBe("zh-CN");
+    expect(agentInstructionsLocale(undefined)).toBe("zh-CN");
+    expect(agentInstructions("zh-TW")).toBe(AGENT_INSTRUCTIONS_ZH_TW);
+    expect(agentInstructions("zh-CN")).toBe(AGENT_INSTRUCTIONS);
   });
 });

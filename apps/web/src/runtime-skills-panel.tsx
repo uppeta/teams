@@ -32,7 +32,7 @@ const SOURCE_LABELS: Record<RuntimeSkillSource, string> = {
   shared: "共用目录",
   plugin: "插件",
   system: "CLI 自带",
-  superhive: "Hive 自带",
+  superhive: "Uppeta Teams 自带",
 };
 
 const errorMessage = (reason: unknown) =>
@@ -106,7 +106,9 @@ export function SkillsSection({
       description={
         <>
           {isBuiltinRuntime(provider)
-            ? t("启停写在 {0}，只影响 Hive 内置的 Bee。", { 0: skills.toggleLocation ?? "" })
+            ? t("启停写在 {0}，只影响 Uppeta Teams 内置的 Bee。", {
+                0: skills.toggleLocation ?? "",
+              })
             : skills.toggleLocation
               ? t("启停写在 {0}，改的是这台电脑上 {1} 的全局设置，终端里的 {1} 也一起变。", {
                   0: skills.toggleLocation,

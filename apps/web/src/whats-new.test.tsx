@@ -92,7 +92,7 @@ function setup(options: Setup = {}) {
 const cards = () => document.querySelectorAll(".whats-new-card");
 
 describe("要不要出、出哪一张", () => {
-  it("客户端和 Hive 都更新了只出一张，客户端优先；访客写清是这个 Hive", () => {
+  it("客户端和 Uppeta Teams 都更新了只出一张，客户端优先；访客写清是这个 Uppeta Teams", () => {
     expect(pickWhatsNew({ client: "0.9.8", hive: "0.9.8", guest: false })).toEqual({
       version: "0.9.8",
       source: "client",
@@ -102,7 +102,7 @@ describe("要不要出、出哪一张", () => {
     expect(pickWhatsNew({ client: undefined, hive: undefined, guest: false })).toBeUndefined();
   });
 
-  it("房主：Hive 说没看过、这台设备上也没看过才出（Hive 上没记成时这台设备不再出）", () => {
+  it("房主：Uppeta Teams 说没看过、这台设备上也没看过才出（Uppeta Teams 上没记成时这台设备不再出）", () => {
     expect(ownerHivePending("0.9.8", localStorage)).toBe("0.9.8");
     expect(ownerHivePending(undefined, localStorage)).toBeUndefined();
     localStorage.setItem(OWNER_SEEN_KEY, "0.9.8");
@@ -121,7 +121,7 @@ describe("要不要出、出哪一张", () => {
 });
 
 describe("更新后右下角的「已更新到 x」", () => {
-  it("Hive 更新了：一行字和 ×，点「看看更新了什么」展开这一版的改动和完整说明，并记在 Hive 上", async () => {
+  it("Uppeta Teams 更新了：一行字和 ×，点「看看更新了什么」展开这一版的改动和完整说明，并记在 Uppeta Teams 上", async () => {
     const { puts } = setup();
     const card = await screen.findByRole("region", { name: "已更新到 0.9.8" });
     expect(card.textContent).toContain("看看更新了什么");
@@ -131,11 +131,9 @@ describe("更新后右下角的「已更新到 x」", () => {
     expect(await screen.findByText("更新后右下角出一张小卡片")).toBeTruthy();
     expect(screen.getByText("修了几处")).toBeTruthy();
     const link = screen.getByRole("link", { name: "看完整说明" });
-    expect(link.getAttribute("href")).toBe(
-      "https://github.com/uppeta/teams/releases/tag/v0.9.8",
-    );
+    expect(link.getAttribute("href")).toBe("https://github.com/uppeta/teams/releases/tag/v0.9.8");
     expect(link.getAttribute("target")).toBe("_blank");
-    // 展开看过一次就算看过：记在 Hive 上，这台设备也记一份；卡片还在，等人自己关
+    // 展开看过一次就算看过：记在 Uppeta Teams 上，这台设备也记一份；卡片还在，等人自己关
     await waitFor(() => expect(puts()).toEqual([{ version: "0.9.8" }]));
     expect(localStorage.getItem(OWNER_SEEN_KEY)).toBe("0.9.8");
     expect(cards()).toHaveLength(1);
@@ -144,14 +142,14 @@ describe("更新后右下角的「已更新到 x」", () => {
     expect(puts()).toHaveLength(1);
   });
 
-  it("点 × 也算看过；之后再打开（Hive 上没记成也一样）不再出", async () => {
+  it("点 × 也算看过；之后再打开（Uppeta Teams 上没记成也一样）不再出", async () => {
     const first = setup();
     await screen.findByRole("region", { name: "已更新到 0.9.8" });
     fireEvent.click(screen.getByRole("button", { name: "关闭" }));
     expect(cards()).toHaveLength(0);
     await waitFor(() => expect(first.puts()).toEqual([{ version: "0.9.8" }]));
     cleanup();
-    // 重新打开：Hive 还说没看过（比如上次的 PUT 没发出去），这台设备记着
+    // 重新打开：Uppeta Teams 还说没看过（比如上次的 PUT 没发出去），这台设备记着
     setup();
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -159,7 +157,7 @@ describe("更新后右下角的「已更新到 x」", () => {
     expect(cards()).toHaveLength(0);
   });
 
-  it("版本没变（Hive 没说有没看过的版本）、第一次用（首次引导还在）、meta 还没拿到都不出", async () => {
+  it("版本没变（Uppeta Teams 没说有没看过的版本）、第一次用（首次引导还在）、meta 还没拿到都不出", async () => {
     for (const options of [
       { ownerPending: undefined },
       { suppressed: true },
@@ -194,7 +192,7 @@ describe("更新后右下角的「已更新到 x」", () => {
     }
   });
 
-  it("客户端和 Hive 同时更新：只出一张，看过时两边都记", async () => {
+  it("客户端和 Uppeta Teams 同时更新：只出一张，看过时两边都记", async () => {
     const { desktop, puts } = setup({ client: "0.9.8" });
     await screen.findByRole("region", { name: "已更新到 0.9.8" });
     await act(async () => {
@@ -206,7 +204,7 @@ describe("更新后右下角的「已更新到 x」", () => {
     await waitFor(() => expect(puts()).toEqual([{ version: "0.9.8" }]));
   });
 
-  it("只有客户端更新了（连的 Hive 版本不同）：比客户端版本，向 Hive 要客户端那一版的说明", async () => {
+  it("只有客户端更新了（连的 Uppeta Teams 版本不同）：比客户端版本，向 Uppeta Teams 要客户端那一版的说明", async () => {
     const { fetcher, desktop, puts } = setup({
       client: "0.9.8",
       hiveVersion: "0.9.7",
@@ -222,20 +220,20 @@ describe("更新后右下角的「已更新到 x」", () => {
     fireEvent.click(screen.getByRole("button", { name: "看看更新了什么" }));
     expect(await screen.findByText("修了几处")).toBeTruthy();
     await waitFor(() => expect(desktop!.seen).toHaveBeenCalledWith("0.9.8"));
-    // Hive 没更新：不去记 Hive 那边
+    // Uppeta Teams 没更新：不去记 Uppeta Teams 那边
     expect(puts()).toEqual([]);
   });
 
-  it("访客：那边的 Hive 更新了也出一张，写清是这个 Hive；没有 Hive 上的记录，按这台设备记", async () => {
+  it("访客：那边的 Uppeta Teams 更新了也出一张，写清是这个 Uppeta Teams；没有 Uppeta Teams 上的记录，按这台设备记", async () => {
     localStorage.setItem(GUEST_SEEN_KEY, "0.9.7");
     const { puts } = setup({ role: "guest", token: "guest-token", ownerPending: undefined });
-    const card = await screen.findByRole("region", { name: "这个 Hive 更新到了 0.9.8" });
+    const card = await screen.findByRole("region", { name: "这个 Uppeta Teams 更新到了 0.9.8" });
     expect(card.textContent).not.toContain("重启");
     fireEvent.click(screen.getByRole("button", { name: "关闭" }));
     expect(localStorage.getItem(GUEST_SEEN_KEY)).toBe("0.9.8");
     expect(puts()).toEqual([]);
     cleanup();
-    // 第一次打开这个 Hive 的访客：只记下版本
+    // 第一次打开这个 Uppeta Teams 的访客：只记下版本
     localStorage.clear();
     setup({ role: "guest", token: "guest-token", ownerPending: undefined });
     await act(async () => {
@@ -321,7 +319,7 @@ describe("更新后右下角的「已更新到 x」", () => {
     });
     expect(screen.queryAllByRole("region", { name: "已更新到 0.9.8" })).toHaveLength(0);
 
-    // 同一个标签页刷新：Hive 已经记成看过（meta 不再带 whatsNew），旧卡片也不能按 sessionStorage 里的记录冒出来
+    // 同一个标签页刷新：Uppeta Teams 已经记成看过（meta 不再带 whatsNew），旧卡片也不能按 sessionStorage 里的记录冒出来
     cleanup();
     resetUpdateCenter();
     render(
@@ -346,7 +344,7 @@ describe("更新后右下角的「已更新到 x」", () => {
     expect(screen.queryByRole("button", { name: "已更新到 0.9.8" })).toBeNull();
   });
 
-  it("桌面端自带的 Hive 和客户端同一版、已经在浏览器里看过：桌面窗口不再出，客户端那边也记成看过", async () => {
+  it("桌面端自带的 Uppeta Teams 和客户端同一版、已经在浏览器里看过：桌面窗口不再出，客户端那边也记成看过", async () => {
     const { desktop } = setup({ client: "0.9.8", hiveVersion: "0.9.8", ownerPending: undefined });
     await waitFor(() => expect(desktop!.seen).toHaveBeenCalledWith("0.9.8"));
     expect(cards()).toHaveLength(0);

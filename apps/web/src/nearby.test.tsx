@@ -281,7 +281,9 @@ describe("NearbyInviteSection", () => {
     expect(await screen.findByText("小王的 MacBook")).toBeTruthy();
     expect(screen.queryByRole("searchbox")).toBeNull();
     act(() => emitNearbyEvent({ type: "nearby.peers", peers: manyPeers(PEER_SEARCH_MIN + 2) }));
-    const search = await screen.findByRole("searchbox", { name: "按名字或 IP 找附近的 SuperHive" });
+    const search = await screen.findByRole("searchbox", {
+      name: "按名字或 IP 找附近的 Uppeta Teams",
+    });
     await user.type(search, "MACBOOK");
     expect(screen.getAllByRole("button", { name: /^邀请 / })).toHaveLength(1);
     expect(screen.getByText("小王的 MacBook")).toBeTruthy();
@@ -417,7 +419,7 @@ describe("NearbyInviteSection", () => {
         onSent={() => {}}
       />,
     );
-    expect(await screen.findByText("正在找附近的 SuperHive…")).toBeTruthy();
+    expect(await screen.findByText("正在找附近的 Uppeta Teams…")).toBeTruthy();
     act(() => emitNearbyEvent({ type: "nearby.peers", peers: [PEER] }));
     await user.click(await screen.findByRole("button", { name: "邀请 小王的 MacBook" }));
     expect((await screen.findByRole("alert")).textContent).toContain("连不上");
@@ -457,7 +459,7 @@ describe("NearbyInviteSection", () => {
         state: { ...STATE, blockedReason: "error", error: "bind EADDRINUSE", scanning: true },
       }),
     );
-    expect(await screen.findByText("正在找附近的 SuperHive…")).toBeTruthy();
+    expect(await screen.findByText("正在找附近的 Uppeta Teams…")).toBeTruthy();
     expect(screen.getByText("正在扫描…", { selector: ".nearby-panel-status" })).toBeTruthy();
     act(() =>
       emitNearbyEvent({
@@ -492,7 +494,9 @@ describe("NearbyInviteSection", () => {
         onSent={() => {}}
       />,
     );
-    expect(await screen.findByText("这台 Hive 只听本机地址，附近的电脑连不上。")).toBeTruthy();
+    expect(
+      await screen.findByText("这台 Uppeta Teams 只听本机地址，附近的电脑连不上。"),
+    ).toBeTruthy();
     // 只听本机时也不给输入地址
     expect(screen.queryByLabelText("对方的地址")).toBeNull();
     unmount();
@@ -639,7 +643,7 @@ describe("按地址找（组播被挡时的兜底）", () => {
     view.unmount();
     peers = [];
     render(inviteSection());
-    await screen.findByText("正在找附近的 SuperHive…");
+    await screen.findByText("正在找附近的 Uppeta Teams…");
     // 扫完了一台都没有
     act(() => emitNearbyEvent({ type: "nearby.state", state: { ...STATE, scanning: true } }));
     act(() =>
@@ -889,7 +893,7 @@ describe("按地址找（组播被挡时的兜底）", () => {
     expect(document.activeElement).toBe(open());
     // 点外面：收起
     await openFind(user);
-    await user.click(screen.getByText("正在找附近的 SuperHive…"));
+    await user.click(screen.getByText("正在找附近的 Uppeta Teams…"));
     expect(screen.queryByRole("dialog", { name: "找不到对方？" })).toBeNull();
     await openFind(user);
     await user.type(screen.getByLabelText("对方的地址"), "10.0.9.7{Enter}");
@@ -1117,7 +1121,7 @@ describe("InviteDialog 里发给附近的人的邀请", () => {
       />,
     );
     const search = (await screen.findByRole("searchbox", {
-      name: "按名字或 IP 找附近的 SuperHive",
+      name: "按名字或 IP 找附近的 Uppeta Teams",
     })) as HTMLInputElement;
     await user.type(search, "会议室");
     await user.keyboard("{Escape}");
@@ -1548,7 +1552,9 @@ describe("申请加入：加入面板里的附近的 SuperHive", () => {
         />
       </form>,
     );
-    const search = await screen.findByRole("searchbox", { name: "按名字或 IP 找附近的 SuperHive" });
+    const search = await screen.findByRole("searchbox", {
+      name: "按名字或 IP 找附近的 Uppeta Teams",
+    });
     expect(screen.getAllByRole("button", { name: "用 rd 申请加入" })).toHaveLength(PEER_SEARCH_MIN);
     await user.type(search, "会议室5{Enter}");
     expect(onSubmit).not.toHaveBeenCalled();
@@ -2024,7 +2030,7 @@ describe("扫更多网段", () => {
     // 老版本 Server：state 里没有 wideScan
     stubFetch(() => ({ body: { state: STATE, peers: [], browsing: true } }));
     const old = renderInvite();
-    expect(await screen.findByText("正在找附近的 SuperHive…")).toBeTruthy();
+    expect(await screen.findByText("正在找附近的 Uppeta Teams…")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "找不到对方？" }));
     expect(screen.getByRole("dialog", { name: "找不到对方？" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "扫更多网段" })).toBeNull();
@@ -2038,7 +2044,7 @@ describe("扫更多网段", () => {
       },
     }));
     renderInvite();
-    expect(await screen.findByText("正在找附近的 SuperHive…")).toBeTruthy();
+    expect(await screen.findByText("正在找附近的 Uppeta Teams…")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "找不到对方？" }));
     expect(screen.getByRole("dialog", { name: "找不到对方？" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "扫更多网段" })).toBeNull();

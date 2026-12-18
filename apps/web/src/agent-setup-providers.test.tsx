@@ -187,7 +187,7 @@ describe("agent setup step 1: providers", () => {
         .getAllByRole("radio")
         .map((radio) => radio.dataset.provider),
     ).toEqual(["bee"]);
-    expect(builtin.textContent).toContain("Hive 自带，不用另装");
+    expect(builtin.textContent).toContain("Uppeta Teams 自带，不用另装");
 
     // 第三方 CLI：装了的 15 个（含用户自己装的 pi），标出个数；没有 Bee，也没有没装的
     const clis = screen.getByRole("group", { name: "第三方 CLI" });
@@ -357,7 +357,9 @@ describe("agent setup step 1: providers", () => {
   it("keeps the built-in Bee on top when it can't run, saying why instead of offering to install it", async () => {
     const { chosenLog } = setup({ bee: { installed: false, version: null } });
     const bee = document.querySelector('[data-provider="bee"]')!;
-    expect(bee.textContent).toContain("这个 Hive 安装包里缺少内置的 Bee，重新安装 Hive 即可。");
+    expect(bee.textContent).toContain(
+      "这个 Uppeta Teams 安装包里缺少内置的 Bee，重新安装 Uppeta Teams 即可。",
+    );
     // 照样在「内置」一组里
     expect(screen.getByRole("group", { name: "内置" }).contains(bee)).toBe(true);
     // 在最上面那一行，排在所有单选项前面；它自己不是单选项，点了也不选中

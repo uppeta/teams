@@ -138,10 +138,10 @@ describe("parseJoinLink", () => {
 });
 
 describe("clientDeviceName", () => {
-  it("系统 · SuperHive", () => {
-    expect(clientDeviceName("darwin")).toBe("Mac · SuperHive");
-    expect(clientDeviceName("win32")).toBe("Windows · SuperHive");
-    expect(clientDeviceName("linux")).toBe("Linux · SuperHive");
+  it("系统 · Uppeta Teams", () => {
+    expect(clientDeviceName("darwin")).toBe("Mac · Uppeta Teams");
+    expect(clientDeviceName("win32")).toBe("Windows · Uppeta Teams");
+    expect(clientDeviceName("linux")).toBe("Linux · Uppeta Teams");
   });
 });
 
@@ -194,7 +194,7 @@ describe("房主登录链接", () => {
     const changed: string[] = [];
     const result = await runJoin(
       deps(remote, storage, {
-        deviceName: "Mac · SuperHive",
+        deviceName: "Mac · Uppeta Teams",
         onIdentityChanged: (origin) => changed.push(origin),
       }),
       { url: LOGIN_LINK, username: "rd" },
@@ -207,7 +207,10 @@ describe("房主登录链接", () => {
     expect(JSON.stringify(result)).not.toContain(TICKET);
     const login = remote.calls.find((call) => call.path === "/api/owner-login")!;
     expect(login.method).toBe("POST");
-    expect(JSON.parse(login.init.body!)).toEqual({ ticket: TICKET, deviceName: "Mac · SuperHive" });
+    expect(JSON.parse(login.init.body!)).toEqual({
+      ticket: TICKET,
+      deviceName: "Mac · Uppeta Teams",
+    });
     // 别的请求都不带票
     expect(
       remote.calls

@@ -52,7 +52,7 @@ function connection(status: ImConnection["status"], extra: Partial<ImConnection>
     roomId: "build",
     channel: "feishu",
     ownerName: "rd",
-    label: "SuperHive",
+    label: "Uppeta Teams",
     status,
     level: "mentions",
     ...extra,
@@ -251,7 +251,7 @@ describe("StatusBar", () => {
   it("左边显示连接和 Agent 数，点 Agent 数打开任务面板", () => {
     const props = renderBar();
     expect(screen.getByRole("contentinfo", { name: "状态栏" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Hive 连接：已连接" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Uppeta Teams 连接：已连接" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /2 个 Agent 在线、1 个正在执行任务/ }));
     expect(props.openAgentTasks).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "主 Agent rd-claude：忙碌" })).toBeTruthy();
@@ -649,7 +649,8 @@ describe("StatusBar", () => {
   });
 
   describe("版本弹层里的「检查更新」", () => {
-    const open = () => fireEvent.click(screen.getByRole("button", { name: "Hive 连接：已连接" }));
+    const open = () =>
+      fireEvent.click(screen.getByRole("button", { name: "Uppeta Teams 连接：已连接" }));
 
     it("网页版房主点了收起弹层，绕开缓存查一次，结果在右下角说", async () => {
       const fetcher = vi.fn(async (url: string) =>
@@ -668,7 +669,7 @@ describe("StatusBar", () => {
       await waitFor(() => expect(updateCenter().npmCheck).toBeTruthy());
       open();
       fireEvent.click(screen.getByRole("button", { name: "检查更新" }));
-      expect(screen.queryByRole("dialog", { name: /Hive 连接/ })).toBeNull();
+      expect(screen.queryByRole("dialog", { name: /Uppeta Teams 连接/ })).toBeNull();
       await waitFor(() => expect(updateCenter().notice?.text).toBe("已是最新版本 0.4.9"));
       expect(fetcher.mock.calls.some((call) => call[0].endsWith("?refresh=1"))).toBe(true);
     });
@@ -707,7 +708,7 @@ describe("StatusBar", () => {
     });
   });
 
-  describe("桌面端：窗口里的 Hive 是哪来的", () => {
+  describe("桌面端：窗口里的 Uppeta Teams 是哪来的", () => {
     const desktop = (info: unknown) => {
       const fn = vi.fn();
       window.superhiveDesktop = {
@@ -726,10 +727,12 @@ describe("StatusBar", () => {
     it("自己起的：来源一行写明桌面端自带和数据目录，状态栏上不额外标", async () => {
       desktop({ kind: "owned", dataDir: "~/.superhive", port: 8787 });
       renderBar();
-      const item = screen.getByRole("button", { name: "Hive 连接：已连接" });
+      const item = screen.getByRole("button", { name: "Uppeta Teams 连接：已连接" });
       fireEvent.click(item);
-      const panel = screen.getByRole("dialog", { name: /Hive 连接/ });
-      expect(await within(panel).findByText("桌面端自带的 Hive · ~/.superhive")).toBeTruthy();
+      const panel = screen.getByRole("dialog", { name: /Uppeta Teams 连接/ });
+      expect(
+        await within(panel).findByText("桌面端自带的 Uppeta Teams · ~/.superhive"),
+      ).toBeTruthy();
       expect(within(panel).getByText("来源")).toBeTruthy();
       expect(item.className).not.toContain("warning");
       expect(screen.queryByText("桌面端自带")).toBeNull();
@@ -743,8 +746,10 @@ describe("StatusBar", () => {
         repo: "~/Coding/ai-hive",
       });
       renderBar();
-      fireEvent.click(screen.getByRole("button", { name: "Hive 连接：已连接" }));
-      expect(await screen.findByText("开发版 Hive（pnpm dev · ~/Coding/ai-hive）")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Uppeta Teams 连接：已连接" }));
+      expect(
+        await screen.findByText("开发版 Uppeta Teams（pnpm dev · ~/Coding/ai-hive）"),
+      ).toBeTruthy();
     });
 
     it("没等到开发版、自己另起了一个：状态栏标「桌面端自带」，弹层说明为什么房间不一样", async () => {
@@ -756,7 +761,7 @@ describe("StatusBar", () => {
       });
       renderBar();
       expect(await screen.findByText("桌面端自带")).toBeTruthy();
-      const item = screen.getByRole("button", { name: "Hive 连接：已连接" });
+      const item = screen.getByRole("button", { name: "Uppeta Teams 连接：已连接" });
       expect(item.className).toContain("warning");
       fireEvent.click(item);
       expect(screen.getByText(/60 秒没起来.*~\/.superhive 的数据自己起了一个/)).toBeTruthy();
@@ -764,7 +769,7 @@ describe("StatusBar", () => {
 
     it("老版本桌面端、网页版：没有来源一行", () => {
       renderBar();
-      fireEvent.click(screen.getByRole("button", { name: "Hive 连接：已连接" }));
+      fireEvent.click(screen.getByRole("button", { name: "Uppeta Teams 连接：已连接" }));
       expect(screen.queryByText("来源")).toBeNull();
     });
   });
@@ -809,7 +814,7 @@ describe("StatusBar", () => {
     });
     const metaWith = (feedback: Record<string, unknown>) =>
       ({
-        name: "SuperHive",
+        name: "Uppeta Teams",
         roomId: "general",
         httpUrl: "http://127.0.0.1:8787",
         wsUrl: "http://127.0.0.1:8787/ws",
@@ -820,13 +825,13 @@ describe("StatusBar", () => {
     it("Server 比客户端旧：标黄，版本一行写清两边，运行方式按 Server 报的，给准确的命令", async () => {
       desktopWith(connected({ takeover: { ok: false, reason: "custom-config" } }));
       renderBar({ meta: metaWith({ version: "0.9.1", runMode: "npm", install: "npx" }) });
-      const item = await screen.findByRole("button", { name: "Hive 连接：已连接" });
+      const item = await screen.findByRole("button", { name: "Uppeta Teams 连接：已连接" });
       expect(item.className).toContain("warning");
       expect(item.textContent).toContain("0.9.1");
       expect(item.textContent).toContain("桌面端 0.9.2");
       expect(item.textContent).toContain("Server 待更新");
       fireEvent.click(item);
-      const panel = screen.getByRole("dialog", { name: /Hive 连接/ });
+      const panel = screen.getByRole("dialog", { name: /Uppeta Teams 连接/ });
       expect(await within(panel).findByText("Server 0.9.1 · 桌面端 0.9.2")).toBeTruthy();
       expect(within(panel).getByText("npx 临时运行")).toBeTruthy();
       expect(within(panel).getByText(/带自定义配置/)).toBeTruthy();
@@ -850,7 +855,7 @@ describe("StatusBar", () => {
         autostart: autostartApi({}),
       });
       renderBar({ meta: metaWith({ version: "0.9.1", runMode: "npm", install: "npm" }) });
-      fireEvent.click(await screen.findByRole("button", { name: "Hive 连接：已连接" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Uppeta Teams 连接：已连接" }));
       fireEvent.click(
         await screen.findByRole("button", {
           name: "换成桌面端自带的 Server 0.9.2（Agent 不下线）",
@@ -858,9 +863,11 @@ describe("StatusBar", () => {
       );
       const confirm = await screen.findByRole("alertdialog", { name: "换成桌面端自带的 Server？" });
       expect(confirm.textContent).toContain(
-        "退出桌面端（⌘Q 或菜单栏图标里的「退出」）时 Hive 会停止",
+        "退出桌面端（⌘Q 或菜单栏图标里的「退出」）时 Uppeta Teams 会停止",
       );
-      const box = within(confirm).getByRole("checkbox", { name: /登录电脑后自动打开 SuperHive/ });
+      const box = within(confirm).getByRole("checkbox", {
+        name: /登录电脑后自动打开 Uppeta Teams/,
+      });
       expect((box as HTMLInputElement).checked).toBe(true);
       expect(takeover).not.toHaveBeenCalled();
       fireEvent.click(within(confirm).getByRole("button", { name: "换成自带的" }));
@@ -874,7 +881,7 @@ describe("StatusBar", () => {
         autostart: autostartApi({}),
       });
       renderBar({ meta: metaWith({ version: "0.9.1", runMode: "npm", install: "npm" }) });
-      fireEvent.click(await screen.findByRole("button", { name: "Hive 连接：已连接" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Uppeta Teams 连接：已连接" }));
       const button = await screen.findByRole("button", {
         name: "换成桌面端自带的 Server 0.9.2（Agent 不下线）",
       });
@@ -901,8 +908,8 @@ describe("StatusBar", () => {
         { server: { takeover }, autostart: autostartApi({ cli: true }) },
       );
       renderBar({ meta: metaWith({ version: "0.9.1", runMode: "npm", install: "npx" }) });
-      fireEvent.click(await screen.findByRole("button", { name: "Hive 连接：已连接" }));
-      const panel = screen.getByRole("dialog", { name: /Hive 连接/ });
+      fireEvent.click(await screen.findByRole("button", { name: "Uppeta Teams 连接：已连接" }));
+      const panel = screen.getByRole("dialog", { name: /Uppeta Teams 连接/ });
       // npx superhive@latest restart 不改自启文件：要先全局安装、重新开自启、再用全局那份重启
       expect(await within(panel).findByText("npm i -g superhive")).toBeTruthy();
       expect(within(panel).getByText("hive restart --data-dir /Users/rd/.superhive")).toBeTruthy();
@@ -929,8 +936,8 @@ describe("StatusBar", () => {
         connected({ takeover: { ok: false, reason: "cli-autostart" }, cliAutostart: true }),
       );
       renderBar({ meta: metaWith({ version: "0.9.1", runMode: "npm", install: "npm" }) });
-      fireEvent.click(await screen.findByRole("button", { name: "Hive 连接：已连接" }));
-      const panel = screen.getByRole("dialog", { name: /Hive 连接/ });
+      fireEvent.click(await screen.findByRole("button", { name: "Uppeta Teams 连接：已连接" }));
+      const panel = screen.getByRole("dialog", { name: /Uppeta Teams 连接/ });
       expect(await within(panel).findByText(/接不了开机自启/)).toBeTruthy();
       // 全局安装的：hive update 原地更新，自启文件指向的路径不变，一条命令就够
       expect(within(panel).getByText("hive update --data-dir /Users/rd/.superhive")).toBeTruthy();
@@ -940,14 +947,14 @@ describe("StatusBar", () => {
     it("换不成：主进程说的原因写在弹层里（去掉 Electron 给 IPC 错误加的前缀，断线那几秒也不藏）", async () => {
       const takeover = vi.fn(async () => {
         throw new Error(
-          "Error invoking remote method 'superhive:server:takeover': Error: 另一个程序正在启动 Hive（比如终端里的 hive restart），稍后再试。",
+          "Error invoking remote method 'superhive:server:takeover': Error: 另一个程序正在启动 Uppeta Teams（比如终端里的 hive restart），稍后再试。",
         );
       });
       desktopWith(connected({ takeover: { ok: true, handover: false } }), {
         server: { takeover },
       });
       renderBar({ meta: metaWith({ version: "0.9.1", runMode: "npm", install: "npm" }) });
-      fireEvent.click(await screen.findByRole("button", { name: "Hive 连接：已连接" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Uppeta Teams 连接：已连接" }));
       fireEvent.click(
         await screen.findByRole("button", {
           name: "换成桌面端自带的 Server 0.9.2（本机 Agent 会重新上线）",
@@ -959,7 +966,7 @@ describe("StatusBar", () => {
       fireEvent.click(within(confirm).getByRole("button", { name: "换成自带的" }));
       expect(
         await screen.findByText(
-          "没能换成自带的 Server：另一个程序正在启动 Hive（比如终端里的 hive restart），稍后再试。",
+          "没能换成自带的 Server：另一个程序正在启动 Uppeta Teams（比如终端里的 hive restart），稍后再试。",
         ),
       ).toBeTruthy();
       expect(screen.getByRole("alert").className).toContain("error");
@@ -983,7 +990,7 @@ describe("StatusBar", () => {
       await act(async () => {
         await Promise.resolve();
       });
-      const item = screen.getByRole("button", { name: "Hive 连接：已连接" });
+      const item = screen.getByRole("button", { name: "Uppeta Teams 连接：已连接" });
       expect(item.className).not.toContain("danger");
       expect(item.textContent).not.toContain("桌面端太旧");
       cleanup();
@@ -991,7 +998,7 @@ describe("StatusBar", () => {
       // 开发版：版本跟仓库走，不比
       desktopWith(connected({ via: "dev", appVersion: "0.9.1" }));
       renderBar({ meta: metaWith({ version: "0.9.2", runMode: "source" }) });
-      const dev = await screen.findByRole("button", { name: "Hive 连接：已连接" });
+      const dev = await screen.findByRole("button", { name: "Uppeta Teams 连接：已连接" });
       expect(dev.className).not.toContain("info");
       expect(dev.textContent).not.toContain("桌面端待更新");
       cleanup();
@@ -999,8 +1006,8 @@ describe("StatusBar", () => {
       // 老版本 Server（#46 的 npx 0.9.1）不说安装方式、接管被挡：npx 起的、全局装的各给一条
       desktopWith(connected({ takeover: { ok: false, reason: "custom-config" } }));
       renderBar({ meta: metaWith({ version: "0.9.1", runMode: "npm" }) });
-      fireEvent.click(await screen.findByRole("button", { name: "Hive 连接：已连接" }));
-      const panel = screen.getByRole("dialog", { name: /Hive 连接/ });
+      fireEvent.click(await screen.findByRole("button", { name: "Uppeta Teams 连接：已连接" }));
+      const panel = screen.getByRole("dialog", { name: /Uppeta Teams 连接/ });
       expect(within(panel).getByText("npm 安装")).toBeTruthy();
       expect(within(panel).getByText("npx 起的：")).toBeTruthy();
       expect(
@@ -1016,7 +1023,7 @@ describe("StatusBar", () => {
         connectionState: "offline",
         meta: metaWith({ version: "0.9.1", runMode: "npm", install: "npx" }),
       });
-      const item = await screen.findByRole("button", { name: "Hive 连接：已断开" });
+      const item = await screen.findByRole("button", { name: "Uppeta Teams 连接：已断开" });
       expect(item.className).toContain("danger");
       expect(item.textContent).not.toContain("Server 待更新");
     });
@@ -1037,7 +1044,7 @@ describe("StatusBar", () => {
         },
       );
       renderBar({ meta: metaWith({ version: "0.9.2", runMode: "npm", install: "desktop" }) });
-      const item = await screen.findByRole("button", { name: "Hive 连接：已连接" });
+      const item = await screen.findByRole("button", { name: "Uppeta Teams 连接：已连接" });
       expect(item.className).toContain("info");
       expect(item.textContent).toContain("桌面端待更新");
       fireEvent.click(item);
@@ -1048,7 +1055,7 @@ describe("StatusBar", () => {
     it("老版本桌面端报不出版本：一定比 Server 旧，标红", async () => {
       desktopWith({ kind: "owned", dataDir: "~/.superhive", port: 8787 });
       renderBar({ meta: metaWith({ version: "0.9.2", runMode: "npm", install: "desktop" }) });
-      const item = await screen.findByRole("button", { name: "Hive 连接：已连接" });
+      const item = await screen.findByRole("button", { name: "Uppeta Teams 连接：已连接" });
       expect(item.className).toContain("danger");
       expect(item.textContent).toContain("桌面端太旧");
       expect(item.textContent).not.toContain("桌面端 0.");
@@ -1057,7 +1064,7 @@ describe("StatusBar", () => {
     it("版本一样：什么都不标，左下角也不重复写客户端的版本（弹层里照样列两边）", async () => {
       desktopWith({ kind: "owned", dataDir: "~/.superhive", port: 8787, appVersion: "0.9.2" });
       renderBar({ meta: metaWith({ version: "0.9.2", runMode: "npm", install: "desktop" }) });
-      const item = await screen.findByRole("button", { name: "Hive 连接：已连接" });
+      const item = await screen.findByRole("button", { name: "Uppeta Teams 连接：已连接" });
       expect(item.className).not.toContain("warning");
       expect(item.className).not.toContain("info");
       expect(item.textContent).not.toContain("桌面端");
@@ -1068,10 +1075,10 @@ describe("StatusBar", () => {
 
   it("断开时连接项标红并在弹窗里说明", () => {
     renderBar({ connectionState: "offline" });
-    const item = screen.getByRole("button", { name: "Hive 连接：已断开" });
+    const item = screen.getByRole("button", { name: "Uppeta Teams 连接：已断开" });
     expect(item.className).toContain("danger");
     fireEvent.click(item);
-    expect(screen.getByText(/连不上 Hive Server/)).toBeTruthy();
+    expect(screen.getByText(/连不上 Uppeta Teams Server/)).toBeTruthy();
   });
 
   describe("主 Agent 弹层", () => {

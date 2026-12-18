@@ -56,7 +56,7 @@ export function UnknownMessageNote({ messageId }: { messageId: string }) {
   const remote = useRemoteContent();
   return (
     <div className="room-notice unknown-message" role="note" data-message-id={messageId}>
-      <span>{t("这条消息要新版 SuperHive 才能看")}</span>
+      <span>{t("这条消息要新版 Uppeta Teams 才能看")}</span>
       {remote?.openOnPeer && (
         <Button size="sm" variant="link" onClick={remote.openOnPeer}>
           {t("在对方页面打开")}

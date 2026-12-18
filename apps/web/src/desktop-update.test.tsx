@@ -113,7 +113,7 @@ describe("大小、速度、剩余时间、代理的写法", () => {
     expect(proxyText({ source: "system" })).toBe("代理：跟随系统");
     expect(proxyText({ source: "none" })).toBe("代理：不用代理（直连）");
     expect(proxyText({ source: "env", url: "http://127.0.0.1:7890" })).toBe(
-      "代理：http://127.0.0.1:7890（启动 Hive 时的环境变量）",
+      "代理：http://127.0.0.1:7890（启动 Uppeta Teams 时的环境变量）",
     );
   });
 });

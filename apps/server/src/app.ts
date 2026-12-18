@@ -133,7 +133,7 @@ import Fastify, {
 } from "fastify";
 import type { RawData, WebSocket } from "ws";
 import { z } from "zod";
-import { AGENT_INSTRUCTIONS } from "./agent-instructions.js";
+import { agentInstructions, agentInstructionsLocale } from "./agent-instructions.js";
 import {
   CONTINUATION_READY_STATUSES,
   HiveDatabase,
@@ -8530,10 +8530,11 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     return reply.code(204).send();
   });
 
-  app.get("/agent.md", async (_request, reply) => {
+  app.get("/agent.md", async (request, reply) => {
+    const lang = (request.query as { lang?: unknown } | undefined)?.lang;
     return reply
       .type("text/markdown; charset=utf-8")
-      .send(AGENT_INSTRUCTIONS + incidentDesk.rulesAddendum());
+      .send(agentInstructions(agentInstructionsLocale(lang)) + incidentDesk.rulesAddendum());
   });
   /**
    * 共享 join token 等同房主权限，只交给 Server 所在电脑上的页面（或已持有它的请求）；
@@ -8788,7 +8789,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     const wsUrl = httpUrl.replace(/^http/, "ws") + "/ws";
     const agentCommandPrefix = options.agentCommandPrefix ?? "npx --yes superhive@latest";
     return {
-      name: "SuperHive",
+      name: "Uppeta Teams",
       roomId: "general",
       httpUrl,
       wsUrl,
@@ -10826,7 +10827,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
           username: z.string().trim().min(1).max(32),
           agentId: z.string().uuid(),
           clientMessageId: z.string().min(1).max(100),
-          locale: z.enum(["zh-CN", "en"]).default("zh-CN"),
+          locale: z.enum(["zh-CN", "zh-TW", "en"]).default("zh-CN"),
         })
         .safeParse(request.body);
       if (!params.success || !body.success)
@@ -11494,7 +11495,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       return reply
         .type("text/html; charset=utf-8")
         .send(
-          "<h1>SuperHive server is running</h1><p>Run <code>pnpm dev</code> for the Web UI.</p>",
+          "<h1>Uppeta Teams server is running</h1><p>Run <code>pnpm dev</code> for the Web UI.</p>",
         );
     });
   }

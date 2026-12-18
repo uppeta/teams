@@ -30,7 +30,7 @@ const inviteView = {
   origin: ORIGIN,
   host: "10.0.0.2:8787",
   roomId: "kx001",
-  serverName: "小明的 Hive",
+  serverName: "小明的 Uppeta Teams",
   identity: {
     kind: "invite",
     state: "valid",
@@ -135,7 +135,7 @@ describe("一个面板加入别人的房间", () => {
     expect(localStorage.getItem("superhive.remote-join-name")).toBe("alice");
   });
 
-  it("名字默认用在这台 Hive 里的名字（对方服务器上没用过名字时），不用再确认，直接点「加入」", async () => {
+  it("名字默认用在这台 Uppeta Teams 里的名字（对方服务器上没用过名字时），不用再确认，直接点「加入」", async () => {
     localStorage.setItem("superhive.username", "rongding");
     localStorage.setItem("superhive.remote-join-name", "old-name");
     const remote = fakeRemote({
@@ -196,7 +196,7 @@ describe("一个面板加入别人的房间", () => {
     );
   });
 
-  it("勾上「同时带上我的 Agent」：拿到接入凭证后交给本机 Hive 在后台接进去", async () => {
+  it("勾上「同时带上我的 Agent」：拿到接入凭证后交给本机 Uppeta Teams 在后台接进去", async () => {
     const remote = fakeRemote({
       join: vi.fn(async () =>
         joined({
@@ -288,7 +288,7 @@ describe("一个面板加入别人的房间", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("本机 Hive 太旧、不能在后台带 Agent：给终端命令，人可以先打开房间", async () => {
+  it("本机 Uppeta Teams 太旧、不能在后台带 Agent：给终端命令，人可以先打开房间", async () => {
     const remote = fakeRemote({
       join: vi.fn(async () =>
         joined({
@@ -451,7 +451,9 @@ describe("一个面板加入别人的房间", () => {
     render(<JoinRemoteHost local={fakeLocal()} />);
     await pasteLink();
     expect(
-      await screen.findByText("10.0.0.2:8787 的 Hive 版本较旧，打开后在对方页面上填名字加入。"),
+      await screen.findByText(
+        "10.0.0.2:8787 的 Uppeta Teams 版本较旧，打开后在对方页面上填名字加入。",
+      ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "打开" }));
     await waitFor(() => expect(remote.open).toHaveBeenCalledWith(LINK));
@@ -498,7 +500,7 @@ describe("一个面板加入别人的房间", () => {
   });
 });
 
-describe("粘贴房主登录链接：以房主身份打开自己的 Hive", () => {
+describe("粘贴房主登录链接：以房主身份打开自己的 Uppeta Teams", () => {
   const LOGIN_LINK = `${ORIGIN}/?login=hop_abcdefghijklmnop`;
   const loginView = (previous?: string, lastName?: string) => ({
     origin: ORIGIN,
@@ -599,7 +601,7 @@ describe("粘贴房主登录链接：以房主身份打开自己的 Hive", () =>
     expect(await screen.findByText(/登录成功了，但没能存进 10\.0\.0\.2:8787 的页面/)).toBeTruthy();
     fireEvent.click(openAsOwner());
     expect(
-      await screen.findByText("10.0.0.2:8787 的 Hive 版本较旧，不能在这里用登录链接。"),
+      await screen.findByText("10.0.0.2:8787 的 Uppeta Teams 版本较旧，不能在这里用登录链接。"),
     ).toBeTruthy();
     expect(remote.open).not.toHaveBeenCalled();
   });
@@ -627,7 +629,7 @@ describe("别人的房间里点了「带入我的 Agent」：一个面板带进�
     host: "10.0.0.2:8787",
     roomId: "kx001",
     roomName: "设计评审",
-    serverName: "小明的 Hive",
+    serverName: "小明的 Uppeta Teams",
     username: "alice",
     expiresAt: null,
   };
@@ -653,13 +655,13 @@ describe("别人的房间里点了「带入我的 Agent」：一个面板带进�
 
   const bringButton = () => screen.getByRole("button", { name: "带进去" }) as HTMLButtonElement;
 
-  it("弹出一个面板：本机 Agent 选好、名字就用它的，点「带进去」拿凭证交给本机 Hive，面板里说一句、一会儿自己关掉", async () => {
+  it("弹出一个面板：本机 Agent 选好、名字就用它的，点「带进去」拿凭证交给本机 Uppeta Teams，面板里说一句、一会儿自己关掉", async () => {
     const { remote, bring } = withBring({ join: vi.fn(async () => agentJoined() as unknown) });
     const local = fakeLocal();
     render(<JoinRemoteHost local={local} />);
     bring();
     expect(await screen.findByRole("heading", { name: "带我的 Agent 进 # 设计评审" })).toBeTruthy();
-    expect(screen.getByText("小明的 Hive · 10.0.0.2:8787")).toBeTruthy();
+    expect(screen.getByText("小明的 Uppeta Teams · 10.0.0.2:8787")).toBeTruthy();
     expect(
       screen.getByText("它只能进这个房间，和你一样永久有效；你到期或被移除时，它也会一起离开。"),
     ).toBeTruthy();
@@ -771,7 +773,7 @@ describe("别人的房间里点了「带入我的 Agent」：一个面板带进�
     });
   });
 
-  it("身份失效、进不了这个房间：照实说，不交给本机 Hive", async () => {
+  it("身份失效、进不了这个房间：照实说，不交给本机 Uppeta Teams", async () => {
     const join = vi
       .fn()
       .mockResolvedValueOnce({ status: "failed", code: "INVITE_INVALID" })
@@ -794,7 +796,7 @@ describe("别人的房间里点了「带入我的 Agent」：一个面板带进�
     expect(local.joinRemote).not.toHaveBeenCalled();
   });
 
-  it("本机 Hive 太旧、不能在后台带：给终端命令，按钮换成「完成」", async () => {
+  it("本机 Uppeta Teams 太旧、不能在后台带：给终端命令，按钮换成「完成」", async () => {
     const { bring } = withBring({ join: vi.fn(async () => agentJoined() as unknown) });
     render(
       <JoinRemoteHost
@@ -957,7 +959,7 @@ describe("superhive:// 链接唤起", () => {
   });
 });
 
-describe("加入面板里向附近的 Hive 申请加入", () => {
+describe("加入面板里向附近的 Uppeta Teams 申请加入", () => {
   const PEER_ID = "b".repeat(32);
   const pendingKnock = {
     id: "out-1",
@@ -1035,7 +1037,7 @@ describe("加入面板里向附近的 Hive 申请加入", () => {
     const link = (await screen.findByLabelText(/^邀请链接或接入命令/)) as HTMLTextAreaElement;
     fireEvent.change(link, { target: { value: LINK } });
     const search = (await screen.findByRole("searchbox", {
-      name: "按名字或 IP 找附近的 SuperHive",
+      name: "按名字或 IP 找附近的 Uppeta Teams",
     })) as HTMLInputElement;
     fireEvent.change(search, { target: { value: "会议室" } });
     fireEvent.keyDown(search, { key: "Escape" });
@@ -1050,7 +1052,7 @@ describe("加入面板里向附近的 Hive 申请加入", () => {
 
   it("对方批准后链接和名字自动填好、名字改不了，查完就用申请时的名字加入", async () => {
     stubNearby();
-    // 申请用的是在这台 Hive 里的名字，不是上次加入别人房间时填的
+    // 申请用的是在这台 Uppeta Teams 里的名字，不是上次加入别人房间时填的
     localStorage.setItem("superhive.username", "rd");
     localStorage.setItem("superhive.remote-join-name", "old-name");
     const remote = fakeRemote();
@@ -1128,7 +1130,7 @@ describe("加入面板里向附近的 Hive 申请加入", () => {
   });
 });
 
-describe("浏览器里（网页版）：由本机 Hive 代查、代加入，点开不用再填名字", () => {
+describe("浏览器里（网页版）：由本机 Uppeta Teams 代查、代加入，点开不用再填名字", () => {
   /** window.open("", "_blank") 先开的空白标签页 */
   function fakeTab() {
     return {
@@ -1158,7 +1160,7 @@ describe("浏览器里（网页版）：由本机 Hive 代查、代加入，点�
     };
   }
 
-  it("粘贴邀请链接：本机 Hive 查邀请；点「加入」那一刻先开空白标签页，加入后跳到带交接码的地址", async () => {
+  it("粘贴邀请链接：本机 Uppeta Teams 查邀请；点「加入」那一刻先开空白标签页，加入后跳到带交接码的地址", async () => {
     const tab = fakeTab();
     const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
     const api = guestRooms();
@@ -1168,7 +1170,7 @@ describe("浏览器里（网页版）：由本机 Hive 代查、代加入，点�
     expect(api.inspect).toHaveBeenCalledWith(LINK);
     expect(screen.getByText("会在新标签页里打开 10.0.0.2:8787 的房间。")).toBeTruthy();
     fireEvent.click(joinButton());
-    // 空白页在点击的同一刻开出来（等本机 Hive 回来再开会被拦成弹窗），新标签页拿不到这一页
+    // 空白页在点击的同一刻开出来（等本机 Uppeta Teams 回来再开会被拦成弹窗），新标签页拿不到这一页
     expect(open).toHaveBeenCalledWith("", "_blank");
     expect(tab.opener).toBeNull();
     await waitFor(() =>
@@ -1212,7 +1214,7 @@ describe("浏览器里（网页版）：由本机 Hive 代查、代加入，点�
     await pasteLink();
     expect(
       await screen.findByText(
-        "10.0.0.2:8787 的 Hive 版本较旧，打开后在对方页面上填名字加入；房间会记进侧栏，之后点开由对方页面认出你。",
+        "10.0.0.2:8787 的 Uppeta Teams 版本较旧，打开后在对方页面上填名字加入；房间会记进侧栏，之后点开由对方页面认出你。",
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "打开" }));
@@ -1242,7 +1244,7 @@ describe("浏览器里（网页版）：由本机 Hive 代查、代加入，点�
     open.mockRestore();
   });
 
-  it("房主登录链接不交给本机 Hive：不查，照旧在新标签页打开，由对方页面自己登录", async () => {
+  it("房主登录链接不交给本机 Uppeta Teams：不查，照旧在新标签页打开，由对方页面自己登录", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(fakeTab() as unknown as Window);
     const api = guestRooms();
     render(<JoinRemoteHost local={fakeLocal({ ownerAccess: true, guestRooms: api })} />);
@@ -1252,7 +1254,7 @@ describe("浏览器里（网页版）：由本机 Hive 代查、代加入，点�
     open.mockRestore();
   });
 
-  it("不是房主（本机 Hive 不给用）：和以前一样直接在新标签页打开链接", async () => {
+  it("不是房主（本机 Uppeta Teams 不给用）：和以前一样直接在新标签页打开链接", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     const api = guestRooms();
     render(<JoinRemoteHost local={fakeLocal({ ownerAccess: false, guestRooms: api })} />);

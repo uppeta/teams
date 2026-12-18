@@ -1193,7 +1193,7 @@ function MessageItem({
                 </strong>
                 {mailbox && (
                   <Tooltip
-                    content={t("收件邮箱。这条提醒由 Hive 代 {0} 发出，不会唤醒 Agent", {
+                    content={t("收件邮箱。这条提醒由 Uppeta Teams 代 {0} 发出，不会唤醒 Agent", {
                       0: message.senderName,
                     })}
                   >

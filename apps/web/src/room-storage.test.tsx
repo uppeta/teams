@@ -262,10 +262,12 @@ describe("设置里的数据占用", () => {
       compactDatabase,
     } as Partial<LocalAgentsState>);
     render(<DataUsageSettingsGroup local={local} />);
-    expect(await screen.findByText(/整理时 Hive 暂停约 41 秒，要 5\.0 GB 空余空间/)).toBeTruthy();
+    expect(
+      await screen.findByText(/整理时 Uppeta Teams 暂停约 41 秒，要 5\.0 GB 空余空间/),
+    ).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "整理数据库" }));
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog.textContent).toContain("整理时 Hive 会暂停约 41 秒");
+    expect(dialog.textContent).toContain("整理时 Uppeta Teams 会暂停约 41 秒");
     await user.click(within(dialog).getByRole("button", { name: "整理" }));
     await waitFor(() => expect(compactDatabase).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByRole("button", { name: "整理数据库" })).toBeNull());
@@ -299,7 +301,9 @@ describe("设置里的数据占用", () => {
         })}
       />,
     );
-    expect(await screen.findByText("上次整理到一半 Hive 被关掉了，不会再自动整理。")).toBeTruthy();
+    expect(
+      await screen.findByText("上次整理到一半 Uppeta Teams 被关掉了，不会再自动整理。"),
+    ).toBeTruthy();
   });
 
   it("数据库、附件、日志、其他各多大，占地方多的房间", async () => {

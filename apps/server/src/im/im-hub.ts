@@ -4597,7 +4597,8 @@ export class ImHub {
     const url = this.cardUrl(connection, connection.roomId);
     const buttons = this.cardsEnabled(connection);
     const t = (key: ImTextKey, params?: ImTextParams) => this.t(connection, key, params);
-    const other = this.localeOf(connection) === "en" ? "zh-CN" : "en";
+    const current = this.localeOf(connection);
+    const other = current === "en" ? "zh-CN" : "en";
     return {
       title: t("im.menu.title"),
       room: this.roomName(connection.roomId),
@@ -4643,6 +4644,9 @@ export class ImHub {
               this.autoRouteOn(connection)
                 ? { label: t("im.button.autoOff"), value: { do: "auto_route", on: "0" } }
                 : { label: t("im.button.autoOn"), value: { do: "auto_route", on: "1" } },
+              current === "zh-TW"
+                ? { label: t("im.button.langSimplified"), value: { do: "lang", locale: "zh-CN" } }
+                : { label: t("im.button.langTraditional"), value: { do: "lang", locale: "zh-TW" } },
               { label: t("im.button.otherLanguage"), value: { do: "lang", locale: other } },
             ],
           }
