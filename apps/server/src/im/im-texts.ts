@@ -213,6 +213,7 @@ export const imTexts = {
   },
   "im.feishu.label": { zh: "飞书机器人", zhTw: "飛書機器人", en: "Feishu bot" },
   "im.wechat.label": { zh: "个人微信", zhTw: "個人微信", en: "Personal WeChat" },
+  "im.slack.label": { zh: "Slack · {team}", zhTw: "Slack · {team}", en: "Slack · {team}" },
 
   /* ---------- 用法 ---------- */
   "im.help.text": {

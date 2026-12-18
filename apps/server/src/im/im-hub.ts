@@ -5,6 +5,7 @@ import type {
   ChatMessage,
   ImChannel,
   ImChannelsInfo,
+  ImChatList,
   ImConnection,
   ImDeliveryLevel,
   ImLoginView,
@@ -258,6 +259,8 @@ type LoginSession = {
   locale?: ImLocale;
   /** 更新授权：给这条已有连接补开新功能，扫完保留它的默认房间和全部设置 */
   upgradeId?: string;
+  /** Slack：网页上贴的令牌（只在内存里，登录结束就丢） */
+  slack?: { botToken: string; appToken: string; ownerUserId: string };
 };
 
 /** 一条私聊消息进哪个房间、怎么定的 */
@@ -432,6 +435,16 @@ function plain(text: string): string {
  * - 去重：平台重推的同一条消息只处理一次（入站去重表 + 消息的 clientMessageId）。
  * - 出站：先入持久化队列再发，失败按退避重试，重启后继续；自己发出的消息不会再被收回来。
  */
+/** 有「群」概念、能绑房间的渠道：飞书群、Slack 频道（个人微信只有私聊） */
+function hasGroups(channel: ImChannel): boolean {
+  return channel === "feishu" || channel === "slack";
+}
+
+/** 回复能引用 / 贴回原消息（飞书的回复、Slack 的讨论串）的渠道 */
+function repliesInPlace(channel: ImChannel): boolean {
+  return channel === "feishu" || channel === "slack";
+}
+
 export class ImHub {
   private readonly transports = new Map<string, ImTransport>();
   private readonly logins = new Map<string, LoginSession>();
@@ -515,6 +528,7 @@ export class ImHub {
     return {
       feishu: { enabled: Boolean(this.deps.drivers.feishu) },
       wechat: { enabled: Boolean(this.deps.drivers.wechat) },
+      slack: { enabled: Boolean(this.deps.drivers.slack) },
     };
   }
 
@@ -732,7 +746,11 @@ export class ImHub {
     roomId: string,
     channel: ImChannel,
     ownerName: string,
-    options: { locale?: ImLocale; upgradeId?: string } = {},
+    options: {
+      locale?: ImLocale;
+      upgradeId?: string;
+      slack?: { botToken: string; appToken: string; ownerUserId: string };
+    } = {},
   ): ImLoginView {
     const driver = this.deps.drivers[channel];
     if (!driver) throw new HiveError("IM_DISABLED", serverText("error.im.channelDisabled"));
@@ -757,6 +775,7 @@ export class ImHub {
       ownerName: owner.username,
       ...(options.locale ? { locale: options.locale } : {}),
       ...(options.upgradeId ? { upgradeId: options.upgradeId } : {}),
+      ...(options.slack ? { slack: options.slack } : {}),
     };
     this.logins.set(id, login);
     void this.runLogin(login, driver);
@@ -828,6 +847,10 @@ export class ImHub {
 
   private async runLogin(login: LoginSession, driver: ImChannelDriver): Promise<void> {
     const namespace = `login:${login.view.id}`;
+    // 令牌只在这次登录里用：不管成败，跑完就从内存里丢掉
+    const forget = () => {
+      delete login.slack;
+    };
     const upgrade = login.upgradeId ? this.deps.store.getConnection(login.upgradeId) : undefined;
     try {
       const result = await driver.login({
@@ -835,6 +858,7 @@ export class ImHub {
         kv: this.loginKv(login.view.id),
         ...(login.locale ? { locale: login.locale } : {}),
         ...(upgrade ? { upgrade: { config: upgrade.config } } : {}),
+        ...(login.slack ? { slack: login.slack } : {}),
         onQr: (url, expiresIn) => {
           if (!this.isOpen(login)) return;
           void QRCode.toDataURL(url, { margin: 1, width: 240 }).then((qrDataUrl) => {
@@ -875,6 +899,7 @@ export class ImHub {
         return;
       }
       this.updateLogin(login, { status: "connecting" });
+      forget();
       const connection = this.saveConnection(login, driver, result);
       this.deps.store.kvMove(namespace, connection.id);
       this.finishLogin(login, { status: "succeeded", connectionId: connection.id });
@@ -882,6 +907,7 @@ export class ImHub {
       this.deps.onConnected?.(connection.channel);
       void this.connect(connection);
     } catch (error) {
+      forget();
       this.deps.store.kvDelete(namespace);
       if (!this.isOpen(login)) return;
       this.finishLogin(login, {
@@ -1203,7 +1229,7 @@ export class ImHub {
     const message = withoutHiveTickets(received);
     const connection = this.deps.store.getConnection(connectionId);
     if (!connection || connection.status === "paused") return;
-    const inGroup = message.chatType === "group" && connection.channel === "feishu";
+    const inGroup = message.chatType === "group" && hasGroups(connection.channel);
     // 这个机器人自己发的：本来就是 Hive 推出去的，不再记一遍
     if (message.fromSelf) return;
     if (inGroup) this.rememberGroupNames(connection, message);
@@ -1325,7 +1351,7 @@ export class ImHub {
     if (!connection || connection.status === "paused" || message.fromSelf) return undefined;
     if (message.text.trim().startsWith("/")) return undefined;
     const known = (id: string | undefined) => !id || this.knownExternal(connection, id);
-    const inGroup = message.chatType === "group" && connection.channel === "feishu";
+    const inGroup = message.chatType === "group" && hasGroups(connection.channel);
     if (inGroup) {
       if (!this.boundRoom(this.deps.store.getGroup(connection.id, message.chatId)))
         return undefined;
@@ -1693,7 +1719,7 @@ export class ImHub {
           connectionId: connection.id,
           eventKey: `task:${posted.id}`,
           chatId: message.chatId,
-          ...(connection.channel === "feishu" ? { replyToExternalId: message.externalId } : {}),
+          ...(repliesInPlace(connection.channel) ? { replyToExternalId: message.externalId } : {}),
           text: rich.summary,
           rich,
         });
@@ -2631,6 +2657,11 @@ export class ImHub {
     this.deps.store.updateGroup(connection.id, chatId, {
       syncName: sync,
       ...(sync ? { syncedName: room.name } : {}),
+      // Slack：频道里所有工作区正式成员都能叫 Agent（访客、外部组织的人在渠道层就被忽略了），
+      // 第一次绑定时默认「本群成员直接可用」；之后房主在房间设置里改了就不再动它
+      ...(connection.channel === "slack" && (!before || before.status === "pending")
+        ? { memberPolicy: "open" as const }
+        : {}),
     });
     this.audit(connection, "group_bind", { room: roomId, group: name }, chatId, actorId);
     if (previous) {
@@ -3607,12 +3638,16 @@ export class ImHub {
     const feishu = this.deps.store
       .listConnections()
       .filter((connection) => connection.channel === "feishu");
+    const slack = this.deps.store
+      .listConnections()
+      .filter((connection) => connection.channel === "slack");
     const rescan = feishu.find((connection) =>
       this.missingCapabilities(connection).includes(GROUP_EVENTS_CONFIG),
     );
     return {
       groups,
       feishu: feishu.length > 0,
+      ...(slack.length ? { slack: true } : {}),
       needsRescan: Boolean(rescan),
       ...(rescan ? { rescanConnectionId: rescan.id } : {}),
     };
@@ -3690,6 +3725,45 @@ export class ImHub {
     );
     const view = this.listGroups(group.roomId!).groups.find((item) => item.chatId === chatId);
     return view!;
+  }
+
+  /** 网页上选频道：机器人所在的频道（Slack）。机器人不在的频道收不到消息，不列出来 */
+  async listChats(connectionId: string): Promise<ImChatList> {
+    const connection = this.require(connectionId);
+    const transport = this.transports.get(connection.id);
+    if (!transport?.listChats) {
+      throw new HiveError("IM_NOT_FOUND", serverText("error.im.connectionNotFound"));
+    }
+    return { chats: await transport.listChats() };
+  }
+
+  /**
+   * 网页上把一个频道绑到房间（Slack 里输入不了 / 开头的命令时用）：roomId 是要绑的房间，
+   * newRoom 为 true 时改用频道名新建一个房间。绑的人必须是这条连接的房主，且在房间里
+   */
+  async bindFromWeb(
+    connectionId: string,
+    chatId: string,
+    target: { roomId: string; newRoom?: boolean },
+  ): Promise<ImGroup> {
+    const connection = this.require(connectionId);
+    const group = await this.ensureGroup(connection, chatId);
+    const current = this.require(connectionId);
+    let roomId = target.roomId;
+    if (target.newRoom) {
+      const created = this.createRoomForGroup(current, group, current.ownerActorId);
+      if (!created.ok)
+        throw new HiveError("ROOM_NOT_FOUND", serverText("error.im.groupRoomCreate"));
+      roomId = created.roomId;
+    } else {
+      const failure = this.bindGroup(current, chatId, roomId, current.ownerActorId);
+      if (failure) throw new HiveError("NOT_A_MEMBER", serverText("error.im.notMember"));
+    }
+    const view = this.listGroups(roomId).groups.find(
+      (item) => item.connectionId === connectionId && item.chatId === chatId,
+    );
+    if (!view) throw new HiveError("IM_NOT_FOUND", serverText("error.im.connectionNotFound"));
+    return view;
   }
 
   unbindFromWeb(connectionId: string, chatId: string): void {
@@ -4450,7 +4524,7 @@ export class ImHub {
       connectionId: connection.id,
       eventKey: `ui:${key}:${randomUUID()}`,
       chatId,
-      ...(replyTo && connection.channel === "feishu" && !replyTo.startsWith("menu:")
+      ...(replyTo && repliesInPlace(connection.channel) && !replyTo.startsWith("menu:")
         ? { replyToExternalId: replyTo }
         : {}),
       text: rich.summary,
@@ -6344,7 +6418,7 @@ export class ImHub {
     if (origin) {
       return {
         chatId: origin.chatId,
-        ...(origin.externalId && connection.channel === "feishu"
+        ...(origin.externalId && repliesInPlace(connection.channel)
           ? { replyToExternalId: origin.externalId }
           : {}),
       };
@@ -6972,7 +7046,7 @@ export class ImHub {
     group: StoredGroup,
     message: ChatMessage,
   ): ImMention[] {
-    if (connection.channel !== "feishu" || message.senderType !== "agent") return [];
+    if (!hasGroups(connection.channel) || message.senderType !== "agent") return [];
     const tokens = [...new Set(parseMentions(message.content))];
     if (!tokens.length) return [];
     const owner = this.ownerOf(connection, message.roomId);

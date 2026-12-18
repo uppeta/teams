@@ -275,7 +275,7 @@ export const participantSchema = z.object({
 });
 
 /** 外部 IM 渠道：飞书（含 Lark）与个人微信 */
-export const imChannelSchema = z.enum(["feishu", "wechat"]);
+export const imChannelSchema = z.enum(["feishu", "wechat", "slack"]);
 /** 经外部 IM 发进房间的消息：发言者仍是本人，这里只标记来源，供界面显示「来自飞书」 */
 export const messageViaSchema = z.object({
   channel: imChannelSchema,
@@ -2272,6 +2272,8 @@ export const imChannelsInfoSchema = z.object({
   feishu: z.object({ enabled: z.boolean() }),
   /** 个人微信走非官方的 iLink 通道：默认不显示，需房主确认风险后启用；HIVE_IM_WECHAT=0 可整体关闭 */
   wechat: z.object({ enabled: z.boolean() }),
+  /** Slack 走官方的 Socket Mode（贴 bot token 和 app token），不依赖公网回调地址；旧 Server 没有这个字段 */
+  slack: z.object({ enabled: z.boolean() }).optional(),
 });
 /**
  * 房主在网页上改某个 Agent 在这个房间的身份。identity 为空表示清掉，回到它接入时报的角色描述；
@@ -2290,6 +2292,17 @@ export const startImLoginRequestSchema = z.object({
   acceptRisk: z.boolean().optional(),
   /** 机器人的语言，默认跟随房主当前网页的语言 */
   locale: imLocaleSchema.optional(),
+  /**
+   * Slack 没有扫码：贴 App 的 bot token（xoxb-）、app-level token（xapp-，要 connections:write），
+   * 以及房主自己的 Slack 成员 ID（U…），房主身份按它认。只用于这次登录，服务端加密保存后不再回传
+   */
+  slack: z
+    .object({
+      botToken: z.string().trim().min(10).max(300),
+      appToken: z.string().trim().min(10).max(300),
+      ownerUserId: z.string().trim().min(3).max(32),
+    })
+    .optional(),
   /**
    * 更新授权：给这个已有连接补开新功能（飞书直接更新它的应用）。扫完连接还是原来那条，
    * 默认房间、推送档位、语言都不变；扫的不是这个机器人时报错、不改动
@@ -2342,10 +2355,22 @@ export const imGroupsResponseSchema = z.object({
   groups: z.array(imGroupSchema),
   /** 有飞书连接（没有时网页不显示「飞书群」这一块） */
   feishu: z.boolean(),
+  /** 有 Slack 连接（网页的「群」这一块也给 Slack 频道用）；旧 Server 没有这个字段 */
+  slack: z.boolean().optional(),
   /** 有连接是扫码时没订阅群事件的旧应用：拉进群不会自动建房，要更新授权 */
   needsRescan: z.boolean(),
   /** 要更新授权的那个连接（有几个时取第一个）：网页「更新授权」按钮打开 IM 弹窗并定位到它 */
   rescanConnectionId: z.string().uuid().optional(),
+});
+/** 网页上把 Slack 频道绑到房间（Slack 里输入不了 / 开头的命令，用这个或在频道里 @机器人 bind） */
+export const bindImGroupRequestSchema = z.object({
+  connectionId: z.string().uuid(),
+  chatId: z.string().min(1).max(64),
+  /** 不填就用频道名新建一个房间 */
+  newRoom: z.boolean().optional(),
+});
+export const imChatListSchema = z.object({
+  chats: z.array(z.object({ id: z.string(), name: z.string(), private: z.boolean().optional() })),
 });
 export const updateImGroupRequestSchema = z.object({
   level: imGroupLevelSchema.optional(),
@@ -2893,6 +2918,7 @@ export type ImGroupLevel = z.infer<typeof imGroupLevelSchema>;
 export type ImGroupMemberPolicy = z.infer<typeof imGroupMemberPolicySchema>;
 export type ImGroup = z.infer<typeof imGroupSchema>;
 export type ImGroupsResponse = z.infer<typeof imGroupsResponseSchema>;
+export type ImChatList = z.infer<typeof imChatListSchema>;
 export type ImLoginView = z.infer<typeof imLoginViewSchema>;
 export type ImChannelsInfo = z.infer<typeof imChannelsInfoSchema>;
 export type ChatMessage = z.infer<typeof chatMessageSchema>;

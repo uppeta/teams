@@ -398,6 +398,8 @@ export interface ImTransport {
   chatName?(chatId: string): Promise<string | undefined>;
   /** 群成员在平台上的显示名（拿不到时为 undefined） */
   memberName?(chatId: string, userId: string): Promise<string | undefined>;
+  /** 机器人能看到的频道（网页上把 Slack 频道绑到房间时列出来选；飞书没有这个） */
+  listChats?(): Promise<Array<{ id: string; name: string; private?: boolean }>>;
   /** 下载入站消息里的图片或文件 */
   download?(externalId: string, file: ImInboundFile): Promise<{ name: string; data: Buffer }>;
   /**
@@ -449,6 +451,8 @@ export type ImLoginCallbacks = {
   kv: ImKeyValue;
   /** 新连接的语言：新建的飞书应用名、连接的显示名按它写 */
   locale?: ImLocale;
+  /** Slack 没有扫码：网页上贴的令牌和房主的成员 ID（只用于这次登录） */
+  slack?: { botToken: string; appToken: string; ownerUserId: string };
   /** 更新授权：给这个已有连接的应用补开新功能（飞书按 appId 走「更新应用」，确认页只列新增的权限） */
   upgrade?: { config: ImConfig };
 };

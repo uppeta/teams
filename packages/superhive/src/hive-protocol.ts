@@ -72,7 +72,7 @@ export type ChatMessage = {
    * 没 @ 房主或 Agent、回复的也不是要显示的消息），见 protocol 的 isGroupChatter
    */
   via?: {
-    channel: "feishu" | "wechat";
+    channel: "feishu" | "wechat" | "slack";
     passive?: boolean;
     bot?: boolean;
     chatter?: boolean;

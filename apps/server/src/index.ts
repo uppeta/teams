@@ -171,13 +171,17 @@ const loopbackHost = ["0.0.0.0", "::", "localhost", "127.0.0.1"].includes(host)
 const localServerUrl = `http://${loopbackHost.includes(":") ? `[${loopbackHost}]` : loopbackHost}:${port}`;
 
 // 个人微信走非官方通道：HIVE_IM_WECHAT=0 时整体不加载（网页上也不显示这个选项）
-const imDrivers: Partial<Record<"feishu" | "wechat", ImChannelDriver>> = sandbox
+// Slack 走官方 Socket Mode，没有额外风险：HIVE_IM_SLACK=0 时整体不加载
+const imDrivers: Partial<Record<"feishu" | "wechat" | "slack", ImChannelDriver>> = sandbox
   ? {}
   : {
       feishu: feishuDriver,
       ...(process.env.HIVE_IM_WECHAT === "0"
         ? {}
         : { wechat: (await import("./im/wechat.js")).wechatDriver }),
+      ...(process.env.HIVE_IM_SLACK === "0"
+        ? {}
+        : { slack: (await import("./im/slack.js")).slackDriver }),
     };
 
 /** 附件配额（MB）：房间总量与每个上传者的待发暂存量；未设置用默认的 1024 / 200 */

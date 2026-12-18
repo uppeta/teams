@@ -80,6 +80,7 @@ import {
   updateMailboxRequestSchema,
   setImDeliveryLevelRequestSchema,
   updateImGroupRequestSchema,
+  bindImGroupRequestSchema,
   setImLocaleRequestSchema,
   setImScopeRequestSchema,
   setImCrossRoomAllRequestSchema,
@@ -8272,6 +8273,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       try {
         return reply.code(201).send(
           imHub.startLogin(room.id, body.data.channel, owner.username, {
+            ...(body.data.slack ? { slack: body.data.slack } : {}),
             ...(body.data.locale ? { locale: body.data.locale } : {}),
             ...(body.data.upgradeId ? { upgradeId: body.data.upgradeId } : {}),
           }),
@@ -8384,6 +8386,42 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
         return reply.code(400).send({ ...errorText(serverText("error.request.invalid")) });
       if (!adminOnly(request, reply)) return reply;
       return imHub.listGroups(params.data.roomId);
+    },
+  );
+
+  /** 机器人看得到的频道（Slack）：网页上绑频道时选 */
+  app.get<{ Params: { id: string } }>("/api/im/connections/:id/chats", async (request, reply) => {
+    if (!adminOnly(request, reply)) return reply;
+    try {
+      return await imHub.listChats(request.params.id);
+    } catch (error) {
+      if (error instanceof HiveError) return imError(reply, error);
+      // Slack 报错（缺 scope、限流）：只给错误代码，不回显请求内容
+      return reply.code(502).send({ ...errorText(serverText("error.request.invalid")) });
+    }
+  });
+
+  /** 网页上把频道绑到这个房间（或用频道名新建房间） */
+  app.post<{ Params: { roomId: string } }>(
+    "/api/rooms/:roomId/im/groups",
+    async (request, reply) => {
+      const params = roomParamsSchema.safeParse(request.params);
+      if (!params.success)
+        return reply.code(400).send({ ...errorText(serverText("error.request.invalid")) });
+      if (!adminOnly(request, reply)) return reply;
+      const body = bindImGroupRequestSchema.safeParse(request.body);
+      if (!body.success)
+        return reply.code(400).send({ ...errorText(serverText("error.request.invalid")) });
+      try {
+        return reply.code(201).send(
+          await imHub.bindFromWeb(body.data.connectionId, body.data.chatId, {
+            roomId: params.data.roomId,
+            ...(body.data.newRoom ? { newRoom: true } : {}),
+          }),
+        );
+      } catch (error) {
+        return imError(reply, error);
+      }
     },
   );
 

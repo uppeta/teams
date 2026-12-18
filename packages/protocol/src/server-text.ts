@@ -3635,6 +3635,56 @@ export const serverTexts = {
     zhTw: "微信訊息輪詢已停止。",
     en: "Stopped checking WeChat for new messages.",
   },
+  "error.im.groupRoomCreate": {
+    zh: "没能用频道名新建房间，请换个房间绑定。",
+    zhTw: "沒能用頻道名新建房間，請換個房間綁定。",
+    en: "Couldn't create a room from the channel name. Pick an existing room instead.",
+  },
+  "error.im.slackBadToken": {
+    zh: "Slack 的 token 格式不对：bot token 以 xoxb- 开头，app token 以 xapp- 开头。",
+    zhTw: "Slack 的 token 格式不對：bot token 以 xoxb- 開頭，app token 以 xapp- 開頭。",
+    en: "That doesn't look like Slack tokens: the bot token starts with xoxb- and the app token with xapp-.",
+  },
+  "error.im.slackAuthFailed": {
+    zh: "Slack 拒绝了这个 token：{error}",
+    zhTw: "Slack 拒絕了這個 token：{error}",
+    en: "Slack rejected the token: {error}",
+  },
+  "error.im.slackAppToken": {
+    zh: "app token 不能用：要在 Slack App 的 Basic Information 里生成带 connections:write 的 app-level token，并开启 Socket Mode。（{error}）",
+    zhTw: "app token 不能用：要在 Slack App 的 Basic Information 裡產生帶 connections:write 的 app-level token，並開啟 Socket Mode。（{error}）",
+    en: "The app token doesn't work. Generate an app-level token with connections:write under Basic Information and turn on Socket Mode. ({error})",
+  },
+  "error.im.slackOwner": {
+    zh: "找不到这个 Slack 成员 ID（{id}）：在 Slack 里点自己的头像 → 个人资料 → 「⋮」→ 复制成员 ID。",
+    zhTw: "找不到這個 Slack 成員 ID（{id}）：在 Slack 裡點自己的頭像 → 個人資料 → 「⋮」→ 複製成員 ID。",
+    en: "No Slack member with ID {id}. In Slack open your profile, choose the ⋮ menu and copy your member ID.",
+  },
+  "error.im.slackOwnerGuest": {
+    zh: "房主必须是工作区的正式成员，不能是访客或外部组织的人。",
+    zhTw: "房主必須是工作區的正式成員，不能是訪客或外部組織的人。",
+    en: "The owner has to be a full member of the workspace, not a guest or someone from another organization.",
+  },
+  "error.im.slackNoCredentials": {
+    zh: "请贴上 Slack 的 bot token、app token 和你的成员 ID。",
+    zhTw: "請貼上 Slack 的 bot token、app token 和你的成員 ID。",
+    en: "Paste the Slack bot token, app token and your member ID.",
+  },
+  "error.im.slackRevoked": {
+    zh: "Slack 的 token 已失效（被撤销或 App 被卸载），请重新连接。",
+    zhTw: "Slack 的 token 已失效（被撤銷或 App 被解除安裝），請重新連線。",
+    en: "The Slack token is no longer valid (revoked or the app was uninstalled). Connect again.",
+  },
+  "error.im.slackSocketClosed": {
+    zh: "Slack 连接断开，正在重连。",
+    zhTw: "Slack 連線中斷，正在重連。",
+    en: "The Slack connection dropped. Reconnecting.",
+  },
+  "error.im.slackFile": {
+    zh: "Slack 文件地址不对，已拒绝下载。",
+    zhTw: "Slack 檔案地址不對，已拒絕下載。",
+    en: "Refused to download a file from an unexpected address.",
+  },
   "error.mail.disabled": {
     zh: "邮箱连接器已被关闭（HIVE_MAIL=0）。",
     zhTw: "信箱連接器已被關閉（HIVE_MAIL=0）。",
