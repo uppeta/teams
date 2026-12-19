@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyPinOrder, sidebarEntries, type SidebarEntry } from "./room-groups";
+import { applyPinOrder, roomGroupOf, sidebarEntries, type SidebarEntry } from "./room-groups";
 import { orderRooms, sortRoomsForSidebar } from "./room-reorder";
 
 type Room = {
@@ -9,6 +9,7 @@ type Room = {
   pinned?: number;
   groupPinned?: number;
   imGroups?: number;
+  imGroupsByChannel?: { feishu?: number; slack?: number };
 };
 
 const at = (minute: number) => `2026-12-02T10:${String(minute).padStart(2, "0")}:00.000Z`;
@@ -126,5 +127,57 @@ describe("侧栏分组排位", () => {
     expect(pinned.find((item) => item.id === "frontend")).not.toHaveProperty("pinned");
     // 没变的房间原样返回，不触发重渲染
     expect(applyPinOrder(pinned, ["docs", "group:feishu"])[0]).toBe(pinned[0]);
+  });
+});
+
+describe("roomGroupOf 按平台分组", () => {
+  it("只绑 Slack 的归 Slack，只绑飞书的归飞书，没绑的不分组", () => {
+    expect(roomGroupOf({ imGroups: 1, imGroupsByChannel: { slack: 1 } })).toBe("slack");
+    expect(roomGroupOf({ imGroups: 2, imGroupsByChannel: { feishu: 2 } })).toBe("feishu");
+    expect(roomGroupOf({})).toBeUndefined();
+    expect(roomGroupOf({ imGroupsByChannel: {} })).toBeUndefined();
+  });
+
+  it("两个平台都绑了归飞书（和服务端算 groupPinned 同一条规则）", () => {
+    expect(roomGroupOf({ imGroups: 2, imGroupsByChannel: { feishu: 1, slack: 1 } })).toBe("feishu");
+  });
+
+  it("旧 Server 只给 imGroups 时按飞书算", () => {
+    expect(roomGroupOf({ imGroups: 1 })).toBe("feishu");
+  });
+});
+
+describe("Slack 组的排位和整组置顶", () => {
+  const rooms = [
+    room("general", 50, { imGroups: 1, imGroupsByChannel: { slack: 1 } }),
+    room("lark", 40, { imGroups: 1, imGroupsByChannel: { feishu: 1 } }),
+    room("design", 30, { imGroups: 1, imGroupsByChannel: { slack: 1 } }),
+    room("both", 20, { imGroups: 2, imGroupsByChannel: { feishu: 1, slack: 1 } }),
+    room("docs", 10),
+  ];
+
+  it("Slack 房间自成一组，和飞书组分开", () => {
+    expect(ids(entriesOf(rooms).others)).toEqual([
+      "group:slack(general,design)",
+      "group:feishu(lark,both)",
+      "docs",
+    ]);
+  });
+
+  it("整组置顶：group:slack 进置顶区，组里的房间不再出现在不置顶的列表里", () => {
+    const pinned = rooms.map((item) =>
+      item.imGroupsByChannel?.slack && !item.imGroupsByChannel.feishu
+        ? { ...item, groupPinned: 0 }
+        : item,
+    );
+    const result = entriesOf(pinned);
+    expect(ids(result.pinned)).toEqual(["group:slack(general,design)"]);
+    expect(ids(result.others)).toEqual(["group:feishu(lark,both)", "docs"]);
+  });
+
+  it("applyPinOrder 按房间所在的组写 groupPinned", () => {
+    const next = applyPinOrder(rooms, ["group:slack", "group:feishu"]);
+    const byId = Object.fromEntries(next.map((item) => [item.id, item.groupPinned]));
+    expect(byId).toEqual({ general: 0, lark: 1, design: 0, both: 1, docs: undefined });
   });
 });

@@ -52,6 +52,7 @@ import {
 import { remoteNameClashes, type SidebarListEntry } from "./sidebar-remote-rooms";
 import type { RemoteGuestRoom } from "./remote-servers-model";
 import { FeishuLogo } from "./feishu-logo";
+import { SlackLogo } from "./slack-logo";
 import { Chevron } from "./select";
 import { useLongPress } from "./long-press";
 import {
@@ -693,6 +694,8 @@ function roomGroupLabel(group: RoomGroupKey): string {
   switch (group) {
     case "feishu":
       return t("飞书");
+    case "slack":
+      return "Slack";
   }
 }
 
@@ -700,6 +703,8 @@ function RoomGroupLogo({ group }: { group: RoomGroupKey }) {
   switch (group) {
     case "feishu":
       return <FeishuLogo size={12} />;
+    case "slack":
+      return <SlackLogo size={12} />;
   }
 }
 

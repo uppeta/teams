@@ -11169,7 +11169,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   /**
    * 房主置顶的房间，按置顶区里的顺序存在服务端设置里，换设备也一样。
-   * 整组置顶的侧栏分组（「飞书」组写成 group:feishu）和房间排在同一份顺序里
+   * 整组置顶的侧栏分组（「飞书」组写成 group:feishu，「Slack」组写成 group:slack）和房间排在同一份顺序里
    */
   function roomPins(): string[] {
     try {
@@ -11180,13 +11180,33 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     }
   }
 
-  /** 置顶顺序里的一项变了位置，要推新摘要的房间：房间就是它自己；分组是组里的房间（绑了飞书群的） */
+  /** 房间各平台绑了几个群（只列有群的平台）：侧栏分组按它分 */
+  function imGroupCounts(roomId: string): { feishu?: number; slack?: number } {
+    const counts: { feishu?: number; slack?: number } = {};
+    for (const group of imStore.groupsOfRoom(roomId)) {
+      const channel = imStore.getConnection(group.connectionId)?.channel;
+      if (channel === "feishu" || channel === "slack") counts[channel] = (counts[channel] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  /**
+   * 房间归侧栏哪一组：有飞书群的归飞书，只有 Slack 群的归 Slack。
+   * 两个平台都绑了归飞书（和网页 roomGroupOf 同一条规则）
+   */
+  function roomGroupPin(counts: { feishu?: number; slack?: number }): string | undefined {
+    if (counts.feishu) return "group:feishu";
+    if (counts.slack) return "group:slack";
+    return undefined;
+  }
+
+  /** 置顶顺序里的一项变了位置，要推新摘要的房间：房间就是它自己；分组是组里的房间（按平台绑了群的） */
   function roomsOfPin(id: string): RoomSummary[] {
     if (!roomGroupPinIdSchema.safeParse(id).success) {
       const room = database.getRoom(id);
       return room ? [room] : [];
     }
-    return database.listRooms(true).filter((room) => imStore.groupsOfRoom(room.id).length > 0);
+    return database.listRooms(true).filter((room) => roomGroupPin(imGroupCounts(room.id)) === id);
   }
 
   /**
@@ -11198,9 +11218,11 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     const pins = roomPins();
     const pinIndex = pins.indexOf(room.id);
     const imGroups = imStore.groupsOfRoom(room.id).length;
-    // 绑了飞书群的房间在侧栏「飞书」组里：组整组置顶时带上组的位置
-    const groupPinIndex = imGroups ? pins.indexOf("group:feishu") : -1;
-    const marked = imGroups ? { ...room, imGroups } : room;
+    const byChannel = imGroups ? imGroupCounts(room.id) : {};
+    // 绑了群的房间在侧栏按平台分的组里：组整组置顶时带上组的位置
+    const groupPin = roomGroupPin(byChannel);
+    const groupPinIndex = groupPin ? pins.indexOf(groupPin) : -1;
+    const marked = imGroups ? { ...room, imGroups, imGroupsByChannel: byChannel } : room;
     const grouped = groupPinIndex >= 0 ? { ...marked, groupPinned: groupPinIndex } : marked;
     const pinned = pinIndex >= 0 ? { ...grouped, pinned: pinIndex } : grouped;
     if (!room.workspace) return pinned;

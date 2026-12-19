@@ -2166,19 +2166,24 @@ export class AgentBridge {
                 return;
               lastActivityKey = key;
               lastActivityReportAt = now;
-              lastProgress =
-                event.phase === "tool_running"
-                  ? "Runtime 正在执行工具"
-                  : event.phase === "tool_completed"
-                    ? "Runtime 工具已返回（不代表任务完成）"
-                    : event.phase === "starting"
-                      ? "正在启动 Runtime"
-                      : event.phase === "working"
-                        ? "收到 Runtime 执行事件"
-                        : "收到模型响应事件";
+              lastProgress = this.zh(
+                bridgeText(
+                  event.phase === "tool_running"
+                    ? "bridge.progress.toolRunning"
+                    : event.phase === "tool_completed"
+                      ? "bridge.progress.toolCompleted"
+                      : event.phase === "starting"
+                        ? "bridge.progress.starting"
+                        : event.phase === "working"
+                          ? "bridge.progress.working"
+                          : "bridge.progress.model",
+                ),
+              );
             }
-            if (event.kind === "provider_error") lastProgress = "API 异常，等待恢复证据";
-            if (event.kind === "recovered") lastProgress = "收到模型恢复证据";
+            if (event.kind === "provider_error")
+              lastProgress = this.zh(bridgeText("bridge.progress.providerError"));
+            if (event.kind === "recovered")
+              lastProgress = this.zh(bridgeText("bridge.progress.recovered"));
             lastProgressReportAt = now;
             this.reportAll(
               active.messages.filter((message) => !active.cancelled.has(message.id)),

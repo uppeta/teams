@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import { SlackLogo } from "./slack-logo";
 import { Tooltip } from "./tooltip";
 
 /**
@@ -44,6 +45,19 @@ export function RoomFeishuTag({ count }: { count: number }) {
       <span className="room-item-feishu" role="img" aria-label={label}>
         <FeishuLogo size={12} />
         <span aria-hidden="true">{count > 1 ? `${t("飞书")} ${count}` : t("飞书")}</span>
+      </span>
+    </Tooltip>
+  );
+}
+
+/** 侧栏房间名右边的 Slack 小标签：和飞书标签同一套样式，绑了多个频道时带数量 */
+export function RoomSlackTag({ count }: { count: number }) {
+  const label = t("绑定了 {0} 个 Slack 频道", { 0: count });
+  return (
+    <Tooltip content={label}>
+      <span className="room-item-feishu room-item-slack" role="img" aria-label={label}>
+        <SlackLogo size={12} />
+        <span aria-hidden="true">{count > 1 ? `Slack ${count}` : "Slack"}</span>
       </span>
     </Tooltip>
   );

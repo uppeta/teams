@@ -1051,6 +1051,37 @@ function PinnedSidebar({
   );
 }
 
+describe("sidebar Slack 房间分组", () => {
+  const slack = { imGroups: 1, imGroupsByChannel: { slack: 1 } };
+  const rooms = [
+    room("general", slack),
+    room("lark", { imGroups: 1, imGroupsByChannel: { feishu: 1 } }),
+    room("design", slack),
+    room("autoclaw"),
+  ];
+
+  it("只绑 Slack 的房间归「Slack」组、用 Slack 图标，不进飞书组", () => {
+    render(<RoomSidebar {...props({ renderRoomItem, sidebarRooms: entries(rooms) })} />);
+    const group = screen.getByRole("group", { name: "Slack" });
+    expect(roomIds(group)).toEqual(["general", "design"]);
+    expect(group.querySelector(".slack-logo")).toBeTruthy();
+    expect(group.querySelector(".feishu-logo")).toBeNull();
+    const feishu = screen.getByRole("group", { name: "飞书" });
+    expect(roomIds(feishu)).toEqual(["lark"]);
+    expect(feishu.querySelector(".slack-logo")).toBeNull();
+  });
+
+  it("Slack 组能单独折叠，折叠状态记在本地，不影响飞书组", () => {
+    render(<RoomSidebar {...props({ renderRoomItem, sidebarRooms: entries(rooms) })} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Slack，2 个房间/ }));
+    expect(
+      screen.getByRole("button", { name: /^Slack，2 个房间/ }).getAttribute("aria-expanded"),
+    ).toBe("false");
+    expect(roomIds(screen.getByRole("group", { name: "飞书" }))).toEqual(["lark"]);
+    expect(localStorage.getItem("superhive.room-groups-collapsed")).toBe('["slack"]');
+  });
+});
+
 describe("sidebar 整组置顶的飞书组", () => {
   const rooms = [
     room("general", { pinned: 0 }),
@@ -1085,6 +1116,24 @@ describe("sidebar 整组置顶的飞书组", () => {
     expect(toggle.querySelector(".room-item-pin")).not.toBeNull();
     expect(toggle.getAttribute("aria-keyshortcuts")).toBe("Alt+ArrowUp Alt+ArrowDown");
     expect(groups[0]!.classList.contains("pinned")).toBe(true);
+  });
+
+  it("Slack 组整组置顶：写成 group:slack 排在同一份置顶顺序里，和飞书组互不影响", () => {
+    const slack = { imGroups: 1, imGroupsByChannel: { slack: 1 } };
+    const mixed = [
+      room("general", { pinned: 0 }),
+      room("chan-a", { ...slack, groupPinned: 1 }),
+      room("chan-b", { ...slack, groupPinned: 1 }),
+      room("lark", { imGroups: 1, imGroupsByChannel: { feishu: 1 } }),
+    ];
+    render(<PinnedSidebar initial={mixed} />);
+    expect(pinnedOrder()).toEqual(["general", "group:slack"]);
+    const pinnedGroup = document.querySelector(".room-group.pinned")!;
+    expect(pinnedGroup.querySelector(".slack-logo")).not.toBeNull();
+    expect(
+      within(pinnedGroup as HTMLElement).getByRole("button", { name: /^Slack，2 个房间/ }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^飞书，1 个房间/ })).toBeTruthy();
   });
 
   it("组头上按 Alt + ↑/↓ 和置顶的房间换位置，焦点留在组头", async () => {

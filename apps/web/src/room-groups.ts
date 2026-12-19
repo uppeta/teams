@@ -3,17 +3,28 @@ import type { RoomGroupPinId } from "@superhive/protocol";
 import { storedRoomGroupsCollapsedKey } from "./app-storage";
 
 /**
- * 侧栏里按 IM 平台分的组。现在只有飞书能把群绑到房间（微信是私聊，不绑房间），
- * 房间摘要上的 imGroups 就是绑了几个飞书群；以后接了别的平台，在这里加一项、在 roomGroupOf 里认出来，
+ * 侧栏里按 IM 平台分的组。能把群绑到房间的是飞书和 Slack（微信是私聊，不绑房间），
+ * 房间摘要上的 imGroupsByChannel 是各平台绑了几个群；以后接了别的平台，在这里加一项、在 roomGroupOf 里认出来，
  * 置顶顺序里的写法加到 protocol 的 roomGroupPinIdSchema。
  */
-export type RoomGroupKey = "feishu";
+export type RoomGroupKey = "feishu" | "slack";
 
-const GROUP_KEYS: readonly RoomGroupKey[] = ["feishu"];
+const GROUP_KEYS: readonly RoomGroupKey[] = ["feishu", "slack"];
 
-/** 这个房间归哪一组：绑了飞书群的归「飞书」，没绑的不分组 */
-export function roomGroupOf(room: { imGroups?: number }): RoomGroupKey | undefined {
-  return room.imGroups ? "feishu" : undefined;
+/**
+ * 这个房间归哪一组：绑了飞书群的归「飞书」，只绑了 Slack 频道的归「Slack」，没绑的不分组。
+ * 两个平台都绑了的归飞书：一个房间只能在一组里，飞书组是原来的组，老用户的折叠、整组置顶设置不会失效；
+ * 服务端算 groupPinned 用同一条规则。旧 Server 没有 imGroupsByChannel，只有 imGroups 时按飞书算（那时只有飞书能绑）
+ */
+export function roomGroupOf(room: {
+  imGroups?: number;
+  imGroupsByChannel?: { feishu?: number; slack?: number };
+}): RoomGroupKey | undefined {
+  const byChannel = room.imGroupsByChannel;
+  if (!byChannel) return room.imGroups ? "feishu" : undefined;
+  if (byChannel.feishu) return "feishu";
+  if (byChannel.slack) return "slack";
+  return undefined;
 }
 
 /** 整组置顶时，组在置顶顺序里的写法（和房间 ID 排在同一份顺序里，存在服务端） */
@@ -21,7 +32,13 @@ export function roomGroupPinId(key: RoomGroupKey): RoomGroupPinId {
   return `group:${key}`;
 }
 
-type GroupableRoom = { id: string; pinned?: number; imGroups?: number; groupPinned?: number };
+type GroupableRoom = {
+  id: string;
+  pinned?: number;
+  imGroups?: number;
+  imGroupsByChannel?: { feishu?: number; slack?: number };
+  groupPinned?: number;
+};
 
 /** 侧栏列表里的一项：一个房间，或一整组房间 */
 export type SidebarEntry<T> =

@@ -80,7 +80,7 @@ import { GuestAgentDialog, InviteDialog } from "./invite-dialog";
 import { NearbyOfferCards, useNearbyOffers } from "./nearby";
 import { JoinRemoteHost, openJoinDialog } from "./join-remote";
 import { ImDialog } from "./im-dialog";
-import { RoomFeishuTag } from "./feishu-logo";
+import { RoomFeishuTag, RoomSlackTag } from "./feishu-logo";
 import type { RoomRowStatus } from "./room-groups";
 import { ConnectorsDialog, useConnectorIssues } from "./connectors-dialog";
 import { MailReaderProvider } from "./mail-reader";
@@ -2422,7 +2422,16 @@ export function App({
             <span className="room-item-label">
               <span className="room-item-title">
                 <span className="room-item-name"># {room.name}</span>
-                {room.imGroups && <RoomFeishuTag count={room.imGroups} />}
+                {(room.imGroupsByChannel ? room.imGroupsByChannel.feishu : room.imGroups) && (
+                  <RoomFeishuTag
+                    count={
+                      (room.imGroupsByChannel ? room.imGroupsByChannel.feishu : room.imGroups)!
+                    }
+                  />
+                )}
+                {room.imGroupsByChannel?.slack && (
+                  <RoomSlackTag count={room.imGroupsByChannel.slack} />
+                )}
               </span>
               {room.branch && (
                 <Tooltip

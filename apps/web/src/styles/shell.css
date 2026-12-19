@@ -659,6 +659,16 @@
   flex: 0 0 auto;
 }
 
+/* Slack 标记是单色的「#」：垫一块茄紫色底，和设置里的渠道图标同色，侧栏组头和房间标签里都认得出 */
+.room-group-title .slack-logo,
+.room-item-slack .slack-logo,
+.status-item .slack-logo {
+  padding: 1px;
+  border-radius: 3px;
+  background: #4a154b;
+  color: #fff;
+}
+
 /* 名字至少露出 5 个字宽（「# 」加四个汉字），再放不下先省略标签里的字 */
 .room-item-title > .room-item-name {
   min-width: 5em;

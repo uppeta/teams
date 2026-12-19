@@ -83,6 +83,13 @@ export const BRIDGE_TEXTS = {
   "bridge.crashedRuntimeAlive":
     "Agent 在处理途中意外退出，原运行时进程还没退出、可能仍在执行；未自动重跑，需先核对原执行与工具进程。",
   "bridge.crashResumeStopped": "Agent 中途意外退出后、自动恢复前已被停止，未重新执行",
+  "bridge.progress.starting": "正在启动 Runtime",
+  "bridge.progress.toolRunning": "Runtime 正在执行工具",
+  "bridge.progress.toolCompleted": "Runtime 工具已返回（不代表任务完成）",
+  "bridge.progress.working": "收到 Runtime 执行事件",
+  "bridge.progress.model": "收到模型响应事件",
+  "bridge.progress.providerError": "API 异常，等待恢复证据",
+  "bridge.progress.recovered": "收到模型恢复证据",
 } as const;
 
 /** 繁体中文版：与 @superhive/protocol server-text.ts 的 zhTw 逐条一致（bridge-text.test.ts 核对） */
@@ -166,6 +173,13 @@ export const BRIDGE_TEXTS_ZH_TW: Record<keyof typeof BRIDGE_TEXTS, string> = {
   "bridge.crashedRuntimeAlive":
     "Agent 在處理途中意外退出，原執行時行程還沒退出、可能仍在執行；未自動重跑，需先核對原執行與工具行程。",
   "bridge.crashResumeStopped": "Agent 中途意外退出後、自動恢復前已被停止，未重新執行",
+  "bridge.progress.starting": "正在啟動 Runtime",
+  "bridge.progress.toolRunning": "Runtime 正在執行工具",
+  "bridge.progress.toolCompleted": "Runtime 工具已返回（不代表任務完成）",
+  "bridge.progress.working": "收到 Runtime 執行事件",
+  "bridge.progress.model": "收到模型回應事件",
+  "bridge.progress.providerError": "API 異常，等待恢復證據",
+  "bridge.progress.recovered": "收到模型恢復證據",
 };
 
 export type BridgeTextKey = keyof typeof BRIDGE_TEXTS;

@@ -40,6 +40,7 @@ import { KeyCombo } from "./key-combo";
 import { keepAwakeStatusText, revealOwnerPassword } from "./host-settings";
 import { listAllImConnections, IM_CHANNEL_LABELS } from "./im-api";
 import { FeishuLogo } from "./feishu-logo";
+import { SlackLogo } from "./slack-logo";
 import { canUpgrade, capabilityName } from "./im-capabilities";
 import { mcpProblems } from "./mcp-health";
 import { effectiveCompactWindow, memberContextHint } from "./member-context";
@@ -444,12 +445,14 @@ function Dot({ tone }: { tone: "ok" | "pending" | "warning" | "danger" | "idle" 
 }
 
 /**
- * IM 项的图标：飞书连好时用飞书官方彩色标识代替绿点；要处理、连接中、暂停时照旧用状态点。
+ * IM 项的图标：飞书连好时用飞书官方彩色标识代替绿点，没有飞书、只连了 Slack 时用 Slack 标记；要处理、连接中、暂停时照旧用状态点。
  * 能更新授权时右上角加一个主题色小点：窄屏只剩图标时也看得出来
  */
 function ImMark({ state }: { state: NonNullable<ReturnType<typeof imSummary>> }) {
   const mark = state.channels?.includes("feishu") ? (
     <FeishuLogo size={13} />
+  ) : state.channels?.includes("slack") ? (
+    <SlackLogo size={13} />
   ) : (
     <Dot tone={state.tone === "info" ? "ok" : state.tone} />
   );

@@ -3740,7 +3740,12 @@ describe("IM 推送档位", () => {
   it("群：房主把机器人拉进群，自动用群名建房间并绑定，侧栏有标记，群里发欢迎卡片", async () => {
     const { fake, api, rd, join } = await setup({ richCards: true });
     const { welcome, room } = await ownerAddsBot(fake, api);
-    expect(room).toMatchObject({ id: "product-team", name: "Product Team", imGroups: 1 });
+    expect(room).toMatchObject({
+      id: "product-team",
+      name: "Product Team",
+      imGroups: 1,
+      imGroupsByChannel: { feishu: 1 },
+    });
     const changed = await rd.next(
       (event) =>
         event.type === "rooms.changed" &&
@@ -3792,6 +3797,9 @@ describe("IM 推送档位", () => {
     });
     // 认不出的分组被挡下：整份请求不合法
     expect(saved.status).toBe(400);
+    // 「Slack」组的写法也认（没有 Slack 房间时只是占个位置）
+    const slackPinned = await api("PUT", "/api/room-pins", { roomIds: ["group:slack", "general"] });
+    expect(slackPinned.status).toBe(200);
     const pinned = await api("PUT", "/api/room-pins", {
       roomIds: ["general", "group:feishu", "product-team"],
     });

@@ -525,6 +525,30 @@ describe("StatusBar", () => {
     }
   });
 
+  it("只连了 Slack 时 IM 入口不显示飞书标识；两个都连时仍用飞书标识", async () => {
+    let connections = [connection("connected", { channel: "slack" })];
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ connections }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    try {
+      renderBar({ im: { base: "http://hive.test", token: "t", dialogOpen: false, open: vi.fn() } });
+      const item = await screen.findByRole("button", { name: /^IM 连接：Slack/ });
+      expect(item.querySelector(".feishu-logo")).toBeNull();
+      expect(item.querySelector(".slack-logo")).toBeTruthy();
+      cleanup();
+      connections = [connection("connected", { channel: "slack" }), connection("connected")];
+      renderBar({ im: { base: "http://hive.test", token: "t", dialogOpen: false, open: vi.fn() } });
+      const both = await screen.findByRole("button", { name: /^IM 连接：/ });
+      expect(both.querySelector(".feishu-logo")).toBeTruthy();
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
   it("飞书连好时 IM 入口用飞书彩色标识，要处理时换回状态点", async () => {
     let connections = [connection("connected")];
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(
@@ -836,7 +860,9 @@ describe("StatusBar", () => {
       expect(within(panel).getByText("npx 临时运行")).toBeTruthy();
       expect(within(panel).getByText(/带自定义配置/)).toBeTruthy();
       expect(
-        within(panel).getByText("npx --yes https://github.com/uppeta/teams/releases/download/v0.9.2/superhive-0.9.2.tgz restart --data-dir /Users/rd/.superhive"),
+        within(panel).getByText(
+          "npx --yes https://github.com/uppeta/teams/releases/download/v0.9.2/superhive-0.9.2.tgz restart --data-dir /Users/rd/.superhive",
+        ),
       ).toBeTruthy();
       expect(within(panel).queryByRole("button", { name: /换成桌面端自带/ })).toBeNull();
     });
@@ -911,7 +937,11 @@ describe("StatusBar", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Uppeta Teams 连接：已连接" }));
       const panel = screen.getByRole("dialog", { name: /Uppeta Teams 连接/ });
       // npx restart 不改自启文件：要先全局安装、重新开自启、再用全局那份重启
-      expect(await within(panel).findByText("npm i -g https://github.com/uppeta/teams/releases/download/v0.9.2/superhive-0.9.2.tgz")).toBeTruthy();
+      expect(
+        await within(panel).findByText(
+          "npm i -g https://github.com/uppeta/teams/releases/download/v0.9.2/superhive-0.9.2.tgz",
+        ),
+      ).toBeTruthy();
       expect(within(panel).getByText("hive restart --data-dir /Users/rd/.superhive")).toBeTruthy();
       expect(
         within(panel).getByText("hive autostart on --data-dir /Users/rd/.superhive"),
@@ -1011,7 +1041,9 @@ describe("StatusBar", () => {
       expect(within(panel).getByText("npm 安装")).toBeTruthy();
       expect(within(panel).getByText("npx 起的：")).toBeTruthy();
       expect(
-        within(panel).getByText("npx --yes https://github.com/uppeta/teams/releases/download/v0.9.2/superhive-0.9.2.tgz restart --data-dir /Users/rd/.superhive"),
+        within(panel).getByText(
+          "npx --yes https://github.com/uppeta/teams/releases/download/v0.9.2/superhive-0.9.2.tgz restart --data-dir /Users/rd/.superhive",
+        ),
       ).toBeTruthy();
       expect(within(panel).getByText("hive update --data-dir /Users/rd/.superhive")).toBeTruthy();
       expect(within(panel).queryByText(/换成桌面端自带的 Server/)).toBeNull();

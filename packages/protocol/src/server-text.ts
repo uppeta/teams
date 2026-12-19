@@ -1167,6 +1167,41 @@ export const serverTexts = {
     zhTw: "Agent 中途意外退出後、自動恢復前已被停止，未重新執行",
     en: "Stopped after the agent exited unexpectedly, before it could resume; not run again",
   },
+  "bridge.progress.starting": {
+    zh: "正在启动 Runtime",
+    zhTw: "正在啟動 Runtime",
+    en: "Starting the runtime",
+  },
+  "bridge.progress.toolRunning": {
+    zh: "Runtime 正在执行工具",
+    zhTw: "Runtime 正在執行工具",
+    en: "The runtime is running a tool",
+  },
+  "bridge.progress.toolCompleted": {
+    zh: "Runtime 工具已返回（不代表任务完成）",
+    zhTw: "Runtime 工具已返回（不代表任務完成）",
+    en: "Runtime tool returned (the task is not necessarily done)",
+  },
+  "bridge.progress.working": {
+    zh: "收到 Runtime 执行事件",
+    zhTw: "收到 Runtime 執行事件",
+    en: "Received a runtime execution event",
+  },
+  "bridge.progress.model": {
+    zh: "收到模型响应事件",
+    zhTw: "收到模型回應事件",
+    en: "Received a model response event",
+  },
+  "bridge.progress.providerError": {
+    zh: "API 异常，等待恢复证据",
+    zhTw: "API 異常，等待恢復證據",
+    en: "API error; waiting for evidence of recovery",
+  },
+  "bridge.progress.recovered": {
+    zh: "收到模型恢复证据",
+    zhTw: "收到模型恢復證據",
+    en: "Received evidence that the model recovered",
+  },
   "bridge.upstreamExhausted": {
     zh: "已自动继续 {count} 次仍未成功",
     zhTw: "已自動繼續 {count} 次仍未成功",

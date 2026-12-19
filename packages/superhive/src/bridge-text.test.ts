@@ -44,4 +44,34 @@ describe("bridge texts", () => {
       "这一轮没做完就停了：Claude Code 中途退出，没有给出原因。 停下前可能已经执行过工具（改文件、跑命令等），所以没有自动重跑。点「继续」会接着原会话，先核对已做的再往下做；不需要了点「忽略」。",
     );
   });
+
+  it("renders the runtime progress lines in the room language", () => {
+    const keys = [
+      "bridge.progress.starting",
+      "bridge.progress.toolRunning",
+      "bridge.progress.toolCompleted",
+      "bridge.progress.working",
+      "bridge.progress.model",
+      "bridge.progress.providerError",
+      "bridge.progress.recovered",
+    ] as const;
+    expect(keys.map((key) => said(bridgeText(key)).detail)).toEqual([
+      "正在启动 Runtime",
+      "Runtime 正在执行工具",
+      "Runtime 工具已返回（不代表任务完成）",
+      "收到 Runtime 执行事件",
+      "收到模型响应事件",
+      "API 异常，等待恢复证据",
+      "收到模型恢复证据",
+    ]);
+    expect(keys.map((key) => said(bridgeText(key), 500, "zh-TW").detail)).toEqual([
+      "正在啟動 Runtime",
+      "Runtime 正在執行工具",
+      "Runtime 工具已返回（不代表任務完成）",
+      "收到 Runtime 執行事件",
+      "收到模型回應事件",
+      "API 異常，等待恢復證據",
+      "收到模型恢復證據",
+    ]);
+  });
 });

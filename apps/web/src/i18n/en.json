@@ -4119,5 +4119,6 @@
   "机器人还没在任何频道里：先在频道里 /invite 它。": "The bot isn't in any channel yet. /invite it to one first.",
   "频道": "Channel",
   "绑定到这个房间": "Bind to this room",
-  "用频道名新建房间": "Create a room named after the channel"
+  "用频道名新建房间": "Create a room named after the channel",
+  "绑定了 {0} 个 Slack 频道": "Connected to {0} Slack channel(s)"
 }
