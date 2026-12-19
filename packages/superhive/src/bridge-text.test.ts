@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 // 这个包不依赖 protocol；测试直接读源码核对两边的键和中文模板一致
 import { serverTexts } from "../../protocol/src/server-text.js";
-import { BRIDGE_TEXTS, BRIDGE_TEXTS_ZH_TW, bridgeText, said } from "./bridge-text.js";
+import { BRIDGE_TEXTS, BRIDGE_TEXTS_ZH_TW, bridgeText, bridgeTextZh, said } from "./bridge-text.js";
 
 describe("bridge texts", () => {
   it("match the server text catalog, key for key", () => {
@@ -73,5 +73,21 @@ describe("bridge texts", () => {
       "API 異常，等待恢復證據",
       "收到模型恢復證據",
     ]);
+  });
+});
+
+describe("心跳进度（uppeta/tickets#69）", () => {
+  it("繁体房间的心跳一行整句是繁体", () => {
+    const text = bridgeText("bridge.progress.heartbeat", {
+      elapsed: "2分0秒",
+      warning: bridgeText("bridge.progress.stale"),
+      last: bridgeText("bridge.progress.last", { text: "執行命令" }),
+    });
+    expect(bridgeTextZh(text, "zh-TW")).toBe(
+      "僅 Bridge 心跳；2分0秒未收到 Runtime 新進度，狀態待核實；上次：執行命令",
+    );
+    expect(bridgeTextZh(text)).toBe(
+      "仅 Bridge 心跳；2分0秒未收到 Runtime 新进度，状态待核实；上次：執行命令",
+    );
   });
 });

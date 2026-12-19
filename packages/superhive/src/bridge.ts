@@ -1909,9 +1909,15 @@ export class AgentBridge {
         const seconds = Math.floor(idleMs / 1000);
         const elapsed =
           seconds >= 60 ? `${Math.floor(seconds / 60)}分${seconds % 60}秒` : `${seconds}秒`;
-        const warning = idleMs >= this.tuning.progressStaleMs ? "，状态待核实" : "";
         reportProgress(
-          `仅 Bridge 心跳；${elapsed}未收到 Runtime 新进度${warning}${lastProgress ? `；上次：${lastProgress}` : ""}`,
+          this.zh(
+            bridgeText("bridge.progress.heartbeat", {
+              elapsed,
+              warning:
+                idleMs >= this.tuning.progressStaleMs ? bridgeText("bridge.progress.stale") : "",
+              last: lastProgress ? bridgeText("bridge.progress.last", { text: lastProgress }) : "",
+            }),
+          ),
         );
       }, this.tuning.heartbeatMs);
       heartbeat.unref?.();

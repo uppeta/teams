@@ -90,6 +90,9 @@ export const BRIDGE_TEXTS = {
   "bridge.progress.model": "收到模型响应事件",
   "bridge.progress.providerError": "API 异常，等待恢复证据",
   "bridge.progress.recovered": "收到模型恢复证据",
+  "bridge.progress.heartbeat": "仅 Bridge 心跳；{elapsed}未收到 Runtime 新进度{warning}{last}",
+  "bridge.progress.stale": "，状态待核实",
+  "bridge.progress.last": "；上次：{text}",
 } as const;
 
 /** 繁体中文版：与 @superhive/protocol server-text.ts 的 zhTw 逐条一致（bridge-text.test.ts 核对） */
@@ -180,6 +183,9 @@ export const BRIDGE_TEXTS_ZH_TW: Record<keyof typeof BRIDGE_TEXTS, string> = {
   "bridge.progress.model": "收到模型回應事件",
   "bridge.progress.providerError": "API 異常，等待恢復證據",
   "bridge.progress.recovered": "收到模型恢復證據",
+  "bridge.progress.heartbeat": "僅 Bridge 心跳；{elapsed}未收到 Runtime 新進度{warning}{last}",
+  "bridge.progress.stale": "，狀態待核實",
+  "bridge.progress.last": "；上次：{text}",
 };
 
 export type BridgeTextKey = keyof typeof BRIDGE_TEXTS;

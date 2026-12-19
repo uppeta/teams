@@ -1202,6 +1202,21 @@ export const serverTexts = {
     zhTw: "收到模型恢復證據",
     en: "Received evidence that the model recovered",
   },
+  "bridge.progress.heartbeat": {
+    zh: "仅 Bridge 心跳；{elapsed}未收到 Runtime 新进度{warning}{last}",
+    zhTw: "僅 Bridge 心跳；{elapsed}未收到 Runtime 新進度{warning}{last}",
+    en: "Bridge heartbeat only; no new runtime progress for {elapsed}{warning}{last}",
+  },
+  "bridge.progress.stale": {
+    zh: "，状态待核实",
+    zhTw: "，狀態待核實",
+    en: ", status unverified",
+  },
+  "bridge.progress.last": {
+    zh: "；上次：{text}",
+    zhTw: "；上次：{text}",
+    en: "; last: {text}",
+  },
   "bridge.upstreamExhausted": {
     zh: "已自动继续 {count} 次仍未成功",
     zhTw: "已自動繼續 {count} 次仍未成功",
