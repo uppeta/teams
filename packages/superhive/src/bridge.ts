@@ -379,6 +379,8 @@ export class AgentBridge {
       username: string;
       persona: string;
       provider: string;
+      /** hive join --avatar-url：自订图片头像（https），加入房间时上报 */
+      avatarUrl?: string;
       token: string;
       access?: AgentAccessMode;
       /**
@@ -486,6 +488,7 @@ export class AgentBridge {
         token: this.options.token,
         persona: this.options.persona,
         provider: this.options.provider,
+        ...(this.options.avatarUrl ? { avatarUrl: this.options.avatarUrl } : {}),
         // 让房间里的人看到这个 Agent 在本房间实际在哪个目录工作、房间工作区改了是否已生效
         ...(options.cwd
           ? {

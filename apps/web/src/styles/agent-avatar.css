@@ -135,3 +135,64 @@
     grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
   }
 }
+
+/*
+ * 自订图片头像 + 右下角的模型徽章。图片铺满圆形头像；徽章是独立的小圆，和头像之间留一圈底色的间隙（box-shadow），
+ * 看起来是分开的一颗。头像按内联宽度做容器（cqw 随头像大小缩放；contain: layout 同时让它成为徽章的定位参照），
+ * 徽章最小 11px 保证 24px 的头像上还认得出字母，头像小于 20px 就不显示。
+ */
+.avatar:has(> .avatar-badge),
+.mention-avatar:has(> .avatar-badge),
+.identity-avatar:has(> .avatar-badge) {
+  /* 徽章按头像定位（头像是 grid，不设 position 徽章会飘到外层去） */
+  position: relative;
+  container-type: inline-size;
+}
+
+/* 任务列表的头像右下角已经有状态点，不再叠徽章 */
+.task-avatar > .avatar-badge {
+  display: none;
+}
+
+.avatar-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatar-badge {
+  position: absolute;
+  right: -6%;
+  bottom: -6%;
+  display: grid;
+  place-items: center;
+  width: max(11px, 42cqw);
+  height: max(11px, 42cqw);
+  border-radius: 50%;
+  background: var(--badge-color, var(--bg-elevated));
+  box-shadow: 0 0 0 max(1.5px, 5cqw) var(--avatar-badge-ring, var(--bg-main));
+  color: #fff;
+  font-size: max(7px, 25cqw);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+/* 认不出模型时叠的厂商 / 运行时图标：底色用面板色，图标自己带颜色 */
+.avatar-badge-logo {
+  --badge-color: var(--bg-elevated);
+  color: var(--text);
+}
+
+.avatar-badge-logo .provider-logo {
+  width: 68%;
+  height: 68%;
+}
+
+@container (max-width: 19px) {
+  .avatar-badge {
+    display: none;
+  }
+}

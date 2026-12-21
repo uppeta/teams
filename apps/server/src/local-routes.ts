@@ -1775,6 +1775,7 @@ export function registerLocalAgentRoutes(
       // 头像或模型变了（「自动」头像按模型认厂商）：各房间成员列表里的头像跟着换
       if (
         (parsed.data.avatar !== undefined && before.avatar !== agent.avatar) ||
+        (parsed.data.avatarUrl !== undefined && before.avatarUrl !== agent.avatarUrl) ||
         (parsed.data.model !== undefined && before.model !== agent.model)
       )
         rooms.members?.agentAppearanceChanged?.(agent.name);

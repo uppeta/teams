@@ -185,3 +185,58 @@ export function resolveAgentAvatar(input: {
 }): AgentAvatar | undefined {
   return input.avatar ?? autoAgentAvatar(input.model, input.provider, input.catalogVendor);
 }
+
+/** 自订图片头像网址的长度上限 */
+export const AGENT_AVATAR_URL_MAX = 500;
+
+/**
+ * 自订图片头像网址：只收 https://，不带账号密码，长度有上限。
+ * 解析不出来的当作没设（读库、读旧消息时不让一个坏值拖垮整个对象）
+ */
+export function isAgentAvatarUrl(value: string): boolean {
+  if (value.length === 0 || value.length > AGENT_AVATAR_URL_MAX || /\s/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export const agentAvatarUrlSchema = z
+  .string()
+  .trim()
+  .max(AGENT_AVATAR_URL_MAX)
+  .refine(isAgentAvatarUrl, { message: "avatarUrl must be an https:// URL" });
+export type AgentAvatarUrl = z.infer<typeof agentAvatarUrlSchema>;
+
+/** 头像右下角的模型徽章：一个字母加底色；认不出的模型没有（界面改叠厂商 / 运行时的小图标） */
+export type ModelBadge = { letter: string; color: string; label: string };
+
+const MODEL_BADGES = {
+  opus: { letter: "O", color: "#B4532A", label: "Opus" },
+  sonnet: { letter: "S", color: "#D97757", label: "Sonnet" },
+  haiku: { letter: "H", color: "#C9A227", label: "Haiku" },
+  gemini: { letter: "G", color: "#3B6FE0", label: "Gemini" },
+  gpt: { letter: "C", color: "#111111", label: "GPT / Codex" },
+} as const satisfies Record<string, ModelBadge>;
+
+/**
+ * 按模型名算徽章（即时算，不存）：`claude-opus-5-5[1m]` → Opus，`anthropic/claude-sonnet-4` → Sonnet，
+ * `gemini-3-pro` → Gemini，`gpt-5.5-codex` → GPT / Codex。和 modelVendor 一样从最后一段（模型本身）往前认，
+ * 托管平台的前缀不算。认不出返回 undefined
+ */
+export function modelBadge(model: string | null | undefined): ModelBadge | undefined {
+  const normalized = model?.trim().toLowerCase();
+  if (!normalized) return undefined;
+  const segments = normalized.split("/").filter(Boolean);
+  for (let index = segments.length - 1; index >= 0; index -= 1) {
+    const words = segments[index]!.split(/[^a-z0-9]+/).filter(Boolean);
+    if (words.some((word) => word === "opus" || word === "opusplan")) return MODEL_BADGES.opus;
+    if (words.includes("sonnet")) return MODEL_BADGES.sonnet;
+    if (words.includes("haiku")) return MODEL_BADGES.haiku;
+    if (words.some((word) => /^gemini\d*$/.test(word))) return MODEL_BADGES.gemini;
+    if (words.some((word) => /^(gpt\d*|chatgpt|codex|o[1-9])$/.test(word))) return MODEL_BADGES.gpt;
+  }
+  return undefined;
+}

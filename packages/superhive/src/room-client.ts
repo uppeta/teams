@@ -53,6 +53,8 @@ export type RoomClientOptions = {
   token: string;
   persona?: string;
   provider?: string;
+  /** 自订图片头像（https）；加入时上报，旧版服务端会忽略 */
+  avatarUrl?: string;
   /** 上报的代码版本；默认是本进程的版本 */
   version?: AgentCodeVersion;
   /** 在本房间实际的工作目录、房间设置的工作区、没用上的原因；加入时上报，旧版服务端会忽略 */
@@ -403,6 +405,7 @@ export class RoomClient {
           token: this.options.token,
           ...(this.options.persona ? { persona: this.options.persona } : {}),
           ...(this.options.provider ? { provider: this.options.provider } : {}),
+          ...(this.options.avatarUrl ? { avatarUrl: this.options.avatarUrl } : {}),
           // 让 Server 知道这个进程跑的是哪份代码：落后时由本机 Server 在它空闲后重启
           version: this.options.version ?? runningCodeVersion(),
           ...(this.options.workspace ? { workspace: this.options.workspace } : {}),

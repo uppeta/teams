@@ -1966,6 +1966,91 @@ describe("HiveDatabase", () => {
     }
   });
 
+  it("adds the avatar_url columns to an old database, reads bad urls as unset, and keeps the url when an agent is removed and restored", () => {
+    const directory = mkdtempSync(path.join(tmpdir(), "hive-avatar-url-"));
+    const filename = path.join(directory, "agents.sqlite");
+    let disk: HiveDatabase | undefined;
+    try {
+      disk = new HiveDatabase(filename);
+      const cat = disk.createLocalAgent({
+        provider: "claude",
+        name: "Mimi",
+        access: "read-only",
+        cwd: null,
+        model: null,
+        avatarUrl: "https://f.uppmkt.com/cat.png",
+      });
+      disk.close();
+      disk = undefined;
+      // 升级前的库：三张表都没有 avatar_url 这一列
+      const legacy = new Database(filename);
+      legacy.exec("ALTER TABLE local_agents DROP COLUMN avatar_url");
+      legacy.exec("ALTER TABLE participants DROP COLUMN avatar_url");
+      legacy.exec("ALTER TABLE removed_local_agents DROP COLUMN avatar_url");
+      legacy.close();
+      disk = new HiveDatabase(filename);
+      // 没设时行为和以前一样
+      expect(disk.listLocalAgents()[0]).toMatchObject({ id: cat.id, avatarUrl: null });
+      expect(
+        disk.upsertParticipant({ roomId: "general", username: "Mimi", type: "agent" }).avatarUrl,
+      ).toBeUndefined();
+
+      expect(disk.setLocalAgentAvatarUrl(cat.id, "https://f.uppmkt.com/cat.png")).toBe(
+        "https://f.uppmkt.com/cat.png",
+      );
+      disk.close();
+      disk = new HiveDatabase(filename);
+      expect(disk.listLocalAgents()[0]?.avatarUrl).toBe("https://f.uppmkt.com/cat.png");
+
+      // 手改过库的坏值（非 https）当作没设
+      disk.close();
+      const tampered = new Database(filename);
+      tampered.prepare("UPDATE local_agents SET avatar_url = 'http://evil/a.png'").run();
+      tampered.close();
+      disk = new HiveDatabase(filename);
+      expect(disk.listLocalAgents()[0]?.avatarUrl).toBeNull();
+      disk.setLocalAgentAvatarUrl(cat.id, "https://f.uppmkt.com/cat.png");
+
+      // 移除后再恢复（没带头像网址）：沿用之前设的；恢复时带了新的就用新的
+      expect(disk.deleteLocalAgent(cat.id)).toBe(true);
+      const restored = disk.createLocalAgent({
+        provider: "claude",
+        name: "mimi",
+        access: "read-only",
+        cwd: null,
+        model: null,
+      });
+      expect(restored.avatarUrl).toBe("https://f.uppmkt.com/cat.png");
+      expect(disk.listLocalAgents()[0]?.avatarUrl).toBe("https://f.uppmkt.com/cat.png");
+      disk.deleteLocalAgent(restored.id);
+      const replaced = disk.createLocalAgent({
+        provider: "claude",
+        name: "mimi",
+        access: "read-only",
+        cwd: null,
+        model: null,
+        avatarUrl: "https://f.uppmkt.com/cat2.png",
+      });
+      expect(replaced.avatarUrl).toBe("https://f.uppmkt.com/cat2.png");
+    } finally {
+      disk?.close();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("stores the avatar url a joining agent reports and clears it when the agent reconnects without one", () => {
+    const joined = db.upsertParticipant({
+      roomId: "general",
+      username: "cat-1",
+      type: "agent",
+      avatarUrl: "https://f.uppmkt.com/cat.png",
+    });
+    expect(joined.avatarUrl).toBe("https://f.uppmkt.com/cat.png");
+    expect(db.getParticipant(joined.id)?.avatarUrl).toBe("https://f.uppmkt.com/cat.png");
+    const again = db.upsertParticipant({ roomId: "general", username: "cat-1", type: "agent" });
+    expect(again.avatarUrl).toBeUndefined();
+  });
+
   it("adds the avatar column to an old local_agents table and reads unknown avatars as auto", () => {
     const directory = mkdtempSync(path.join(tmpdir(), "hive-avatar-"));
     const filename = path.join(directory, "agents.sqlite");

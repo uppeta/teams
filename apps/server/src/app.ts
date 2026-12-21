@@ -2835,6 +2835,28 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     return resolveAgentAvatar({ model, provider, catalogVendor });
   }
 
+  /** 头像右下角的徽章按它算：本机设置里的模型优先，没设看最近实际用的（和头像「自动」认厂商用同一个） */
+  function currentModelOf(participant: Participant): string | undefined {
+    if (participant.type !== "agent") return undefined;
+    const local = localAgents?.appearanceByName(participant.username);
+    return local?.model || latestModelNamed(participant.username)?.id || local?.defaultModel;
+  }
+
+  /** 自订图片头像：本机 Agent 设置里的优先，没有用 hive join --avatar-url 报的 */
+  function avatarUrlOf(participant: Participant): string | undefined {
+    if (participant.type !== "agent") return undefined;
+    return (
+      localAgents?.appearanceByName(participant.username)?.avatarUrl ??
+      participant.avatarUrl ??
+      undefined
+    );
+  }
+
+  /** 头像、头像图片、徽章模型拼成一个值：前后比一比就知道成员信息要不要重新下发 */
+  function appearanceKey(participant: Participant): string {
+    return [avatarOf(participant), avatarUrlOf(participant), currentModelOf(participant)].join("|");
+  }
+
   /** 头像变了：这个名字在各房间的成员信息都重新下发 */
   function broadcastAppearance(name: string): void {
     for (const participant of database.participantsNamed(name)) {
@@ -2849,10 +2871,19 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   /** 成员信息附上访客期限（成员列表据此显示剩余时间）、在线 Agent 的代码版本和 Agent 的头像 */
   function withAccess(input: Participant): Participant {
     const avatar = avatarOf(input);
+    const avatarUrl = avatarUrlOf(input);
+    const currentModel = currentModelOf(input);
     // 传进来的可能已经带过头像（之前算的）：按现在的设置重新算，「自动」又认不出时去掉
     const plain = { ...input };
     delete plain.avatar;
-    const participant = withVersion(avatar ? { ...plain, avatar } : plain);
+    delete plain.avatarUrl;
+    delete plain.currentModel;
+    const participant = withVersion({
+      ...plain,
+      ...(avatar ? { avatar } : {}),
+      ...(avatarUrl ? { avatarUrl } : {}),
+      ...(currentModel ? { currentModel } : {}),
+    });
     const resolved = guestSessionOf(participant);
     if (!resolved) return participant;
     return {
@@ -7096,7 +7127,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     // 用量先记账，与调用后续状态如何落定无关：迟到或已停止的回合同样花了钱
     if (report.usage) {
       // 记账前先算好头像：记账后按名字查最近模型就已经是这一轮的了，比不出变化
-      const avatarBefore = report.usage.model ? avatarOf(agent) : undefined;
+      const avatarBefore = report.usage.model ? appearanceKey(agent) : undefined;
       invocation = database.recordUsage(invocation, report.usage);
       emitInvocation(invocation);
       // 成员列表里的上下文和缓存：只认更新的一轮（迟到的旧用量不覆盖）
@@ -7125,7 +7156,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
         if (!named || Date.parse(at) >= Date.parse(named.at)) {
           modelsByName.set(agent.username.toLocaleLowerCase(), { id: report.usage.model, at });
         }
-        if (avatarOf(agent) !== avatarBefore) {
+        if (appearanceKey(agent) !== avatarBefore) {
           broadcastAppearance(agent.username);
           changed = false;
         }
@@ -10525,11 +10556,15 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
             participants.find((item) => item.roomId === roomId && item.type === "agent") ??
             participants.find((item) => item.type === "agent");
           const avatar = participant ? avatarOf(participant) : undefined;
+          const avatarUrl = participant ? avatarUrlOf(participant) : undefined;
+          const currentModel = participant ? currentModelOf(participant) : undefined;
           return {
             username,
             type,
             ...(participant?.provider ? { provider: participant.provider } : {}),
             ...(avatar ? { avatar } : {}),
+            ...(avatarUrl ? { avatarUrl } : {}),
+            ...(currentModel ? { currentModel } : {}),
           };
         });
       return { members };
@@ -11900,6 +11935,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
               type: event.participantType,
               ...(event.persona ? { persona: event.persona } : {}),
               ...(event.provider ? { provider: event.provider } : {}),
+              ...(event.avatarUrl ? { avatarUrl: event.avatarUrl } : {}),
             });
           connection.participant = participant;
           connection.lastHeartbeat = Date.now();

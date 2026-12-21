@@ -151,6 +151,7 @@ import { BrowserNotificationPermission, browserNotificationPermission } from "./
 import { systemNoticeSource } from "./system-notify";
 import { AgentAccessMode, AgentSetupStep, agentCommandFor } from "./agent-setup";
 import { DragDotsGlyph, PinGlyph, Icon } from "./app-icons";
+import { AgentAppearanceProvider } from "./avatar";
 import {
   UnseenDoneMark,
   isUnseenDoneClick,
@@ -4320,7 +4321,10 @@ export function App({
             <ShareAddressContext.Provider value={shareAddress}>
               {/* 邮件卡片的看全文、已读 / 星标：只给房主本人 */}
               <MailReaderProvider base={base} token={authToken} enabled={isOwner && !guest}>
-                {page}
+                {/* Agent 的图片头像和头像右下角的模型徽章：各处按名字查成员信息 */}
+                <AgentAppearanceProvider participants={participants}>
+                  {page}
+                </AgentAppearanceProvider>
               </MailReaderProvider>
             </ShareAddressContext.Provider>
           </DiagnosticsContext.Provider>

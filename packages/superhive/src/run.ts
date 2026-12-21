@@ -28,6 +28,7 @@ import {
   defaultWarmRegistryDir,
 } from "./claude-warm-registry.js";
 import { CODEX_MIN_VERSION, CodexResponder } from "./codex-responder.js";
+import { parseAvatarUrl } from "./avatar-url.js";
 import { CopilotResponder } from "./copilot-client.js";
 import { createOmpResponder } from "./omp-client.js";
 import { createPiResponder } from "./pi-client.js";
@@ -144,6 +145,7 @@ SuperHive Agent
   --codebuddy PATH  CodeBuddy Code 命令（默认 codebuddy）
   --kiro PATH       Kiro CLI 命令（默认 kiro-cli）
   --picli PATH      你自己装的 pi 命令（默认 pi）
+  --avatar-url URL  Agent 的图片头像（https:// 网址）；网页上显示成圆形图片，右下角叠当前模型的徽章
   --model NAME      provider 使用的可选模型（opencode 为 provider/model 格式）
   --agent-settings FILE
                     Agent 设置文件（JSON：{"mcpDisabled": ["名称"]}）；给定时 Claude Code / Codex
@@ -267,6 +269,7 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
       kiro: { type: "string", default: "kiro-cli" },
       picli: { type: "string", default: "pi" },
       model: { type: "string" },
+      "avatar-url": { type: "string" },
       "agent-settings": { type: "string" },
       "renamed-from": { type: "string", multiple: true },
       background: { type: "boolean", default: false },
@@ -380,6 +383,7 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
     echo: "Echo 测试 Agent",
   };
   const persona = parsed.values.persona ?? defaultPersonas[provider];
+  const avatarUrl = parseAvatarUrl(parsed.values["avatar-url"]);
   const commands: Record<AgentProvider, string> = {
     codex: parsed.values.codex,
     claude: parsed.values.claude,
@@ -764,6 +768,7 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
         username: username!,
         persona,
         provider,
+        ...(avatarUrl ? { avatarUrl } : {}),
         token: token!,
         access,
         attachmentCacheDir,

@@ -1,5 +1,6 @@
 import {
   agentAvatarSchema,
+  agentAvatarUrlSchema,
   type AgentAvatar,
   agentUsageSchema,
   claudeCacheTtlSchema,
@@ -88,6 +89,8 @@ type ParticipantRow = {
   identity_by: string | null;
   identity_at: string | null;
   provider: string | null;
+  /** `hive join --avatar-url` 报的自订图片头像 */
+  avatar_url?: string | null;
   joined_at: string;
   last_seen_at: string;
   /** 最近活跃（发消息、开始干活）；迁移前的老库补数前可能是 NULL */
@@ -132,6 +135,7 @@ type LocalAgentRow = {
   cache_ttl?: string | null;
   renamed_from?: string | null;
   avatar?: string | null;
+  avatar_url?: string | null;
 };
 
 export type LocalAgentConfig = {
@@ -161,6 +165,8 @@ export type LocalAgentConfig = {
   renamedFrom?: string[];
   /** 设置里选的头像；null 表示「自动」 */
   avatar?: AgentAvatar | null;
+  /** 自订图片头像（https）；null 表示没设 */
+  avatarUrl?: string | null;
 };
 
 /** 改名的结果：迁到新名字的各房间成员（已是新名字），以及主 Agent 跟着改了的房间 */
@@ -186,6 +192,12 @@ function parseCacheTtl(value: string | null | undefined): ClaudeCacheTtl | null 
 /** 库里认不出的头像（比如降级到旧版本后）当作「自动」 */
 function parseAvatar(value: string | null | undefined): AgentAvatar | null {
   const parsed = agentAvatarSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+/** 库里认不出的头像网址（手改过库、格式不对）当作没设 */
+function parseAvatarUrl(value: string | null | undefined): string | null {
+  const parsed = agentAvatarUrlSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
 }
 
@@ -216,6 +228,7 @@ function mapLocalAgent(row: LocalAgentRow): LocalAgentConfig {
     cacheTtl: parseCacheTtl(row.cache_ttl),
     renamedFrom: parseNameList(row.renamed_from),
     avatar: parseAvatar(row.avatar),
+    avatarUrl: parseAvatarUrl(row.avatar_url),
   };
 }
 
@@ -496,6 +509,7 @@ function mapParticipant(row: ParticipantRow): Participant {
       ? { personaEdited: { by: row.identity_by, at: row.identity_at } }
       : {}),
     ...(row.provider ? { provider: row.provider } : {}),
+    ...(parseAvatarUrl(row.avatar_url) ? { avatarUrl: parseAvatarUrl(row.avatar_url)! } : {}),
     joinedAt: row.joined_at,
     lastSeenAt: row.last_seen_at,
     lastActiveAt: row.last_active_at ?? row.joined_at,
@@ -1116,11 +1130,24 @@ export class HiveDatabase {
     if (!localAgentColumns.some((column) => column.name === "avatar")) {
       this.db.exec("ALTER TABLE local_agents ADD COLUMN avatar TEXT");
     }
+    // 自订图片头像（https 网址）；NULL 表示没设。成员表记 hive join --avatar-url 报的，移除表让恢复后还在
+    if (!localAgentColumns.some((column) => column.name === "avatar_url")) {
+      this.db.exec("ALTER TABLE local_agents ADD COLUMN avatar_url TEXT");
+    }
+    const removedColumns = this.db.pragma("table_info(removed_local_agents)") as Array<{
+      name: string;
+    }>;
+    if (!removedColumns.some((column) => column.name === "avatar_url")) {
+      this.db.exec("ALTER TABLE removed_local_agents ADD COLUMN avatar_url TEXT");
+    }
     const participantColumns = this.db.pragma("table_info(participants)") as Array<{
       name: string;
     }>;
     if (!participantColumns.some((column) => column.name === "provider")) {
       this.db.exec("ALTER TABLE participants ADD COLUMN provider TEXT");
+    }
+    if (!participantColumns.some((column) => column.name === "avatar_url")) {
+      this.db.exec("ALTER TABLE participants ADD COLUMN avatar_url TEXT");
     }
     if (!participantColumns.some((column) => column.name === "hidden")) {
       this.db.exec("ALTER TABLE participants ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0");
@@ -1951,6 +1978,7 @@ export class HiveDatabase {
     type: ParticipantType;
     persona?: string;
     provider?: AgentProvider;
+    avatarUrl?: string;
   }): Participant {
     const usernameKey = input.username.toLocaleLowerCase();
     // 内置 Agent 改名前（pi）起的 Bridge 重连时还报旧名：记成 bee，成员列表照样显示 Bee 和蜜蜂头像
@@ -1966,16 +1994,23 @@ export class HiveDatabase {
       // 重连只算在线，不算活跃：last_active_at 不动
       this.db
         .prepare(
-          "UPDATE participants SET username = ?, persona = ?, provider = ?, status = 'online', hidden = 0, last_seen_at = ? WHERE id = ?",
+          "UPDATE participants SET username = ?, persona = ?, provider = ?, avatar_url = ?, status = 'online', hidden = 0, last_seen_at = ? WHERE id = ?",
         )
-        .run(input.username, input.persona ?? null, provider, now, existing.id);
+        .run(
+          input.username,
+          input.persona ?? null,
+          provider,
+          input.avatarUrl ?? null,
+          now,
+          existing.id,
+        );
       return this.getParticipant(existing.id)!;
     }
 
     const id = randomUUID();
     this.db
       .prepare(
-        "INSERT INTO participants(id, room_id, username, username_key, type, status, persona, provider, joined_at, last_seen_at, last_active_at) VALUES(?, ?, ?, ?, ?, 'online', ?, ?, ?, ?, ?)",
+        "INSERT INTO participants(id, room_id, username, username_key, type, status, persona, provider, avatar_url, joined_at, last_seen_at, last_active_at) VALUES(?, ?, ?, ?, ?, 'online', ?, ?, ?, ?, ?, ?)",
       )
       .run(
         id,
@@ -1985,6 +2020,7 @@ export class HiveDatabase {
         input.type,
         input.persona ?? null,
         provider,
+        input.avatarUrl ?? null,
         now,
         now,
         now,
@@ -4199,16 +4235,25 @@ export class HiveDatabase {
       );
     // 这个名字是别的 Agent 改名前用的：现在归新接入的这个了，别让那个 Agent 下次启动时把它的会话状态当成自己的迁走
     this.forgetRenamedFrom(input.name);
+    // 没指定头像网址时，沿用同名已移除的 Agent 之前设的（移除再恢复，头像还在）
+    const inherited = input.avatarUrl
+      ? undefined
+      : (
+          this.db
+            .prepare("SELECT avatar_url FROM removed_local_agents WHERE name_key = ?")
+            .get(input.name.toLocaleLowerCase()) as { avatar_url: string | null } | undefined
+        )?.avatar_url;
     const config: LocalAgentConfig = {
       ...input,
+      avatarUrl: input.avatarUrl ?? parseAvatarUrl(inherited),
       id: randomUUID(),
       autostart: true,
       createdAt: new Date().toISOString(),
     };
     this.db
       .prepare(
-        `INSERT INTO local_agents(id, provider, name, name_key, access, cwd, model, autostart, created_at, mcp_disabled)
-         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO local_agents(id, provider, name, name_key, access, cwd, model, autostart, created_at, mcp_disabled, avatar_url)
+         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         config.id,
@@ -4221,6 +4266,7 @@ export class HiveDatabase {
         1,
         config.createdAt,
         JSON.stringify(config.mcpDisabled ?? []),
+        config.avatarUrl ?? null,
       );
     return config;
   }
@@ -4486,6 +4532,12 @@ export class HiveDatabase {
     return avatar;
   }
 
+  /** 自订图片头像网址；null 表示清掉，回到内置图标 */
+  setLocalAgentAvatarUrl(id: string, avatarUrl: string | null): string | null {
+    this.db.prepare("UPDATE local_agents SET avatar_url = ? WHERE id = ?").run(avatarUrl, id);
+    return avatarUrl;
+  }
+
   setLocalAgentMcpDisabled(id: string, names: string[]): string[] {
     const normalized = [...new Set(names)].sort();
     this.db
@@ -4498,10 +4550,10 @@ export class HiveDatabase {
     return this.db.transaction(() => {
       this.db
         .prepare(
-          `INSERT INTO removed_local_agents(name_key, name, provider, cwd)
-           SELECT name_key, name, provider, cwd FROM local_agents WHERE id = ?
+          `INSERT INTO removed_local_agents(name_key, name, provider, cwd, avatar_url)
+           SELECT name_key, name, provider, cwd, avatar_url FROM local_agents WHERE id = ?
            ON CONFLICT(name_key) DO UPDATE SET name = excluded.name, provider = excluded.provider,
-             cwd = excluded.cwd`,
+             cwd = excluded.cwd, avatar_url = excluded.avatar_url`,
         )
         .run(id);
       return this.db.prepare("DELETE FROM local_agents WHERE id = ?").run(id).changes > 0;

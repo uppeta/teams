@@ -160,6 +160,8 @@ function MemberAvatar({ member }: { member: SearchMember }) {
         name={member.username}
         provider={member.provider}
         avatar={member.avatar}
+        avatarUrl={member.avatarUrl}
+        currentModel={member.currentModel}
       />
     </span>
   );
