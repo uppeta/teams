@@ -111,6 +111,25 @@ describe("AvatarGlyph with an image avatar", () => {
     );
   });
 
+  it("prefers the model the agent actually used last in this room (same data as the member list)", () => {
+    const { container } = render(
+      <AgentAppearanceProvider
+        participants={[
+          {
+            type: "agent",
+            username: "Mimi",
+            avatarUrl: CAT,
+            currentModel: "claude-opus-5-5",
+            lastModel: { id: "gemini-3-pro", at: "2026-01-01T00:00:00.000Z" },
+          },
+        ]}
+      >
+        <AvatarGlyph type="agent" name="Mimi" provider="omp" />
+      </AgentAppearanceProvider>,
+    );
+    expect(container.querySelector(".avatar-badge svg")?.getAttribute("data-logo")).toBe("gemini");
+  });
+
   it("looks up the image and model by name from the member list, and never decorates humans", () => {
     const { container } = render(
       <AgentAppearanceProvider

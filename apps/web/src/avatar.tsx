@@ -17,17 +17,23 @@ export function AgentAppearanceProvider({
   participants,
   children,
 }: {
-  participants: readonly Pick<Participant, "type" | "username" | "avatarUrl" | "currentModel">[];
+  participants: readonly Pick<
+    Participant,
+    "type" | "username" | "avatarUrl" | "currentModel" | "lastModel"
+  >[];
   children: ReactNode;
 }) {
   const byName = useMemo(() => {
     const map = new Map<string, AgentAppearance>();
     for (const participant of participants) {
       if (participant.type !== "agent") continue;
-      if (!participant.avatarUrl && !participant.currentModel) continue;
+      // 模型：和成员栏「在用的模型」同一份数据，这个房间上一轮实际用的（lastModel）优先；
+      // 还没回复过时用服务端算好的 currentModel（设置里选的、运行时默认的）
+      const currentModel = participant.lastModel?.id ?? participant.currentModel;
+      if (!participant.avatarUrl && !currentModel) continue;
       map.set(participant.username.toLocaleLowerCase(), {
         avatarUrl: participant.avatarUrl,
-        currentModel: participant.currentModel,
+        currentModel,
       });
     }
     return map;

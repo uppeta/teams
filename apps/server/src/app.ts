@@ -328,6 +328,9 @@ type Connection = {
   hiveTools?: AgentHiveTools | undefined;
   /** 只存在房主的 Agent 连接上，绝不写进公共成员记录。 */
   quota?: Participant["quota"];
+  /** 仅在当前读数来自手动查询时保留，用于重连后补确认。 */
+  quotaRequestId?: string;
+  quotaRefresh?: Participant["quotaRefresh"];
   /** Bridge 加入时声明的可选能力（AGENT_FEATURES）；旧版 Bridge 没有 */
   features?: string[] | undefined;
   /** 还在加入队列里排着的消息数：加入完成前收到的消息跟在后面按顺序处理 */
@@ -1328,13 +1331,74 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     return !principal.rooms.get(roomId)?.showFiles;
   }
 
+  // 断线后的最后一份读数仅在内存里保留，按成员 ID 区分，同名跨房间或换服务不能继承。
+  const lastQuotas = new Map<
+    string,
+    Pick<Participant, "roomId" | "provider" | "quota"> & { requestId?: string }
+  >();
+  const quotaRequests = new BridgeRequests<Extract<ClientEvent, { type: "agent.quota.result" }>>(
+    "agent.quota.refresh",
+    15_000,
+  );
+
+  function lastQuotaOf(member: Participant) {
+    const last = lastQuotas.get(member.id);
+    return last?.roomId === member.roomId && last.provider === member.provider ? last : undefined;
+  }
+
   /** 只在向房主页面发送时附加。withAccess、HTTP 成员列表、给其它 Agent 的快照一律不带。 */
   function withQuota(member: Participant): Participant {
-    if (member.type !== "agent" || member.status === "offline" || member.access) return member;
-    for (const peer of onlineByName.get(participantKey(member.roomId, member.username)) ?? []) {
-      if (peer.participant?.id === member.id && peer.quota) return { ...member, quota: peer.quota };
+    if (member.type !== "agent" || member.hidden || member.access) return member;
+    const peer = onlineAgent(member.roomId, member.username);
+    if (peer && (peer.participant?.id !== member.id || peer.principal?.kind !== "admin"))
+      return member;
+    const lastQuota = peer?.quota ? undefined : lastQuotaOf(member)?.quota;
+    if (!peer?.quota && !lastQuota && !peer?.quotaRefresh) return member;
+    return {
+      ...member,
+      ...(peer?.quota ? { quota: peer.quota } : {}),
+      ...(lastQuota ? { lastQuota } : {}),
+      ...(peer?.quotaRefresh ? { quotaRefresh: peer.quotaRefresh } : {}),
+    };
+  }
+
+  function notifyQuota(member: Participant) {
+    const deliver = sender({
+      type: "presence.changed",
+      participant: withQuota(withAccess(member)),
+    });
+    for (const viewer of connections) {
+      if (viewer.participant?.roomId === member.roomId && isOwnerPage(viewer))
+        deliver(viewer.socket);
     }
-    return member;
+  }
+
+  async function refreshQuota(target: Connection) {
+    const member = target.participant;
+    if (
+      !member ||
+      member.status !== "online" ||
+      !target.quotaRefresh ||
+      target.quotaRefresh === "loading"
+    )
+      return;
+    target.quotaRefresh = "loading";
+    notifyQuota(member);
+    const previous = target.quota;
+    const result = await quotaRequests
+      .request(target, (requestId) =>
+        send(target.socket, { type: "agent.quota.refresh", requestId }),
+      )
+      .catch(() => undefined);
+    if (!connections.has(target) || target.participant?.id !== member.id) return;
+    // 普通上报先到时优先用它，不能被旧的手动查询覆盖。
+    if (target.quota === previous && result?.quota) {
+      target.quota = result.quota;
+      target.quotaRequestId = result.requestId;
+      send(target.socket, { type: "agent.quota.accepted", requestId: result.requestId });
+    }
+    target.quotaRefresh = target.quota === previous ? "failed" : "ready";
+    notifyQuota(target.participant);
   }
 
   /** 发给一条连接：事件里带着房主电脑上的路径时，看不了的人收去掉路径的那份（两份都只序列化一次） */
@@ -1346,9 +1410,18 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     const hidden = roomId === undefined ? undefined : eventWithoutWorkspace(event);
     const deliverHidden = hidden && sender(hidden);
     const member = event.type === "presence.changed" ? withQuota(event.participant) : undefined;
-    const deliverQuota = member?.quota && sender({ type: "presence.changed", participant: member });
+    const deliverQuota =
+      event.type === "presence.changed" &&
+      member &&
+      member !== event.participant &&
+      sender({ type: "presence.changed", participant: member });
     return (connection) => {
-      if (deliverQuota && isOwnerPage(connection)) deliverQuota(connection.socket);
+      if (
+        deliverQuota &&
+        isOwnerPage(connection) &&
+        connection.participant?.roomId === member.roomId
+      )
+        deliverQuota(connection.socket);
       else if (
         deliverHidden &&
         roomId !== undefined &&
@@ -1480,6 +1553,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     if (isOwnerPage(connection)) remoteLinks?.ownerPagesChanged();
     remoteModels.dropFor(connection);
     newSessionRequests.dropFor(connection);
+    quotaRequests.dropFor(connection);
     const participant = connection.participant;
     // 后台连接没进 onlineByName、没改过在线状态：断开时也不碰
     if (!participant || connection.background) return;
@@ -1499,6 +1573,16 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     onlineByName.delete(key);
     worktreeRuntimeAgents.delete(participant.id);
     if (shuttingDown) return;
+    if (connection.quota) {
+      lastQuotas.delete(participant.id);
+      lastQuotas.set(participant.id, {
+        roomId: participant.roomId,
+        provider: participant.provider,
+        quota: connection.quota,
+        ...(connection.quotaRequestId ? { requestId: connection.quotaRequestId } : {}),
+      });
+      if (lastQuotas.size > 512) lastQuotas.delete(lastQuotas.keys().next().value!);
+    }
     setStatus(connection, "offline");
   }
 
@@ -2296,9 +2380,17 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
                     participant.type !== "agent" || Boolean(guestSessionOf(participant)),
                 ),
           ),
-      requireRemoved: (id, name) => {
+      identityOwner(roomId, name) {
+        const room = database.getRoom(roomId);
+        if (!room || room.archivedAt)
+          throw new HiveError("ROOM_NOT_FOUND", serverText("error.room.notFoundOrArchived"));
+        const owner = findIdentityOwner(roomId, name);
+        if (!owner) throw new HiveError("NOT_A_MEMBER", serverText("error.im.ownerIdentity"));
+        return owner.username;
+      },
+      requireRemoved: (id, name, roomId) => {
         const participant = database.getParticipant(id);
-        if (!participant)
+        if (!participant || (roomId && participant.roomId !== roomId))
           throw new HiveError("MEMBER_NOT_FOUND", serverText("error.member.notFound"));
         if (
           name !== undefined &&
@@ -2335,6 +2427,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       },
       hide: (id) => {
         const participant = database.hideParticipant(id);
+        lastQuotas.delete(id);
         broadcast(participant.roomId, {
           type: "presence.changed",
           participant: withAccess(participant),
@@ -2917,6 +3010,12 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   /** 到期或被移除的访客留在离线列表里（带「已到期」标记），房主可续期，访客下次也可能再加入 */
   function participantsOf(roomId: string): Participant[] {
     return database.listParticipants(roomId).map(withAccess);
+  }
+
+  /** 设置身份时的署名只能用房主在本房间里的名字。 */
+  function findIdentityOwner(roomId: string, name: string) {
+    const owner = database.findParticipant(roomId, name);
+    return owner?.type === "human" && !guestSessionOf(owner) ? owner : undefined;
   }
 
   /**
@@ -3684,10 +3783,12 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   ): void {
     const target = onlineAgent(message.roomId, agent.username);
     if (!target) return;
-    const laneKey = database.getInvocationFor(message.id, agent.id)?.laneKey;
+    const invocation = database.getInvocationFor(message.id, agent.id);
+    const laneKey = invocation?.laneKey;
     send(target.socket, {
       type: "agent.mentioned",
       message,
+      ...(invocation ? { attempt: invocation.attempts } : {}),
       ...(laneKey ? { laneKey } : {}),
       latestSeq: database.latestSeq(message.roomId),
       ...(retry ? { retry: true } : {}),
@@ -4719,14 +4820,34 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       invocation,
       ...database.invocationAncestors(invocation.id),
     ]);
-    const minutes = Math.round(LIMITS.approvalTimeoutMs / 60_000);
+    const timeoutMs = Math.min(
+      LIMITS.approvalTimeoutMs,
+      (event.choices || event.text) && event.timeoutMs ? event.timeoutMs : LIMITS.approvalTimeoutMs,
+    );
+    const timed = timeoutMs < LIMITS.approvalTimeoutMs;
+    // 权限目标不能把 @ 改成全角，也不能让 Markdown 改写路径。用比内容更长的围栏，
+    // 正文与网页卡片都显示原文，房间的提及解析也会跳过整段。
+    const detail = event.detail ?? "";
+    const literal =
+      !event.choices && !event.text && /[@`*_[\]<>~\\]| {2}/.test(event.summary + detail);
+    const fence = literal ? fenceFor([event.summary, detail]) : "";
+    if (detail.length > 4000 || fence.length > 4000) {
+      deny("申请内容过长，无法完整展示。");
+      return;
+    }
+    // 模板和 IM 都直接拼接摘要与详情。换行放在最多 1000 字的摘要末尾，
+    // 让详情完整使用结构化文案每个参数的 4000 字额度。
+    const summary = literal ? event.summary : quoteWithoutMentions(event.summary, 1000);
     const common = {
       asker: root?.type === "human" ? `@${root.username} ` : "",
       agent: agent.username,
       tool: quoteWithoutMentions(event.tool, 64),
-      summary: quoteWithoutMentions(event.summary, 1000),
-      detail: event.detail ? `\n${quoteWithoutMentions(event.detail, 4000)}` : "",
-      minutes,
+      summary: detail ? `${summary}\n` : summary,
+      detail: literal ? detail : quoteWithoutMentions(detail, 4000),
+      // 正常时限按十分之一秒显示，避免把发题消耗的几毫秒写成冗长小数。
+      ...(timed
+        ? { seconds: timeoutMs < 100 ? timeoutMs / 1000 : Math.round(timeoutMs / 100) / 10 }
+        : { minutes: Math.round(timeoutMs / 60_000) }),
     };
     // 执行中要人回答的问题（Bee 扩展的选择框、输入框）：选项按显示长度截断，答案按序号交回，原文不用经过这里
     const ask: PendingApproval["ask"] = event.choices
@@ -4752,7 +4873,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
               { key: "B", label: "拒绝" },
             ];
     const approvalText = ask
-      ? serverText("approval.ask", {
+      ? serverText(timed ? "approval.askTimed" : "approval.ask", {
           ...common,
           choices: options
             ? serverText("question.choices", {
@@ -4764,7 +4885,9 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
             : "",
           hint: serverText(options ? "approval.askHintChoice" : "approval.askHintText"),
         })
-      : serverText("approval.request", common);
+      : literal
+        ? serverText("approval.requestLiteral", { ...common, fence })
+        : serverText("approval.request", common);
     let question: ChatMessage;
     try {
       question = createAndDispatchMessage(
@@ -4788,10 +4911,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       deny(`没能把申请发给人：${error instanceof Error ? error.message : String(error)}`);
       return;
     }
-    const timer = setTimeout(
-      () => settleApproval(event.requestId, "expired"),
-      LIMITS.approvalTimeoutMs,
-    );
+    const timer = setTimeout(() => settleApproval(event.requestId, "expired"), timeoutMs);
     timer.unref?.();
     approvals.set(event.requestId, {
       requestId: event.requestId,
@@ -7103,10 +7223,24 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   }
 
   function handleReport(
+    socket: WebSocket,
     agent: Participant,
     report: Extract<ClientEvent, { type: "invocation.report" }>,
   ): void {
     let invocation = database.getInvocationFor(report.messageId, agent.id);
+    const differentAttempt =
+      report.attempt !== undefined && report.attempt !== (invocation?.attempts ?? 1);
+    if (report.usageOnly || differentAttempt) {
+      // 重连只补这一笔账。即使原任务已落定或有人点了重试，也不碰状态和当前会话。
+      if (!invocation || !report.usageId || !report.usage) return;
+      const updated = database.recordUsage(invocation, report.usage, undefined, {
+        usageId: report.usageId,
+        usageOnly: true,
+      });
+      send(socket, { type: "invocation.usage-recorded", usageId: report.usageId });
+      if (updated !== invocation) broadcastAll({ type: "invocation.updated", invocation: updated });
+      return;
+    }
     if (!invocation) {
       // 功能上线前的旧消息或补拉到的提及：仅为本房间、确实 @ 了该 Agent 的消息补建记录
       const message = database.getMessage(report.messageId);
@@ -7128,7 +7262,9 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     if (report.usage) {
       // 记账前先算好头像：记账后按名字查最近模型就已经是这一轮的了，比不出变化
       const avatarBefore = report.usage.model ? appearanceKey(agent) : undefined;
-      invocation = database.recordUsage(invocation, report.usage);
+      invocation = database.recordUsage(invocation, report.usage, undefined, report);
+      if (report.usageId)
+        send(socket, { type: "invocation.usage-recorded", usageId: report.usageId });
       emitInvocation(invocation);
       // 成员列表里的上下文和缓存：只认更新的一轮（迟到的旧用量不覆盖）
       const context = contextFromUsage(report.usage);
@@ -10901,6 +11037,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
           username: z.string().trim().min(1).max(32),
           agentId: z.string().uuid(),
           clientMessageId: z.string().min(1).max(100),
+          expectedAssigneeId: z.string().uuid().nullable().optional(),
           locale: z.enum(["zh-CN", "zh-TW", "en"]).default("zh-CN"),
         })
         .safeParse(request.body);
@@ -10920,14 +11057,21 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
         const todo = database.getTodo(params.data.roomId, params.data.todoId);
         if (todo.completed)
           throw new HiveError("TODO_COMPLETED", serverText("error.todo.completed"));
+        const clientMessageId = createHash("sha256")
+          .update(`todo:${todo.id}:${agent.id}:${body.data.clientMessageId}`)
+          .digest("hex");
+        // 回执丢失时只确认原消息。即使期间已改派，也不能再写一次负责人。
+        const previous = database.findMessageByClientId(human.id, clientMessageId);
+        if (previous) return { todo, message: previous };
+        const { expectedAssigneeId } = body.data;
+        if (expectedAssigneeId !== undefined && expectedAssigneeId !== todo.assigneeId)
+          throw new HiveError("TODO_CONFLICT", serverText("error.todo.conflict"));
         const source = todo.sourceMessageId ? database.getMessage(todo.sourceMessageId) : undefined;
         const content = `@${agent.username} ${renderServerText(serverText("todo.handoff", { title: todo.title.replaceAll("@", "＠") }), body.data.locale)}`;
         const { message } = createAndDispatchMessage(human, {
           content,
           todoHandoff: { todoId: todo.id, notes: todo.notes },
-          clientMessageId: createHash("sha256")
-            .update(`todo:${todo.id}:${agent.id}:${body.data.clientMessageId}`)
-            .digest("hex"),
+          clientMessageId,
           ...(source && !source.deletedAt ? { replyToMessageId: source.id } : {}),
         });
         const updated = database.updateTodo(todo.roomId, todo.id, { assigneeId: agent.id });
@@ -11116,8 +11260,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
         });
       }
       // 记成谁改的：房主本人在这个房间里的名字（访客不能借房主的口令冒名，和接 IM 同一套核对）
-      const owner = database.findParticipant(params.data.roomId, body.data.ownerName);
-      if (!owner || owner.type !== "human" || guestSessionOf(owner)) {
+      const owner = findIdentityOwner(params.data.roomId, body.data.ownerName);
+      if (!owner) {
         return reply
           .code(400)
           .send({ ...errorText(serverText("error.im.ownerIdentity")), code: "NOT_A_MEMBER" });
@@ -11607,7 +11751,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     };
     connections.add(connection);
 
-    const sendRoomSnapshot = () => {
+    const sendRoomSnapshot = (pendingQuotaRequestId?: string) => {
       const participant = connection.participant!;
       const roomId = participant.roomId;
       // Agent（Bridge）只用快照里的成员、最近消息和自己的调用：Server 换代后十来个 Agent 同时重连、
@@ -11620,6 +11764,12 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
         : (item: Participant) => item;
       send(socket, {
         type: "room.snapshot",
+        // 只向原 Bridge 核对编号，不把历史额度放进 Agent 的快照。
+        ...(connection.quotaRefresh &&
+        pendingQuotaRequestId &&
+        lastQuotaOf(participant)?.requestId === pendingQuotaRequestId
+          ? { acceptedQuotaRequestId: pendingQuotaRequestId }
+          : {}),
         self: visible(withAccess(participant)),
         participants: participantsOf(roomId).map(isOwnerPage(connection) ? withQuota : visible),
         messages: database.getRecentMessages(roomId),
@@ -11642,11 +11792,16 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
           "trace",
           "approval",
           "ask",
+          "approval-context",
+          "usage-ack",
+          "report-ack",
           "session",
           "tools",
           "room.switch",
           "new-session",
-          ...(agent && connection.principal?.kind === "admin" ? ["quota"] : []),
+          ...(agent && connection.principal?.kind === "admin"
+            ? ["quota", AGENT_FEATURES.quotaPools]
+            : []),
         ],
       });
       if (isLocalOwner(connection)) {
@@ -11939,11 +12094,25 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
             });
           connection.participant = participant;
           connection.lastHeartbeat = Date.now();
+          if (
+            participant.type !== "agent" ||
+            connection.principal?.kind !== "admin" ||
+            lastQuotas.get(participant.id)?.provider !== participant.provider
+          ) {
+            lastQuotas.delete(participant.id);
+          }
           if (participant.type === "agent") {
             telemetry?.feature("agent_join");
             connection.version = event.version;
             connection.workspace = event.workspace;
             connection.features = event.features;
+            if (
+              connection.principal?.kind === "admin" &&
+              (event.features?.includes(AGENT_FEATURES.quotaRefresh) ||
+                event.features?.includes(AGENT_FEATURES.quotaPools))
+            ) {
+              connection.quotaRefresh = "ready";
+            }
           }
           const activeConnections = namedConnections ?? new Set<Connection>();
           activeConnections.add(connection);
@@ -11955,7 +12124,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
               ...remoteSettings.get(participant.username),
             });
           }
-          sendRoomSnapshot();
+          sendRoomSnapshot(event.pendingQuotaRequestId);
           // 房主的页面开了：只在有页面时连的后台连接（对方没升级的）跟着连上
           if (isOwnerPage(connection)) remoteLinks?.ownerPagesChanged();
           if (participant.type === "agent") {
@@ -12202,17 +12371,24 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
           settleApproval(event.requestId, "expired", { closed: "withdrawn" });
         return;
       }
+      if (event.type === "quota.refresh") {
+        if (!isOwnerPage(connection)) return;
+        const member = database.getParticipant(event.agentId);
+        if (!member || member.roomId !== participant.roomId) return;
+        const target = onlineAgent(member.roomId, member.username);
+        if (target?.participant?.id === member.id) void refreshQuota(target);
+        return;
+      }
+      if (event.type === "agent.quota.result") {
+        quotaRequests.resolve(connection, event.requestId, event);
+        return;
+      }
       if (event.type === "agent.quota") {
         if (participant.type !== "agent" || connection.principal?.kind !== "admin") return;
         connection.quota = event.quota;
-        const deliver = sender({
-          type: "presence.changed",
-          participant: withQuota(withAccess(participant)),
-        });
-        for (const viewer of connections) {
-          if (viewer.participant?.roomId === participant.roomId && isOwnerPage(viewer))
-            deliver(viewer.socket);
-        }
+        delete connection.quotaRequestId;
+        if (connection.quotaRefresh === "failed") connection.quotaRefresh = "ready";
+        notifyQuota(participant);
         return;
       }
       if (event.type === "agent.tools") {
@@ -12281,7 +12457,20 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
             if (participant.type !== "agent") {
               throw new HiveError("FORBIDDEN", serverText("error.auth.agentsReportOnly"));
             }
-            handleReport(participant, event);
+            handleReport(socket, participant, event);
+            // 用量入账早于终态写入，两者独立确认。旧轮或已落定的终态也无需再投。
+            if (
+              event.attempt &&
+              !event.usageOnly &&
+              event.status !== "running" &&
+              event.status !== "received"
+            ) {
+              send(socket, {
+                type: "invocation.report-ack",
+                messageId: event.messageId,
+                attempt: event.attempt,
+              });
+            }
             return;
           }
           if (participant.type !== "human") {
@@ -12397,6 +12586,21 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
           send(socket, { type: "message.created", message: sent });
           return;
         }
+        // 仅约束 Bridge 自动交付的新回复。已入库的同编号回复即使后来撤回也要确认；
+        // 手动发言仍按 completeFromReply 的规则保留消息、停止后不再派发。
+        if (participant.type === "agent" && event.requireActiveParent && event.parentMessageId) {
+          const invocation = database.getInvocationFor(event.parentMessageId, participant.id);
+          if (
+            event.parentAttempt !== undefined &&
+            event.parentAttempt !== (invocation?.attempts ?? 1)
+          )
+            throw new HiveError("REPLY_SUPERSEDED", serverText("error.message.replySuperseded"));
+          if (invocation?.status === "cancelling" || invocation?.status === "cancelled")
+            throw new HiveError("REPLY_STOPPED", serverText("error.message.replyStopped"));
+          const parent = database.getMessage(event.parentMessageId);
+          if (parent?.roomId === participant.roomId && parent.deletedAt)
+            throw new HiveError("REPLY_RECALLED", serverText("error.message.replyRecalled"));
+        }
         const attachmentIds = [...new Set(event.attachmentIds ?? [])];
         const claimed =
           attachmentIds.length && connection.principal
@@ -12431,6 +12635,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
         send(socket, {
           type: "error",
           code: hiveError?.code ?? "MESSAGE_FAILED",
+          ...(hiveError?.retryAfterMs ? { retryAfterMs: hiveError.retryAfterMs } : {}),
           ...wsText(
             hiveError?.text ?? (hiveError ? hiveError.message : serverText("error.ws.sendFailed")),
           ),
@@ -12614,6 +12819,10 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     }
     connections.clear();
     onlineByName.clear();
+    // 运行时可指定很短的提问时限。数据库关闭后不能让回调再去读取已失效的申请。
+    for (const pending of approvals.values()) clearTimeout(pending.timer);
+    approvals.clear();
+    approvalByQuestion.clear();
     databaseClosed = true;
     database.close();
   });

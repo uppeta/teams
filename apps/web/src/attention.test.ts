@@ -50,6 +50,8 @@ describe("attention targets", () => {
     const latest = question(20);
     const messages = [
       latest,
+      question(25, { withdrawn: { at: invocation.updatedAt, reason: "已解决" } }),
+      question(26, { approval: { requestId: "request", tool: "Bash" } }),
       question(30, { deletedAt: "now" }),
       question(40, { senderId: "other" }),
       question(50, { roomId: "other" }),
@@ -94,6 +96,16 @@ describe("attention targets", () => {
     // 不是等你回答的状态不用它
     const resumed = { ...recorded, status: "failed" } as Invocation;
     expect(attentionTarget(resumed, []).messageId).toBe(recorded.messageId);
+  });
+
+  it("still jumps to a pending question after recall of the trigger alone", () => {
+    const task = call("rec", "waiting_human", {
+      messageRecalled: true,
+      questionMessageId: "q-7",
+      questionSeq: 7,
+    });
+    expect(attentionTarget(task, [])).toMatchObject({ messageId: "q-7", messageSeq: 7 });
+    expect(attentionKind({ ...task, status: "failed" })).toBeUndefined();
   });
 
   it("keeps approval and decision actions on the trigger and unseen on the result", () => {
@@ -255,6 +267,27 @@ describe("concernsMe", () => {
     expect(concernsMe(guest, { username: "ddd" })).toBe(true);
     expect(concernsMe(guest, rd)).toBe(false);
     expect(concernsMe(guest, { ...rd, isOwner: true })).toBe(false);
+  });
+
+  it("子任务等人决定时提醒房主，普通失败和不能继续的超时仍交给委派方", () => {
+    const owner = { username: "rd", isOwner: true };
+    const child = {
+      requesterName: "planner",
+      requesterType: "agent",
+      parentInvocationId: "upstream",
+      onBehalfOf: { id: "p-alice", name: "Alice" },
+    } as const;
+    const interrupted = call("1", "timed_out", {
+      ...child,
+      detailText: { key: "bridge.crashedMidTurn" },
+    });
+    expect(concernsMe(interrupted, owner)).toBe(true);
+    expect(concernsMe({ ...interrupted, onBehalfOf: undefined }, owner)).toBe(true);
+    expect(concernsMe(interrupted, { username: "Alice" })).toBe(false);
+    expect(concernsMe(interrupted, { username: "Bob" })).toBe(false);
+    expect(concernsMe(call("1", "failed", child), owner)).toBe(false);
+    expect(concernsMe(call("1", "timed_out", child), owner)).toBe(false);
+    expect(concernsMe(call("1", "completed", child), owner, "unseen")).toBe(false);
   });
 
   it("委派下去的子任务只在问人时提醒发起人，完成、失败交给委派它的 Agent，被拦下的给房主", () => {

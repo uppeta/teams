@@ -209,7 +209,8 @@ export function upgradeSteps(
   version?: string,
 ): { command?: string; steps: { label: string; command?: string }[] } {
   const cliAutostart = info?.kind === "connected" && info.cliAutostart === true;
-  if (install === "npx" && cliAutostart) return { steps: npxAutostartSteps(info, platform, "npx", version) };
+  if (install === "npx" && cliAutostart)
+    return { steps: npxAutostartSteps(info, platform, "npx", version) };
   // Linux 上老版本 hive autostart 的 systemd 服务：hive update 直接换代重启的话 systemd 会把 Agent 一起结束，
   // 全局装的也要先装新版、用新版重新开一次自启（改好 KillMode），再换代重启
   const systemd =

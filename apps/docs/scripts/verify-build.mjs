@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { load } from "cheerio";
 import { analyticsFor, getSiteConfig, withBase } from "./site-config.mjs";
 import { expectedRoutes } from "./navigation.mjs";
+import { repoUrl } from "./project-links.mjs";
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const output = join(appRoot, "dist");
@@ -147,6 +148,64 @@ for (const [url, { filepath, dom }] of documents) {
   const schemas = dom('script[type="application/ld+json"]');
   check(schemas.length > 0, `${label}: missing structured data`);
   const isHome = url === homes[lang];
+  const headerTitle = isHome ? "SuperHive" : lang === "en" ? "SuperHive Docs" : "SuperHive 文档";
+  check(
+    dom("header .site-title").text().trim() === headerTitle,
+    `${label}: expected header brand "${headerTitle}"`,
+  );
+  if (isHome) {
+    // 产品预览紧跟标题和下载入口，关掉 JS 或开启省流量模式也有对应主题的静态界面。
+    const hero = dom(".hl-hero");
+    const copy = hero.children(".hl-hero-copy");
+    const preview = copy.next(".hl-window-wrap").find("[data-hl-demo]");
+    check(
+      hero.children().length === 2 &&
+        copy.find("h1").length === 1 &&
+        copy.find(".hl-actions .hl-btn-primary").attr("href") === `${repoUrl}/releases/latest` &&
+        copy.find(".hl-actions .hl-btn-ghost").attr("href") ===
+          new URL("start/quickstart/", url).pathname &&
+        preview.attr("data-hl-demo") === lang,
+      `${label}: expected hero copy and download links immediately above the product demo`,
+    );
+    for (const theme of ["dark", "light"]) {
+      const shot = preview.find(`img.hl-shot-${theme}`);
+      check(
+        shot.length === 1 &&
+          !!shot.attr("alt") &&
+          shot.attr("src")?.endsWith(`/studio.${lang === "en" ? "en." : ""}${theme}.1600.webp`) &&
+          shot.attr("width") === "2880" &&
+          shot.attr("height") === "1800",
+        `${label}: missing ${theme} product preview or dimensions`,
+      );
+    }
+
+    // 蜂巢的两圈固定为 6 + 12 格，增减运行时时也要重新检查两种语言的排布。
+    const cells = dom("#agents .hl-cell");
+    const order = cells.toArray().map((cell) =>
+      Number(
+        dom(cell)
+          .attr("style")
+          ?.match(/--order:\s*(\d+)/)?.[1],
+      ),
+    );
+    check(
+      order[9] === 0 &&
+        [4, 5, 8, 10, 13, 14].every((i) => order[i] >= 1 && order[i] <= 6) &&
+        order.toSorted((a, b) => a - b).every((value, index) => value === index),
+      `${label}: expected hero hive assembly from center to inner and outer rings`,
+    );
+    const names = cells.not(".hl-core").find(".hl-name").clone();
+    names.find(".hl-short").remove();
+    const distinct = new Set(names.toArray().map((element) => dom(element).text().trim()));
+    check(
+      cells.length === 19 &&
+        cells.eq(9).is(".hl-core[aria-hidden=true]") &&
+        distinct.size === 18 &&
+        !distinct.has("") &&
+        dom("#agents .hl-kicker").text().trim().startsWith(String(distinct.size)),
+      `${label}: expected SuperHive surrounded by 18 distinct named runtimes`,
+    );
+  }
   schemas.toArray().forEach((schema) => {
     try {
       const data = JSON.parse(dom(schema).text());

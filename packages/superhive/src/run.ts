@@ -61,7 +61,7 @@ import {
 } from "./hive-mcp-config.js";
 import { fetchRooms } from "./room-client.js";
 import { runningCodeVersion } from "./code-version.js";
-import type { RoomSummary } from "./hive-protocol.js";
+import { MAX_AGENT_IDENTITY_LENGTH, type RoomSummary } from "./hive-protocol.js";
 import { allowedWorkspaceRoots, resolveRoomWorkspace } from "./workspace.js";
 import {
   EchoResponder,
@@ -113,6 +113,7 @@ SuperHive Agent
                     picli 是你自己装的 pi，用你 ~/.pi 里的配置和扩展）
   --access MODE     read-only、workspace 或 full（默认 read-only）
   --persona TEXT    Agent 的角色描述
+  --room-persona ID:BASE64URL    接入向导生成的单个房间的角色描述
   --background      在后台运行：关掉终端也在线，日志写到 ~/.superhive/remote-joins/。
                     用 hive agents 查看、hive leave NAME 让它离线
   --allow-root PATH 允许跟随房间工作区切换到的目录（可重复）；默认只有 --cwd 及其上一级
@@ -231,6 +232,18 @@ export function watchSupervisor(
   };
 }
 
+/** 接入向导生成的命令：只给指定房间设启动描述，其余房间照用 --persona。 */
+export function parseRoomPersona(option: string): { roomId: string; persona: string } {
+  const match = /^([A-Za-z0-9_-]{1,64}):([A-Za-z0-9_-]+)$/.exec(option);
+  const invalid = () => new Error("接入命令里的 --room-persona 无效，请重新复制命令。");
+  if (!match) throw invalid();
+  const raw = Buffer.from(match[2]!, "base64url").toString("utf8");
+  if (Buffer.from(raw).toString("base64url") !== match[2]) throw invalid();
+  const persona = raw.trim().replace(/\s+/g, " ");
+  if (!persona || persona.length > MAX_AGENT_IDENTITY_LENGTH) throw invalid();
+  return { roomId: match[1]!, persona };
+}
+
 export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
   const parsed = parseArgs({
     args: process.argv.slice(2),
@@ -243,6 +256,7 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
       provider: { type: "string" },
       access: { type: "string", default: "read-only" },
       persona: { type: "string" },
+      "room-persona": { type: "string" },
       cwd: { type: "string" },
       "allow-root": { type: "string", multiple: true },
       "trust-room-workspace": { type: "boolean", default: false },
@@ -384,6 +398,10 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
   };
   const persona = parsed.values.persona ?? defaultPersonas[provider];
   const avatarUrl = parseAvatarUrl(parsed.values["avatar-url"]);
+  const roomPersona =
+    parsed.values["room-persona"] === undefined
+      ? undefined
+      : parseRoomPersona(parsed.values["room-persona"]);
   const commands: Record<AgentProvider, string> = {
     codex: parsed.values.codex,
     claude: parsed.values.claude,
@@ -562,6 +580,7 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
           cwd,
           hive,
           access,
+          ...(startupVersion ? { startupVersion } : {}),
           ...(parsed.values.model ? { model: parsed.values.model } : {}),
         });
       case "grok":
@@ -766,7 +785,7 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
         serverUrl: serverUrl!,
         roomId: stackRoomId,
         username: username!,
-        persona,
+        persona: roomPersona?.roomId === stackRoomId ? roomPersona.persona : persona,
         provider,
         ...(avatarUrl ? { avatarUrl } : {}),
         token: token!,

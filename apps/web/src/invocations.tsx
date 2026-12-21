@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { InvocationDetails } from "./invocation-details";
+import { InvocationDetails, type InvocationContext } from "./invocation-details";
 import { invocationFailureHelp } from "./failure-help";
 import {
   agentConfirmedEnded,
@@ -13,6 +13,7 @@ import { localized, t } from "./i18n";
 import {
   answerAwaits,
   awaitingAnswerLabel,
+  isInvocationQuestion,
   isUpstreamInterrupted,
   needsDecision,
   retryConsequence,
@@ -191,15 +192,8 @@ export function waitingInvocationForQuestion(
   question: ChatMessage,
   invocations: Iterable<Invocation>,
 ): Invocation | undefined {
-  if (question.kind !== "question" || !question.parentMessageId || question.deletedAt) {
-    return undefined;
-  }
   for (const invocation of invocations) {
-    if (
-      invocation.status === "waiting_human" &&
-      invocation.messageId === question.parentMessageId &&
-      invocation.agentId === question.senderId
-    ) {
+    if (invocation.status === "waiting_human" && isInvocationQuestion(question, invocation)) {
       return invocation;
     }
   }
@@ -212,7 +206,11 @@ export function upsertInvocation(
 ): Map<string, Invocation> {
   const existing = current.get(invocation.id);
   // 乱序到达的旧快照不能覆盖更新的状态
-  if (existing && existing.updatedAt > invocation.updatedAt)
+  if (
+    existing &&
+    (existing.attempts > invocation.attempts ||
+      (existing.attempts === invocation.attempts && existing.updatedAt > invocation.updatedAt))
+  )
     return current as Map<string, Invocation>;
   const next = new Map(current);
   next.set(invocation.id, invocation);
@@ -491,6 +489,8 @@ export function isNetworkFailure(invocation: Invocation): boolean {
 }
 
 export function InvocationChips({
+  inline = false,
+  onInspect,
   invocations,
   participants,
   canJumpTo,
@@ -516,6 +516,10 @@ export function InvocationChips({
   readOnly = false,
   recalled = false,
 }: {
+  /** 已在过程卡或待答卡写明状态，只保留详情和可用操作。 */
+  inline?: boolean;
+  /** 同一调用会在过程卡、提问、原消息之间移动。聊天流把弹窗放在这些行之外。 */
+  onInspect?: (id: string) => void;
   recalled?: boolean;
   /**
    * 「查看过程」：进行中、等你回答、排队时跳到对话流里那张过程卡。
@@ -612,7 +616,11 @@ export function InvocationChips({
   }
   return (
     <>
-      <div className="invocation-row" role="list" aria-label={t("Agent 调用状态")}>
+      <div
+        className={inline ? "invocation-row inline" : "invocation-row"}
+        role="list"
+        aria-label={t("Agent 调用状态")}
+      >
         {invocations.map((invocation) => {
           const agentOnline = participants.some(
             (participant) =>
@@ -720,16 +728,16 @@ export function InvocationChips({
               <div
                 role="listitem"
                 data-invocation-id={invocation.id}
-                className={`invocation-chip ${invocation.status}${invocation.resolution ? " resolved" : ""}${consequence ? " has-consequence" : ""}${flashedIds?.has(invocation.id) ? " jump-flash" : ""}`}
+                className={`invocation-chip ${invocation.status}${invocation.resolution ? " resolved" : ""}${consequence ? " has-consequence" : ""}${viewProcess ? " has-process" : ""}${flashedIds?.has(invocation.id) ? " jump-flash" : ""}`}
                 onClick={(event) => event.stopPropagation()}
               >
                 <Pressable
                   className="invocation-summary"
                   aria-label={t("{0}，查看调用详情", { 0: ariaSummary })}
                   aria-haspopup="dialog"
-                  onClick={() => setSelectedId(invocation.id)}
+                  onClick={() => (onInspect ?? setSelectedId)(invocation.id)}
                 >
-                  {summary}
+                  {!inline && summary}
                   <span className="invocation-details-affordance" aria-hidden="true">
                     {t("详情 ›")}
                   </span>
@@ -844,7 +852,8 @@ export function InvocationChips({
                     </Tooltip>
                   );
                 })()}
-                {onDismiss &&
+                {!readOnly &&
+                  onDismiss &&
                   canDismissInvocation(invocation) &&
                   (invocation.blockReason !== "guest_approval" || isOwner) && (
                     <Tooltip content={t("标为已处理，不再算作需要处理；记录仍保留")}>
@@ -909,6 +918,13 @@ export function InvocationChips({
                     const all = allInvocations?.values() ?? invocations;
                     const siblings = turnSiblings(invocation, all);
                     if (siblings.length === 0) {
+                      // 访客只能停下自己发起的任务，与过程卡右键菜单一致。
+                      if (
+                        !isOwner &&
+                        selfName !== undefined &&
+                        !guestCanStopTurn(invocation, [], selfName)
+                      )
+                        return null;
                       return (
                         <Button
                           size="sm"
@@ -972,41 +988,89 @@ export function InvocationChips({
         })}
       </div>
       {selected && (
-        <InvocationDetails
-          invocation={selected}
-          steps={traces?.get(selected.id)}
-          label={invocationStatusLabel(
-            selected,
-            participants.some((p) => p.id === selected.agentId && p.status !== "offline"),
-            awaitsOf(selected),
-          )}
-          agentOnline={participants.some(
-            (p) => p.id === selected.agentId && p.status !== "offline",
-          )}
-          provider={participants.find((p) => p.id === selected.agentId)?.provider}
-          connectionState={connectionState}
-          delegation={delegationLines(selected, allInvocations?.values() ?? invocations, awaitsOf)}
+        <InvocationInspector
+          selected={selected}
           others={[...(allInvocations?.values() ?? invocations)]}
+          participants={participants}
+          isOwner={isOwner}
+          selfName={selfName}
+          traces={traces}
           onClose={() => setSelectedId(undefined)}
-          {...(onOpenTerminal?.(selected) ? { onOpenTerminal: onOpenTerminal(selected)! } : {})}
-          {...(onViewChanges
-            ? {
-                onViewChanges: () => {
-                  setSelectedId(undefined);
-                  onViewChanges(selected);
-                },
-              }
-            : {})}
-          {...(selected.replyMessageId && canJumpTo(selected.replyMessageId)
-            ? {
-                onJump: () => {
-                  setSelectedId(undefined);
-                  onJump(selected.replyMessageId!, selected);
-                },
-              }
-            : {})}
+          connectionState={connectionState}
+          onJump={onJump}
+          canJumpTo={canJumpTo}
+          onOpenTerminal={onOpenTerminal}
+          onViewChanges={onViewChanges}
         />
       )}
     </>
+  );
+}
+
+export function InvocationInspector({
+  selected,
+  context,
+  others,
+  participants,
+  traces,
+  connectionState,
+  isOwner,
+  selfName,
+  canJumpTo,
+  onJump,
+  onClose,
+  onOpenTerminal,
+  onViewChanges,
+}: {
+  selected: Invocation;
+  context?: InvocationContext;
+  others: Invocation[];
+  participants: Participant[];
+  traces: ReadonlyMap<string, TraceStep[]> | undefined;
+  connectionState: "online" | "connecting" | "offline" | undefined;
+  isOwner: boolean;
+  selfName: string | undefined;
+  canJumpTo: (messageId: string) => boolean;
+  onJump: (messageId: string, origin?: Invocation) => void;
+  onClose: () => void;
+  onOpenTerminal?: ((invocation: Invocation) => (() => void) | undefined) | undefined;
+  onViewChanges?: ((invocation: Invocation) => void) | undefined;
+}) {
+  const participant = participants.find((p) => p.id === selected.agentId);
+  const agentOnline = Boolean(participant && participant.status !== "offline");
+  const awaitsOf = (invocation: Invocation) =>
+    selfName === undefined ? undefined : answerAwaits(invocation, { username: selfName, isOwner });
+  const openTerminal = isOwner ? onOpenTerminal?.(selected) : undefined;
+  const leave = (action: () => void) => () => {
+    onClose();
+    action();
+  };
+  const jump = (id: string | undefined) =>
+    id && canJumpTo(id) ? leave(() => onJump(id, selected)) : undefined;
+  return (
+    <InvocationDetails
+      invocation={selected}
+      context={context}
+      avatar={participant?.avatar}
+      steps={traces?.get(selected.id)}
+      label={
+        context?.pending?.kind === "question"
+          ? awaitingAnswerLabel(awaitsOf(selected))
+          : invocationStatusLabel(selected, agentOnline, awaitsOf(selected))
+      }
+      agentOnline={agentOnline}
+      provider={participant?.provider}
+      connectionState={connectionState}
+      delegation={delegationLines(selected, others, awaitsOf)}
+      others={others}
+      onClose={onClose}
+      onOpenTerminal={openTerminal && leave(openTerminal)}
+      onViewChanges={onViewChanges && leave(() => onViewChanges(selected))}
+      onSource={context?.seq ? jump(selected.messageId) : undefined}
+      onQuestion={
+        context?.locateQuestion ? leave(context.locateQuestion) : jump(context?.pending?.id)
+      }
+      onJump={jump(selected.replyMessageId)}
+    />
   );
 }

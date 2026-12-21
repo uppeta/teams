@@ -91,6 +91,7 @@ function Harness({
   return (
     <>
       <button>保持焦点</button>
+      <textarea aria-label="输入消息" />
       <div ref={messageListRef}>
         {window.timeline.map(({ message: item }) => (
           <article
@@ -99,6 +100,14 @@ function Harness({
             className={jump.highlightedMessageId === item.id ? "highlighted" : ""}
           >
             {item.content}
+            {item.id === trigger.id && (
+              <>
+                <div className="invocation-chip" data-invocation-id="another" />
+                <div className="invocation-chip" data-invocation-id={invocation.id}>
+                  继续或忽略
+                </div>
+              </>
+            )}
             {item.kind === "question" && !item.deletedAt && (
               <div className="question-options">
                 <button>选项</button>
@@ -129,7 +138,101 @@ function respond(messages: ChatMessage[], latestSeq = messages.at(-1)?.seq ?? 0)
   return new Response(JSON.stringify({ messages, latestSeq }), { status: 200 });
 }
 
+function delayNextPage() {
+  let finish!: (response: Response) => void;
+  vi.mocked(fetch).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  return finish;
+}
+
 describe("attention message navigation", () => {
+  it("从详情跳出时等目标挂载后聚焦消息，不选中可提交的选项，普通定位不抢焦点", async () => {
+    const snapshot = [
+      trigger,
+      question,
+      message(21, { kind: "topic" }),
+      ...Array.from({ length: 40 }, (_, i) => message(30 + i)),
+    ];
+    render(<Harness snapshot={snapshot} />);
+    const entry = screen.getByRole("button", { name: "保持焦点" });
+    entry.focus();
+    act(() => jump.jumpToMessage(question.id, { focus: true }));
+    const target = screen.getByText(question.content);
+    await waitFor(() => expect(document.activeElement).toBe(target));
+    expect(target.tabIndex).toBe(-1);
+    entry.focus();
+    act(() => jump.jumpToMessage(question.id));
+    expect(document.activeElement).toBe(entry);
+    act(() => jump.jumpToMessage(trigger.id, { focus: true }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText(trigger.content)));
+  });
+
+  it("详情里的查看提问补拉旧消息后也把焦点交给问题正文", async () => {
+    render(<Harness snapshot={[message(21)]} />);
+    vi.mocked(fetch).mockResolvedValueOnce(respond([question]));
+    screen.getByRole("button", { name: "保持焦点" }).focus();
+    act(() =>
+      jump.locateAttention(
+        { ...invocation, questionMessageId: question.id, questionSeq: question.seq },
+        undefined,
+        { focus: true },
+      ),
+    );
+    await waitFor(() => expect(jump.highlightedMessageId).toBe(question.id));
+    expect(document.activeElement).toBe(screen.getByText(question.content));
+  });
+
+  it.each([
+    { name: "提问载入", success: true },
+    { name: "加载失败回退原消息", success: false },
+  ])("补拉期间已移到输入框，$name时只定位不抢焦点", async ({ success }) => {
+    const tail = Array.from({ length: 100 }, (_, i) => message(24 + i));
+    render(<Harness snapshot={[trigger, ...tail]} />);
+    const finish = delayNextPage();
+    act(() =>
+      jump.locateAttention(
+        { ...invocation, questionMessageId: question.id, questionSeq: question.seq },
+        undefined,
+        { focus: true },
+      ),
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const composer = screen.getByRole("textbox");
+    composer.focus();
+    finish(
+      success
+        ? respond([question, message(21), message(22), message(23), ...tail])
+        : new Response(null, { status: 500 }),
+    );
+    await waitFor(() => expect(jump.highlightedMessageId).toBe(success ? question.id : trigger.id));
+    expect(document.activeElement).toBe(composer);
+  });
+
+  it("等房间快照时已聚焦别处，快照到达仍保留用户选择的焦点", async () => {
+    const snapshot = [trigger];
+    const view = render(<Harness snapshot={snapshot} ready={false} />);
+    act(() => jump.locateAttention(invocation, undefined, { focus: true }));
+    const other = screen.getByRole("button", { name: "保持焦点" });
+    other.focus();
+    view.rerender(<Harness snapshot={[trigger, question]} />);
+    await waitFor(() => expect(jump.highlightedMessageId).toBe(question.id));
+    expect(document.activeElement).toBe(other);
+  });
+
+  it("补拉时从详情改跳原消息，迟到的提问不能把人带回去", async () => {
+    render(<Harness snapshot={[trigger]} />);
+    const finish = delayNextPage();
+    act(() => jump.locateAttention(invocation, trigger.seq, { focus: true }));
+    screen.getByRole("button", { name: "保持焦点" }).focus();
+    act(() => jump.jumpToMessage(trigger.id, { focus: true }));
+    await act(async () => finish(respond([trigger, question])));
+    expect(jump.highlightedMessageId).toBe(trigger.id);
+    expect(document.activeElement).toBe(screen.getByText(trigger.content));
+  });
+
   it("keeps options centered through delayed layout and stops tracking on user input", async () => {
     let resize!: ResizeObserverCallback;
     const disconnect = vi.fn();
@@ -279,6 +382,45 @@ describe("attention message navigation", () => {
       act(() => jump.locateAttention({ ...invocation, status }));
       await waitFor(() => expect(jump.highlightedMessageId).toBe(trigger.id));
       expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it("跨房间点等你决定的提醒：补拉长委派后对准指定任务的按钮，普通跳转仍对准消息", async () => {
+    const view = render(<Harness snapshot={[]} roomId="general" />);
+    act(() =>
+      jump.locateAttention({
+        ...invocation,
+        status: "timed_out",
+        detailText: { key: "bridge.crashedMidTurn" },
+      }),
+    );
+    const recent = Array.from({ length: 30 }, (_, index) => message(trigger.seq + 1 + index));
+    vi.mocked(fetch).mockResolvedValueOnce(respond([trigger]));
+    view.rerender(<Harness snapshot={recent} />);
+    await waitFor(() => expect(jump.highlightedMessageId).toBe(trigger.id));
+    expect(scrollIntoView.mock.instances.at(-1)).toBe(screen.getByText("继续或忽略"));
+    act(() => jump.jumpToMessage(trigger.id));
+    expect(scrollIntoView.mock.instances.at(-1)).toBe(screen.getByText(trigger.content));
+  });
+
+  it.each([false, true])(
+    "定位待决定的操作行时保留补拉期间的焦点选择（转到输入框：%s）",
+    async (moved) => {
+      render(<Harness snapshot={[message(trigger.seq + 1)]} />);
+      const finish = delayNextPage();
+      act(() =>
+        jump.locateAttention(
+          { ...invocation, status: "timed_out", detailText: { key: "bridge.crashedMidTurn" } },
+          undefined,
+          { focus: true },
+        ),
+      );
+      const composer = screen.getByRole("textbox");
+      if (moved) composer.focus();
+      finish(respond([trigger]));
+      await waitFor(() => expect(jump.highlightedMessageId).toBe(trigger.id));
+      expect(scrollIntoView.mock.instances.at(-1)).toBe(screen.getByText("继续或忽略"));
+      expect(document.activeElement).toBe(moved ? composer : screen.getByText(trigger.content));
     },
   );
 

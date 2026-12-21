@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Participant } from "@superhive/protocol";
@@ -25,6 +25,83 @@ async function openSent(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("InviteDialog", () => {
+  it.each([
+    { target: "标题", shift: true },
+    { target: "标题", shift: false },
+    { target: "空状态", shift: true },
+    { target: "空状态", shift: false },
+  ])(
+    "点$target 后按 Tab（shift=$shift）从当前页签继续，回车不误操作",
+    async ({ target, shift }) => {
+      const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ invites: [] }));
+      vi.stubGlobal("fetch", fetch);
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+      render(
+        <InviteDialog
+          base="http://hive"
+          adminToken="t"
+          roomId="general"
+          linkFor={(token) => token}
+          onClose={onClose}
+        />,
+      );
+      const dialog = screen.getByRole("dialog", { name: "邀请成员" });
+      if (target === "空状态") await openSent(user);
+      const tab = screen.getByRole("tab", { selected: true });
+      await user.click(
+        target === "空状态"
+          ? screen.getByText("还没有有效的邀请。")
+          : screen.getByRole("heading", { name: "邀请成员" }),
+      );
+      expect(document.activeElement).toBe(dialog);
+      await user.tab({ shift });
+      expect(document.activeElement).toBe(tab);
+      await user.keyboard("{Enter}");
+      expect(document.activeElement).toBe(tab);
+      expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+      expect(onClose).not.toHaveBeenCalled();
+      await user.keyboard("{Escape}");
+      expect(onClose).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("keeps Tab on the visible invitation panel and restores its opener on close", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ invites: [] })),
+    );
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    const view = render(
+      <InviteDialog
+        base="http://hive"
+        adminToken="t"
+        roomId="general"
+        linkFor={(token) => token}
+        onClose={onClose}
+      />,
+    );
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "邀请" }));
+    await user.keyboard("{ArrowRight}");
+    const sent = screen.getByRole("tab", { name: /已发的邀请/ });
+    expect(document.activeElement).toBe(sent);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "关闭" }));
+    await user.tab();
+    expect(document.activeElement).toBe(sent);
+    fireEvent.keyDown(sent, { key: "Escape", isComposing: true });
+    expect(onClose).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
+    view.unmount();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
   it("lets guests see agents' activity by default and sends the switch with the invite", async () => {
     const user = userEvent.setup();
     const posted: unknown[] = [];
@@ -239,6 +316,12 @@ describe("InviteDialog 的样子：先定权限，再选邀请谁", () => {
     expect(within(row).getByRole("button", { name: "已复制" })).toBeTruthy();
 
     await user.click(within(row).getByRole("button", { name: "续期" }));
+    // 切到续期表单时，原按钮已被移除，下一个 Tab 不能跑到弹窗后面。
+    expect(document.activeElement).toBe(document.body);
+    expect(fireEvent.keyDown(document.body, { key: "Tab", isComposing: true })).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(sentTab);
     await user.click(within(row).getByRole("radio", { name: "永久" }));
     await user.click(within(row).getByRole("button", { name: "确认续期" }));
     await waitFor(() =>
@@ -357,8 +440,15 @@ describe("InviteDialog 撤销邀请", () => {
     await user.click(revoke);
     let dialog = await screen.findByRole("alertdialog", { name: "撤销这个邀请链接？" });
     expect(dialog.textContent).toContain("凭它加入的 2 人会立即被断开。");
-    await user.click(within(dialog).getByRole("button", { name: "取消" }));
+    await user.click(within(dialog).getByRole("heading"));
+    expect(fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true, isComposing: true })).toBe(true);
+    await user.tab({ shift: true });
+    const focused = document.activeElement;
+    const cancel = within(dialog).getByRole("button", { name: "取消" });
+    await user.click(cancel);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(focused).toBe(cancel);
+    expect(document.activeElement).toBe(revoke);
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
     // Esc 只关确认弹窗，邀请弹窗还在
     await user.click(revoke);
