@@ -1327,6 +1327,81 @@ describe("invocation lifecycle, budgets, whiteboard and inbox", () => {
     expect(bob?.avatar).toBeUndefined();
   });
 
+  it("shows the avatar url a joining agent reports and the model its last turn used, and nothing when neither is given", async () => {
+    const { port, join } = await startRoom();
+    const { peer: alice } = await join("Alice", "human");
+    const joinAgent = async (username: string, avatarUrl?: string) => {
+      const peer = await TestPeer.connect(`ws://127.0.0.1:${port}/ws`);
+      peers.push(peer);
+      peer.send({
+        type: "participant.join",
+        username,
+        participantType: "agent",
+        provider: "claude",
+        ...(avatarUrl ? { avatarUrl } : {}),
+        roomId: "general",
+        token: "test-token",
+      });
+      const snapshot = await peer.next((event) => event.type === "room.snapshot");
+      const self =
+        snapshot.type === "room.snapshot"
+          ? snapshot.participants.find((participant) => participant.username === username)
+          : undefined;
+      return { peer, self };
+    };
+    // 没带头像网址：和以前一样，成员信息里没有 avatarUrl / currentModel
+    const plain = await joinAgent("plain");
+    expect(plain.self?.avatarUrl).toBeUndefined();
+    expect(plain.self?.currentModel).toBeUndefined();
+    // 非 https 的网址当作没带，不挡接入
+    const insecure = await joinAgent("insecure", "http://f.uppmkt.com/cat.png");
+    expect(insecure.self).toBeDefined();
+    expect(insecure.self?.avatarUrl).toBeUndefined();
+
+    const { peer: agent, self } = await joinAgent("cat", "https://f.uppmkt.com/cat.png");
+    expect(self?.avatarUrl).toBe("https://f.uppmkt.com/cat.png");
+    expect(self?.currentModel).toBeUndefined();
+
+    alice.send({ type: "message.send", clientMessageId: "c1", content: "@cat 看一下" });
+    const mention = await agent.next((event) => event.type === "agent.mentioned");
+    const message = mention.type === "agent.mentioned" ? mention.message : undefined;
+    const report = (model: string, lastRequestAt: string) =>
+      agent.send({
+        type: "invocation.report",
+        messageId: message!.id,
+        status: "completed",
+        usage: {
+          model,
+          inputTokens: 10,
+          cacheWriteTokens: 0,
+          cacheReadTokens: 0,
+          outputTokens: 5,
+          requests: 1,
+          peakContextTokens: 10,
+          peakCacheWriteTokens: 0,
+          lastRequestAt,
+        },
+      });
+    report("claude-opus-5-5", "2026-11-30T06:00:00.000Z");
+    const first = await alice.next(
+      (event) =>
+        event.type === "presence.changed" &&
+        event.participant.username === "cat" &&
+        event.participant.currentModel === "claude-opus-5-5",
+    );
+    expect(first.type === "presence.changed" && first.participant.avatarUrl).toBe(
+      "https://f.uppmkt.com/cat.png",
+    );
+    // 模型换了：成员信息重新下发，徽章来源跟着变
+    report("claude-sonnet-4-5", "2026-11-30T07:00:00.000Z");
+    await alice.next(
+      (event) =>
+        event.type === "presence.changed" &&
+        event.participant.username === "cat" &&
+        event.participant.currentModel === "claude-sonnet-4-5",
+    );
+  });
+
   it("falls back to the models.dev vendor when the model name alone doesn't tell the maker", async () => {
     // Kimi Code 套餐里的 k3.1-pro 名字里没有 kimi 字样，按名字认不出；资料库说它出自 moonshotai
     const catalog = new ModelCatalog({

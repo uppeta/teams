@@ -185,3 +185,37 @@ export function resolveAgentAvatar(input: {
 }): AgentAvatar | undefined {
   return input.avatar ?? autoAgentAvatar(input.model, input.provider, input.catalogVendor);
 }
+
+/** 自订图片头像网址的长度上限 */
+export const AGENT_AVATAR_URL_MAX = 500;
+
+/**
+ * 自订图片头像网址：只收 https://，不带账号密码，长度有上限。
+ * 解析不出来的当作没设（读库、读旧消息时不让一个坏值拖垮整个对象）
+ */
+export function isAgentAvatarUrl(value: string): boolean {
+  if (value.length === 0 || value.length > AGENT_AVATAR_URL_MAX || /\s/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export const agentAvatarUrlSchema = z
+  .string()
+  .trim()
+  .max(AGENT_AVATAR_URL_MAX)
+  .refine(isAgentAvatarUrl, { message: "avatarUrl must be an https:// URL" });
+export type AgentAvatarUrl = z.infer<typeof agentAvatarUrlSchema>;
+
+/**
+ * 头像右下角模型徽章里放的图标（即时按模型名算，不存）：按模型认厂商再取厂商的图标，
+ * `claude-opus-5-5[1m]` → anthropic，`gemini-3-pro` → gemini，`gpt-5.5-codex` → openai，glm → zhipu……
+ * 认不出返回 undefined，界面改叠运行时的图标
+ */
+export function modelBadgeIcon(model: string | null | undefined): AgentAvatar | undefined {
+  const vendor = modelVendor(model);
+  return vendor ? VENDOR_AVATARS[vendor] : undefined;
+}

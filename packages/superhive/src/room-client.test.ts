@@ -413,6 +413,7 @@ describe("RoomClient", () => {
         username: "test-agent",
         token: "test-token",
         provider: "echo",
+        avatarUrl: "https://f.uppmkt.com/cat.png",
       },
       handlers,
     );
@@ -423,6 +424,8 @@ describe("RoomClient", () => {
       participantType: "agent",
       roomId: "general",
       token: "test-token",
+      // hive join --avatar-url 加入时一起上报
+      avatarUrl: "https://f.uppmkt.com/cat.png",
       // 源码运行：包版本之外还带上启动时的提交和 Agent 代码指纹
       version: {
         package: expect.stringMatching(/^\d+\.\d+\.\d+/),

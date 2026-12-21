@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { reasoningEffortSchema } from "./reasoning-effort.js";
 import { cliEffortConfigSchema } from "./cli-effort.js";
-import { agentAvatarSchema } from "./agent-avatar.js";
+import { agentAvatarSchema, agentAvatarUrlSchema } from "./agent-avatar.js";
 import {
   claudeCacheTtlSchema,
   claudeCompactWindowSchema,
@@ -285,6 +285,13 @@ export const participantSchema = z.object({
    * 没有时界面按 provider 显示运行时的图标；认不出的值当作没有
    */
   avatar: agentAvatarSchema.optional().catch(undefined),
+  /** 自订的图片头像（https）：设了就显示圆形图片，加载失败退回 avatar / provider 的图标；格式不对当作没有 */
+  avatarUrl: agentAvatarUrlSchema.optional().catch(undefined),
+  /**
+   * Agent 目前用的模型（设置里设的，没设用最近实际用的）：头像右下角的模型徽章即时按它算，
+   * 模型一换徽章就跟着变。服务端按成员算好再下发
+   */
+  currentModel: z.string().max(200).optional().catch(undefined),
   hidden: z.boolean().optional(),
 });
 
@@ -501,6 +508,8 @@ export const participantJoinEventSchema = z.object({
   token: z.string().min(1).max(256),
   persona: z.string().trim().max(500).optional(),
   provider: agentProviderSchema.optional(),
+  /** `hive join --avatar-url`：自订图片头像（https）；格式不对时当作没上报，不影响加入 */
+  avatarUrl: agentAvatarUrlSchema.optional().catch(undefined),
   /** Agent 运行的代码版本；格式不对时当作没上报，不影响加入 */
   version: agentCodeVersionSchema.optional().catch(undefined),
   /** Agent 在这个房间实际的工作目录；格式不对时当作没上报，不影响加入 */
@@ -2011,6 +2020,8 @@ export const searchMemberSchema = z.object({
   type: participantTypeSchema,
   provider: agentProviderSchema.optional(),
   avatar: agentAvatarSchema.optional().catch(undefined),
+  avatarUrl: agentAvatarUrlSchema.optional().catch(undefined),
+  currentModel: z.string().max(200).optional().catch(undefined),
 });
 export const searchMembersResponseSchema = z.object({
   members: z.array(searchMemberSchema),
@@ -2615,6 +2626,8 @@ export const createLocalAgentRequestSchema = z.object({
   /** workspace / full 必填：本机绝对路径 */
   cwd: z.string().trim().min(1).max(4096).optional(),
   model: z.string().trim().min(1).max(200).optional(),
+  /** 自订图片头像（https）；省略时沿用同名已移除 Agent 之前设的 */
+  avatarUrl: agentAvatarUrlSchema.optional(),
   /** 接入时就关掉的本机 MCP（仅 Claude Code / Codex），之后可在 Agent 设置里改 */
   mcpDisabled: z.array(z.string().trim().min(1).max(200)).max(200).optional(),
   rejoinParticipantId: z.string().uuid().optional(),
@@ -2635,6 +2648,8 @@ export const localAgentSchema = z.object({
   cacheTtl: claudeCacheTtlSchema.nullable().default(null),
   /** 设置里选的头像；null 表示「自动」（按模型认厂商，认不出用运行时的图标） */
   avatar: agentAvatarSchema.nullable().default(null).catch(null),
+  /** 自订图片头像（https）；null 表示没设，显示 avatar / 运行时的图标 */
+  avatarUrl: agentAvatarUrlSchema.nullable().optional().catch(undefined),
   status: localAgentStatusSchema,
   pid: z.number().int().nullable(),
   startedAt: z.string().datetime().nullable(),
@@ -2713,6 +2728,8 @@ export const updateLocalAgentSettingsRequestSchema = z
     cwd: z.string().trim().min(1).max(4096).optional(),
     /** 头像：内置图标之一；null 表示「自动」。只影响显示，立即生效，不用重启 */
     avatar: agentAvatarSchema.nullable().optional(),
+    /** 自订图片头像（https）；null 清掉。只影响显示，立即生效，不用重启 */
+    avatarUrl: agentAvatarUrlSchema.nullable().optional(),
   })
   .refine(
     (value) =>
@@ -2724,7 +2741,8 @@ export const updateLocalAgentSettingsRequestSchema = z
       value.effort !== undefined ||
       value.compactWindow !== undefined ||
       value.cacheTtl !== undefined ||
-      value.avatar !== undefined,
+      value.avatar !== undefined ||
+      value.avatarUrl !== undefined,
   );
 
 /**

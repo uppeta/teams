@@ -1189,6 +1189,129 @@ describe("local agent routes", () => {
     expect(anonymous.statusCode).toBeGreaterThanOrEqual(400);
   });
 
+  it("stores the image avatar url and the model badge source, pushes both to every room at once, and rejects non-https", async () => {
+    const { app, owner, spawner } = await setup();
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/local/agents",
+      headers: owner,
+      payload: {
+        provider: "claude",
+        name: "Mimi",
+        access: "read-only",
+        model: "claude-opus-5-5",
+        avatarUrl: "https://f.uppmkt.com/cat.png",
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().agent.avatarUrl).toBe("https://f.uppmkt.com/cat.png");
+    const id = created.json().agent.id as string;
+    await vi.waitFor(() => expect(spawner.children).toHaveLength(1));
+
+    // 建立时就不接受非 https
+    const insecure = await app.inject({
+      method: "POST",
+      url: "/api/local/agents",
+      headers: owner,
+      payload: {
+        provider: "claude",
+        name: "Bad",
+        access: "read-only",
+        avatarUrl: "http://x/a.png",
+      },
+    });
+    expect(insecure.statusCode).toBe(400);
+
+    await app.listen({ host: "127.0.0.1", port: 0 });
+    const url = `ws://127.0.0.1:${(app.server.address() as { port: number }).port}/ws`;
+    const joinRoom = async (username: string, type: "human" | "agent", roomId: string) => {
+      const peer = await Peer.connect(url);
+      peer.send({
+        type: "participant.join",
+        username,
+        participantType: type,
+        ...(type === "agent" ? { provider: "claude" } : {}),
+        roomId,
+        token: "join-token",
+      });
+      const snapshot = await peer.next((event) => event.type === "room.snapshot");
+      const members = snapshot.type === "room.snapshot" ? snapshot.participants : [];
+      return { peer, mimi: members.find((member) => member.username === "Mimi") };
+    };
+    const general = await joinRoom("Alice", "human", "general");
+    const other = await joinRoom("Alice", "human", "other");
+    await joinRoom("Mimi", "agent", "general");
+    await joinRoom("Mimi", "agent", "other");
+    const joined = await general.peer.next(
+      (event) => event.type === "presence.changed" && event.participant.username === "Mimi",
+    );
+    expect(joined.type === "presence.changed" && joined.participant).toMatchObject({
+      avatarUrl: "https://f.uppmkt.com/cat.png",
+      currentModel: "claude-opus-5-5",
+    });
+
+    const save = (payload: object) =>
+      app.inject({
+        method: "PUT",
+        url: `/api/local/agents/${id}/settings`,
+        headers: owner,
+        payload,
+      });
+    // 模型一换，两个房间的徽章来源马上跟着换（不存死）；不重启
+    general.peer.events.splice(0);
+    other.peer.events.splice(0);
+    expect((await save({ model: "claude-sonnet-4-5" })).statusCode).toBe(200);
+    for (const room of [general, other]) {
+      await room.peer.next(
+        (event) =>
+          event.type === "presence.changed" &&
+          event.participant.username === "Mimi" &&
+          event.participant.currentModel === "claude-sonnet-4-5",
+      );
+    }
+    // 改头像网址：两个房间都马上看到新图
+    general.peer.events.splice(0);
+    other.peer.events.splice(0);
+    const changed = await save({ avatarUrl: "https://f.uppmkt.com/cat2.png" });
+    expect(changed.statusCode).toBe(200);
+    expect(changed.json().agent.avatarUrl).toBe("https://f.uppmkt.com/cat2.png");
+    for (const room of [general, other]) {
+      await room.peer.next(
+        (event) =>
+          event.type === "presence.changed" &&
+          event.participant.username === "Mimi" &&
+          event.participant.avatarUrl === "https://f.uppmkt.com/cat2.png",
+      );
+    }
+    expect(spawner.children).toHaveLength(1);
+    expect(spawner.children[0]!.signals).toEqual([]);
+    const listed = await app.inject({ method: "GET", url: "/api/local/agents", headers: owner });
+    expect(listed.json().agents[0].avatarUrl).toBe("https://f.uppmkt.com/cat2.png");
+    expect((await joinRoom("Bob", "human", "general")).mimi?.avatarUrl).toBe(
+      "https://f.uppmkt.com/cat2.png",
+    );
+
+    // 清掉：回到原来的图标，成员信息里不再有 avatarUrl
+    expect((await save({ avatarUrl: null })).json().agent.avatarUrl).toBeNull();
+    await general.peer.next(
+      (event) =>
+        event.type === "presence.changed" &&
+        event.participant.username === "Mimi" &&
+        event.participant.avatarUrl === undefined,
+    );
+
+    // 只收 https
+    expect((await save({ avatarUrl: "http://f.uppmkt.com/cat.png" })).statusCode).toBe(400);
+    expect((await save({ avatarUrl: "data:image/png;base64,AAAA" })).statusCode).toBe(400);
+    expect((await save({ avatarUrl: "https://" + "a".repeat(600) + ".png" })).statusCode).toBe(400);
+    const anonymous = await app.inject({
+      method: "PUT",
+      url: `/api/local/agents/${id}/settings`,
+      payload: { avatarUrl: "https://f.uppmkt.com/cat.png" },
+    });
+    expect(anonymous.statusCode).toBeGreaterThanOrEqual(400);
+  });
+
   it("shows the runtime default model's vendor for an agent with no model set and no turns yet, once the list is fetched", async () => {
     // 像 glm2：没设模型、还没跑过；成员列表写着运行时默认的 GLM-5.3，头像也要是智谱
     let release: () => void = () => undefined;

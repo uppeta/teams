@@ -1159,6 +1159,7 @@ export class LocalAgentSupervisor {
       access?: LocalAgentAccess | undefined;
       cwd?: string | undefined;
       avatar?: AgentAvatar | null | undefined;
+      avatarUrl?: string | null | undefined;
     },
   ): LocalAgent {
     const runtime = this.require(id);
@@ -1209,6 +1210,12 @@ export class LocalAgentSupervisor {
     // 头像只影响显示，存下就生效，不写设置文件、不重启
     if (settings.avatar !== undefined) {
       runtime.config.avatar = this.options.database.setLocalAgentAvatar(id, settings.avatar);
+    }
+    if (settings.avatarUrl !== undefined) {
+      runtime.config.avatarUrl = this.options.database.setLocalAgentAvatarUrl(
+        id,
+        settings.avatarUrl,
+      );
     }
     // 自动引导由服务端在派发时判断，不影响进程，随时可改
     if (settings.autoSteer !== undefined) {
@@ -1795,6 +1802,7 @@ export class LocalAgentSupervisor {
         access: request.access,
         cwd,
         model: request.model ?? null,
+        ...(request.avatarUrl ? { avatarUrl: request.avatarUrl } : {}),
         ...(request.mcpDisabled && MCP_SELECTABLE.has(request.provider)
           ? { mcpDisabled: [...new Set(request.mcpDisabled)].sort() }
           : {}),
@@ -2138,7 +2146,7 @@ export class LocalAgentSupervisor {
    * 不是本机 Agent 返回 undefined
    */
   appearanceByName(name: string):
-    | (Pick<LocalAgentConfig, "provider" | "model" | "avatar"> & {
+    | (Pick<LocalAgentConfig, "provider" | "model" | "avatar" | "avatarUrl"> & {
         /** 没设模型时：已经拉到的模型列表里运行时的默认模型（没拉到过就没有） */
         defaultModel?: string;
       })
@@ -2152,6 +2160,7 @@ export class LocalAgentSupervisor {
           provider: config.provider,
           model: config.model,
           avatar: config.avatar ?? null,
+          avatarUrl: config.avatarUrl ?? null,
           ...(defaultModel ? { defaultModel } : {}),
         };
       }
@@ -2321,6 +2330,7 @@ export class LocalAgentSupervisor {
       compactWindow: config.compactWindow ?? null,
       cacheTtl: config.cacheTtl ?? null,
       avatar: config.avatar ?? null,
+      avatarUrl: config.avatarUrl ?? null,
       status,
       pid: runtime.child ? runtime.pid : null,
       startedAt: runtime.startedAt ? new Date(runtime.startedAt).toISOString() : null,

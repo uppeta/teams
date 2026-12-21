@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   AGENT_AVATARS,
+  agentAvatarUrlSchema,
+  createLocalAgentRequestSchema,
+  isAgentAvatarUrl,
+  modelBadgeIcon,
+  participantJoinEventSchema,
   autoAgentAvatar,
   catalogModelVendor,
   localAgentSchema,
@@ -284,5 +289,109 @@ describe("头像字段", () => {
     expect(localAgentSchema.parse(fields).avatar).toBeNull();
     expect(localAgentSchema.parse({ ...fields, avatar: "doubao" }).avatar).toBeNull();
     expect(localAgentSchema.parse({ ...fields, avatar: "mimo" }).avatar).toBe("mimo");
+  });
+});
+
+describe("agentAvatarUrlSchema", () => {
+  it("只收 https，去掉首尾空白", () => {
+    expect(agentAvatarUrlSchema.parse("  https://f.uppmkt.com/a/cat.png ")).toBe(
+      "https://f.uppmkt.com/a/cat.png",
+    );
+  });
+
+  it.each([
+    "http://f.uppmkt.com/cat.png",
+    "ftp://f.uppmkt.com/cat.png",
+    "data:image/png;base64,AAAA",
+    "javascript:alert(1)",
+    "https://user:pass@f.uppmkt.com/cat.png",
+    "https://f.uppmkt.com/ca t.png",
+    "//f.uppmkt.com/cat.png",
+    "cat.png",
+    "",
+    `https://f.uppmkt.com/${"a".repeat(500)}.png`,
+  ])("拒绝 %s", (value) => {
+    expect(isAgentAvatarUrl(value)).toBe(false);
+    expect(agentAvatarUrlSchema.safeParse(value).success).toBe(false);
+  });
+
+  it("成员、本机 Agent 里的坏值当作没设；省略时行为不变", () => {
+    const base = {
+      id: "7f0e6b0e-2d6e-4a38-9d1b-2b1f6f1b7a11",
+      roomId: "general",
+      username: "mimi",
+      type: "agent",
+      status: "online",
+      joinedAt: "2026-01-01T00:00:00.000Z",
+      lastSeenAt: "2026-01-01T00:00:00.000Z",
+    };
+    expect(participantSchema.parse(base).avatarUrl).toBeUndefined();
+    expect(participantSchema.parse({ ...base, avatarUrl: "http://x/cat.png" }).avatarUrl).toBe(
+      undefined,
+    );
+    expect(
+      participantSchema.parse({
+        ...base,
+        avatarUrl: "https://f.uppmkt.com/cat.png",
+        currentModel: "claude-opus-5-5",
+      }),
+    ).toMatchObject({ avatarUrl: "https://f.uppmkt.com/cat.png", currentModel: "claude-opus-5-5" });
+  });
+
+  it("接入事件、创建请求、设置请求都校验 avatarUrl", () => {
+    const join = {
+      type: "participant.join",
+      username: "mimi",
+      participantType: "agent",
+      token: "t",
+    };
+    expect(participantJoinEventSchema.parse(join).avatarUrl).toBeUndefined();
+    expect(
+      participantJoinEventSchema.parse({ ...join, avatarUrl: "https://f.uppmkt.com/c.png" })
+        .avatarUrl,
+    ).toBe("https://f.uppmkt.com/c.png");
+    // 坏值不挡接入，只是不带头像
+    expect(
+      participantJoinEventSchema.parse({ ...join, avatarUrl: "http://x/c.png" }).avatarUrl,
+    ).toBe(undefined);
+    const create = { provider: "claude", name: "mimi", access: "read-only" };
+    expect(createLocalAgentRequestSchema.safeParse(create).success).toBe(true);
+    expect(
+      createLocalAgentRequestSchema.safeParse({ ...create, avatarUrl: "http://x/c.png" }).success,
+    ).toBe(false);
+    expect(
+      updateLocalAgentSettingsRequestSchema.safeParse({ avatarUrl: "https://f.uppmkt.com/c.png" })
+        .success,
+    ).toBe(true);
+    expect(updateLocalAgentSettingsRequestSchema.safeParse({ avatarUrl: null }).success).toBe(true);
+    expect(updateLocalAgentSettingsRequestSchema.safeParse({ avatarUrl: "http://x" }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("modelBadgeIcon", () => {
+  it.each([
+    ["claude-opus-5-5[1m]", "anthropic"],
+    ["claude-sonnet-4-5-20250929", "anthropic"],
+    ["anthropic/claude-haiku-4-5", "anthropic"],
+    ["opus", "anthropic"],
+    ["gemini-3-pro", "gemini"],
+    ["google/gemini-2.5-flash", "gemini"],
+    ["gpt-5.5", "openai"],
+    ["gpt-5.1-codex", "openai"],
+    ["zhipu-coding-plan/glm-5.4", "zhipu"],
+    ["deepseek-chat", "deepseek"],
+    ["qwen3-coder", "qwen"],
+    ["kimi-k2", "kimi"],
+  ])("%s → %s", (model, icon) => {
+    expect(modelBadgeIcon(model)).toBe(icon);
+  });
+
+  it("认不出的模型、空值没有图标（界面改叠运行时的图标）；换模型图标跟着变", () => {
+    expect(modelBadgeIcon("llama-4-maverick")).toBeUndefined();
+    expect(modelBadgeIcon("")).toBeUndefined();
+    expect(modelBadgeIcon(null)).toBeUndefined();
+    expect(modelBadgeIcon("opus")).not.toBe(modelBadgeIcon("gemini-3-pro"));
   });
 });

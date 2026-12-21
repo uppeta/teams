@@ -1,5 +1,47 @@
-import type { CSSProperties } from "react";
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { modelBadgeIcon, type Participant } from "@superhive/protocol";
 import { ProviderLogo, providerLogoName } from "./provider-logos";
+
+/** Agent 的图片头像和目前用的模型：消息、成员栏、@ 菜单这些只有名字的地方按名字查（服务端按成员算好下发） */
+type AgentAppearance = { avatarUrl?: string | undefined; currentModel?: string | undefined };
+const AgentAppearanceContext = createContext<ReadonlyMap<string, AgentAppearance>>(new Map());
+
+export function AgentAppearanceProvider({
+  participants,
+  children,
+}: {
+  participants: readonly Pick<
+    Participant,
+    "type" | "username" | "avatarUrl" | "currentModel" | "lastModel"
+  >[];
+  children: ReactNode;
+}) {
+  const byName = useMemo(() => {
+    const map = new Map<string, AgentAppearance>();
+    for (const participant of participants) {
+      if (participant.type !== "agent") continue;
+      // 模型：和成员栏「在用的模型」同一份数据，这个房间上一轮实际用的（lastModel）优先；
+      // 还没回复过时用服务端算好的 currentModel（设置里选的、运行时默认的）
+      const currentModel = participant.lastModel?.id ?? participant.currentModel;
+      if (!participant.avatarUrl && !currentModel) continue;
+      map.set(participant.username.toLocaleLowerCase(), {
+        avatarUrl: participant.avatarUrl,
+        currentModel,
+      });
+    }
+    return map;
+  }, [participants]);
+  return (
+    <AgentAppearanceContext.Provider value={byName}>{children}</AgentAppearanceContext.Provider>
+  );
+}
 
 export function avatarHue(name: string): number {
   let hash = 0;
@@ -18,15 +60,62 @@ export function AvatarGlyph({
   name,
   provider,
   avatar,
+  avatarUrl,
+  currentModel,
 }: {
   type: string;
   name: string;
   provider?: string | undefined;
   avatar?: string | undefined;
+  /** 自订图片头像；省略时按名字取成员信息里的 */
+  avatarUrl?: string | undefined;
+  /** 目前用的模型（右下角徽章按它算）；省略时按名字取成员信息里的 */
+  currentModel?: string | undefined;
 }) {
+  const known = useContext(AgentAppearanceContext).get(name.toLocaleLowerCase());
+  const url = avatarUrl ?? known?.avatarUrl;
+  // 加载失败的网址记下来：换了网址重新试
+  const [failedUrl, setFailedUrl] = useState<string>();
   if (type !== "agent") return <>{name.slice(0, 1).toUpperCase()}</>;
   const logo = providerLogoName(avatar) ?? providerLogoName(provider);
-  return logo ? <ProviderLogo provider={logo} /> : <>AI</>;
+  const icon = logo ? <ProviderLogo provider={logo} /> : <>AI</>;
+  if (!url || failedUrl === url) return icon;
+  const model = currentModel ?? known?.currentModel;
+  return (
+    <>
+      <img
+        className="avatar-image"
+        src={url}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        draggable={false}
+        onError={() => setFailedUrl(url)}
+      />
+      <ModelBadgeMark model={model} fallbackLogo={logo} />
+    </>
+  );
+}
+
+/**
+ * 头像右下角独立的小圆徽章：白底圆里放目前模型厂商的图标（Claude 系列是 Anthropic 的星芒、Gemini、OpenAI、智谱……），
+ * 按模型即时算；认不出模型时改叠运行时的图标。大小跟着头像走（见 agent-avatar.css），太小的头像不显示
+ */
+function ModelBadgeMark({
+  model,
+  fallbackLogo,
+}: {
+  model: string | undefined;
+  fallbackLogo: ReturnType<typeof providerLogoName>;
+}) {
+  const logo = providerLogoName(modelBadgeIcon(model)) ?? fallbackLogo;
+  if (!logo) return null;
+  return (
+    <span className="avatar-badge" data-logo={logo} aria-hidden="true">
+      <ProviderLogo provider={logo} />
+    </span>
+  );
 }
 
 /** 按名字查头像用的标识（消息、调用卡片只有名字）：服务端算好的头像优先，没有用 provider */

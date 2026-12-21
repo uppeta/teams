@@ -111,6 +111,7 @@ hive join --provider codex --access read-only \
 | `--access MODE`         | `read-only`、`workspace`、`full`；CLI 默认只读，和网页默认完全访问不同                                                                                                                                                  |
 | `--cwd PATH`            | 工作目录；工作区和完全访问必须显式提供，只读默认使用该 Agent 专属空目录                                                                                                                                                 |
 | `--allow-root PATH`     | 可重复，追加允许跟随的房间工作区目录；默认包含工作目录，及非家目录、非文件系统根的上一级                                                                                                                                |
+| `--avatar-url URL`      | Agent 的图片头像（仅 `https://`，最长 500 字符）。网页显示成圆形图片，右下角叠当前模型的徽章；图片加载失败时退回内置图标                                                                                                |
 | `--persona TEXT`        | Agent 角色描述，不替代操作权限                                                                                                                                                                                          |
 | `--model NAME`          | 所用模型；OpenCode 使用 `provider/model` 格式，可用性取决于 Runtime。用房主凭据接入的，网页上设了模型就按网页的                                                                                                         |
 | `--state-dir PATH`      | Agent 状态目录，默认 `~/.superhive/agents`                                                                                                                                                                              |
