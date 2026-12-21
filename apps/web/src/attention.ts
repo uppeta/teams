@@ -97,8 +97,9 @@ export const attentionLabels = localized((): Record<AttentionKind, string> => ({
 
 /** 仍在进行或需要处理的调用（不含完成未看）属于哪一类；不需要处理时返回 undefined */
 export function attentionKind(invocation: Invocation): AttentionKind | undefined {
-  if (invocation.messageRecalled) return undefined;
+  // 只撤回派活消息后，仍在等待的提问有独立的消息和跳转目标。
   if (invocation.status === "waiting_human") return "question";
+  if (invocation.messageRecalled) return undefined;
   if (invocation.resolution) return undefined;
   if (needsDecision(invocation)) return "decide";
   switch (invocation.status) {
@@ -177,15 +178,16 @@ export function awaitingAnswerLabel(awaits: AnswerAwaits = { me: true }): string
 
 /**
  * 这条调用的结果是不是该提醒「我」：这件活是替我做的（服务端的 onBehalfOf：我直接派的、替我从别的房间转来的，
- * 或从这两种委派下去的子任务；成员 ID 优先，旧数据按名字），或者我是房主、它被拦下在等房主放行。
- * 委派下去的子任务（有上游调用）结果回执给委派它的 Agent，完成、失败、中断由那个 Agent 接着处理，
- * 只有停下来问人时才提醒发起人；被拦下等放行的照旧只提醒房主。老服务端没有 onBehalfOf，退回看发起方是不是我。
+ * 或从这两种委派下去的子任务；成员 ID 优先，旧数据按名字），或者我是房主、它在等我放行或决定是否继续。
+ * 子任务的普通结果交回委派方，提问提醒发起人。中断后即使已回执，仍需要房主决定是否继续。
  */
 export function concernsMe(
   invocation: Invocation,
   me: { username: string; participantIds?: ReadonlySet<string>; isOwner?: boolean },
   kind: AttentionKind | undefined = attentionKind(invocation),
 ): boolean {
+  // 和对话底部的「等你决定」一致，包括没有记下替谁做的 Agent 委派。
+  if (kind === "decide" && me.isOwner) return true;
   if (invocation.status === "blocked") {
     if (me.isOwner) return true;
     if (invocation.blockReason === "guest_approval") return false;
@@ -242,8 +244,22 @@ export function collectAttention(
   );
 }
 
+/** 同一轮可以有多条待答提问。重试前的旧问题、单独走审批流程的申请都不在其中。 */
+export function isInvocationQuestion(question: ChatMessage, invocation: Invocation): boolean {
+  return (
+    question.kind === "question" &&
+    !question.deletedAt &&
+    !question.withdrawn &&
+    !question.approval &&
+    question.roomId === invocation.roomId &&
+    question.parentMessageId === invocation.messageId &&
+    question.senderId === invocation.agentId &&
+    (!invocation.startedAt || question.createdAt >= invocation.startedAt)
+  );
+}
+
 /**
- * 这次等人回答对应的提问。新服务端在调用上记下了提问（questionMessageId）：载入了就用它，
+ * 默认跳转的提问。新服务端在调用上记下了提问（questionMessageId）：载入了就用它，
  * 撤回了或没载入返回 undefined（没载入时 attentionTarget 照样按记下的 seq 跳）；
  * 旧数据没有这项，退回在已载入的消息里找同一 Agent 挂在触发消息下的最近一条提问。
  */
@@ -256,17 +272,10 @@ export function questionOf(
       (message) =>
         message.roomId === invocation.roomId && message.id === invocation.questionMessageId,
     );
-    return recorded && !recorded.deletedAt ? recorded : undefined;
+    return recorded && isInvocationQuestion(recorded, invocation) ? recorded : undefined;
   }
   return messages.reduce<ChatMessage | undefined>((latest, message) => {
-    if (
-      message.roomId !== invocation.roomId ||
-      message.kind !== "question" ||
-      message.deletedAt ||
-      message.senderId !== invocation.agentId ||
-      message.parentMessageId !== invocation.messageId
-    )
-      return latest;
+    if (!isInvocationQuestion(message, invocation)) return latest;
     return !latest || message.seq > latest.seq ? message : latest;
   }, undefined);
 }

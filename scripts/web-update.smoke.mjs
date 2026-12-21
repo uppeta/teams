@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
-import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -301,7 +300,8 @@ globalThis.fetch = async (input, init) => {
 };
 `,
   );
-  environment.NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ""} --import=${new URL(`file://${mockFetch}`).href}`.trim();
+  environment.NODE_OPTIONS =
+    `${process.env.NODE_OPTIONS ?? ""} --import=${new URL(`file://${mockFetch}`).href}`.trim();
   environment.npm_config_cache = path.join(output, "npm-cache");
   await pack("0.4.9");
   await pack("0.4.11", true);
@@ -577,7 +577,7 @@ globalThis.fetch = async (input, init) => {
       continue;
     }
   }
-    fs.writeFileSync(
+  fs.writeFileSync(
     path.join(output, "smoke.md"),
     `# Isolated npm web-update smoke\n\n${notes.map((note) => `- ${note}`).join("\n")}\n\nOnly temporary prefixes, data, HOME, release mock, ports, and test PIDs were used. No port 8787 or real Agent was touched.\n`,
   );

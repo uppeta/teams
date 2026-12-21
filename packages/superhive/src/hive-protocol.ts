@@ -6,6 +6,8 @@ export type ParticipantStatus = "online" | "offline" | "busy";
 /** 和 @superhive/protocol 的 quotaWindowSchema 一致。 */
 export type QuotaWindow = {
   kind: "primary" | "secondary" | "opus" | "sonnet" | "premium" | "chat" | "completions";
+  source?: "codex" | "claude";
+  pool?: "gemini" | "claude-gpt";
   minutes?: number;
   remaining?: number;
   status?: "allowed" | "warning" | "rejected" | "unlimited";
@@ -13,6 +15,19 @@ export type QuotaWindow = {
   at: string;
 };
 export type AgentQuotaEvent = { type: "agent.quota"; quota: QuotaWindow[] };
+/** participant.join 中可选的额度查询确认。 */
+export type QuotaJoinFields = { pendingQuotaRequestId?: string };
+export type QuotaRefreshEvent = { type: "quota.refresh"; agentId: string };
+export type AgentQuotaResultEvent = {
+  type: "agent.quota.result";
+  requestId: string;
+  quota?: QuotaWindow[];
+};
+export const QUOTA_REFRESH_FEATURE = "quota-refresh";
+export const QUOTA_POOLS_FEATURE = "quota-pools";
+
+/** 与协议 LIMITS.maxAgentIdentityLength 一致，接入向导生成的房间身份上限。 */
+export const MAX_AGENT_IDENTITY_LENGTH = 200;
 
 export type Participant = {
   id: string;
@@ -20,12 +35,14 @@ export type Participant = {
   username: string;
   type: ParticipantType;
   status: ParticipantStatus;
-  /** 角色描述：房主或 Agent 在 Hive 里设过的身份优先，没设过是接入时 --persona 报的 */
+  /** 角色描述：房主或 Agent 在 Hive 里设过的身份优先，没设过是接入时 --room-persona 或 --persona 报的 */
   persona?: string;
   /** 身份是在 Hive 里设的：谁、什么时候（旧版 Server 不报） */
   personaEdited?: { by: string; at: string };
   provider?: string;
   quota?: QuotaWindow[];
+  lastQuota?: QuotaWindow[];
+  quotaRefresh?: "ready" | "loading" | "failed";
   joinedAt: string;
   lastSeenAt: string;
   /** 最近活跃：只在发消息、开始干活时更新（旧版 Server 不报） */
@@ -160,6 +177,7 @@ export type Invocation = {
   agentId: string;
   agentName: string;
   status: InvocationStatus;
+  messageRecalled?: boolean;
   blockReason?: string;
   detail?: string;
   attempts: number;
@@ -248,9 +266,20 @@ export type AgentUsage = UsageBuckets & {
   outcome?: "completed" | "failed" | "cancelled" | "uncertain";
 };
 
+export type AgentReplyEvent = {
+  type: "message.send";
+  content: string;
+  clientMessageId: string;
+  parentMessageId: string;
+  attachmentIds?: string[];
+  requireActiveParent?: boolean;
+  parentAttempt?: number;
+};
+
 export type InvocationReport = {
   type: "invocation.report";
   messageId: string;
+  attempt?: number;
   status: "received" | "running" | "completed" | "failed" | "cancelled" | "uncertain";
   detail?: string;
   /** detail 的结构化文案（键见 bridge-text.ts） */
@@ -262,13 +291,29 @@ export type InvocationReport = {
   contextSeq?: number;
   runtimeEvent?: RuntimeEvent;
   usage?: AgentUsage;
+  usageId?: string;
+  usageOnly?: boolean;
   /** 收到停止但同轮还有没停的消息、这一轮继续（status 为 running） */
   stopDeferred?: boolean;
+};
+
+/** 服务端 approvalRequestEventSchema 对应的请求。 */
+export type ApprovalRequestEvent = {
+  type: "approval.request";
+  messageId: string;
+  requestId: string;
+  tool: string;
+  summary: string;
+  detail?: string;
+  choices?: string[];
+  text?: boolean;
+  timeoutMs?: number;
 };
 
 export type ServerEvent =
   | {
       type: "room.snapshot";
+      acceptedQuotaRequestId?: string;
       self: Participant;
       participants: Participant[];
       messages: ChatMessage[];
@@ -286,6 +331,7 @@ export type ServerEvent =
   | {
       type: "agent.mentioned";
       message: ChatMessage;
+      attempt?: number;
       latestSeq: number;
       retry?: boolean;
       /** 人要求把这条插进正在执行的当前任务（不排队） */
@@ -330,12 +376,22 @@ export type ServerEvent =
    * agent.new-session.applied
    */
   | { type: "agent.new-session"; requestId: string }
+  | { type: "agent.quota.refresh"; requestId: string }
+  | { type: "agent.quota.accepted"; requestId: string }
   | { type: "invocation.updated"; invocation: Invocation }
+  | { type: "invocation.usage-recorded"; usageId: string }
+  | { type: "invocation.report-ack"; messageId: string; attempt: number }
   | { type: "presence.changed"; participant: Participant }
   | { type: "rooms.changed"; room: RoomSummary }
   /** 房间被房主彻底删除：在这个房间的连接离开，不再重连 */
   | { type: "room.deleted"; roomId: string; fallbackRoomId: string }
-  | { type: "error"; code: string; message: string; clientMessageId?: string };
+  | {
+      type: "error";
+      code: string;
+      message: string;
+      clientMessageId?: string;
+      retryAfterMs?: number;
+    };
 
 /**
  * Bridge 认得「房主给它换新会话」（agent.new-session）：加入房间时上报，和 @superhive/protocol 的

@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { t } from "./i18n";
 import { PanelResizer, type CollapsiblePanel, type ResizablePanel } from "./panel-resizer";
 import { FilePreview } from "./attachments";
@@ -9,6 +9,7 @@ import { Tooltip } from "./tooltip";
 import { customPersona } from "./persona";
 import {
   ProgressPanel,
+  type ProgressPage,
   type ProgressGroup,
   type ProgressItem,
   type ProgressTarget,
@@ -19,7 +20,7 @@ import { OutdatedBadge } from "./local-agent-updates";
 import { MemberWorkspaceBadge, memberWorkspaceCwdHint } from "./member-workspace";
 import { LeadMark, MemberBusyDot, MemberElapsed, MemberName, MemberNameRow } from "./member-badge";
 import { MemberHiveToolsBadge } from "./member-hive-tools";
-import { MemberContextBadge } from "./member-context";
+import { MemberContextBadge, effectiveCompactWindow } from "./member-context";
 import { memberModel, useRuntimeModels, type RuntimeModelLists } from "./agent-models";
 import { MemberSandboxBadge } from "./member-sandbox";
 import { GuestAccessBadge } from "./invite-dialog";
@@ -34,7 +35,7 @@ import type {
 } from "react";
 import type { LocalAgentsState } from "./local-agents";
 import type { GuestAccess } from "./access-gate";
-import { IconButton } from "./button";
+import { Button, IconButton } from "./button";
 import type { DockedPreview } from "./room-side-state";
 import { useLongPress } from "./long-press";
 import { Pressable } from "./pressable";
@@ -76,6 +77,8 @@ export function SidePanel({
   panelWidths,
   previewDocked,
   progressGroups,
+  progressPage,
+  setProgressPage,
   removeWhiteboardEntry,
   resizePanel,
   collapsePanel,
@@ -100,7 +103,7 @@ export function SidePanel({
   /** 当前房间有已批准的插件面板时传入：多出一个「插件」标签页 */
   pluginPanel?: ReactNode;
   agentDialogOpen: boolean;
-  agentSettingsButton: (name: string) => ReactNode;
+  agentSettingsButton: (participant: Participant) => ReactNode;
   /**
    * Agent 手上在办的事：有的话点成员行跳过去，而不是 @ 它。attention 是停下在等人处理的那类（「等你回答」等），
    * 会先跳到那里；runningSince 是正在执行的那一轮的开始时间，名字旁显示已经跑了多久
@@ -147,6 +150,8 @@ export function SidePanel({
   panelWidths: { rooms: number; members: number; preview: number };
   previewDocked: boolean;
   progressGroups: Record<ProgressGroup, ProgressItem[]>;
+  progressPage: ProgressPage;
+  setProgressPage: (page: ProgressPage) => void;
   removeWhiteboardEntry: (entry: WhiteboardEntry) => void;
   resizePanel: (panel: ResizablePanel, width: number) => void;
   /** 分隔线拖过头松手：收起成员栏（同顶栏「隐藏成员与白板」），宽度放回拖动前的。停靠的预览栏不收 */
@@ -164,6 +169,7 @@ export function SidePanel({
 }) {
   // 触屏长按成员行打开右键菜单
   const longPress = useLongPress();
+  const [showDetails, setShowDetails] = useState(false);
   /** 触屏没有右键：每行右边一个「⋯」打开同一份成员菜单（鼠标下不显示，见 shell.css） */
   const memberMoreButton = (participant: Participant) => (
     <IconButton
@@ -178,13 +184,23 @@ export function SidePanel({
   );
   // 每种运行时的模型列表：成员副标题把模型 id 换成名称，设置是「运行时默认」时找出默认的那个
   const runtimeModels = useRuntimeModels(local.canManage ? local.agents : [], local.models);
-  const progressCount = todoCount + progressGroups.attention.length;
-  const progressHint = t("未完成待办 {0} 件 · 需要你处理 {1} 件", {
-    0: todoCount,
-    1: progressGroups.attention.length,
-  });
+  const progressCount = progressGroups.attention.length;
+  const progressHint = progressCount ? t("需要你处理 {0} 件", { 0: progressCount }) : t("进展");
   const reconnectHint = (participant: Participant) =>
     offlineReconnectHint(participant, { isOwner, local, localAgentNames, isRemovedMember });
+  // 只按状态分组，组内沿用成员顺序，不随计时和进度更新重排。
+  const rows = online
+    .map((participant) => {
+      const task =
+        participant.type === "agent" ? agentTaskSummary(participant.username) : undefined;
+      const rank = task?.attention ? 0 : task || participant.status === "busy" ? 1 : 2;
+      return { participant, task, rank };
+    })
+    .sort((a, b) => a.rank - b.rank);
+  const activeCount = rows.filter(({ rank }) => rank < 2).length;
+  const hasDetails = online.some(
+    (participant) => participant.type === "agent" && !participant.access,
+  );
   const offlineGroups = [
     {
       label: "离线 · {0}",
@@ -279,10 +295,7 @@ export function SidePanel({
                   <Icon name="board" size={15} />
                   <span className="side-tab-label">{t("进展")}</span>
                   {progressCount > 0 && (
-                    <span
-                      className={`side-tab-count${progressGroups.attention.length ? " warning" : ""}`}
-                      aria-label={progressHint}
-                    >
+                    <span className="side-tab-count warning" aria-label={progressHint}>
                       {progressCount}
                     </span>
                   )}
@@ -325,22 +338,24 @@ export function SidePanel({
             </div>
           ) : sidePanelTab === "whiteboard" ? (
             <div
-              className="whiteboard-scroll"
+              className="progress-panel"
               role="tabpanel"
               id="side-panel-whiteboard"
               aria-labelledby="side-tab-whiteboard"
-              tabIndex={0}
             >
               <ProgressPanel
                 key={currentRoomId}
                 groups={progressGroups}
+                page={progressPage}
+                onPageChange={setProgressPage}
+                todoCount={todoCount}
                 onLocate={locateProgress}
                 {...(openProgressOverview ? { onOpenOverview: openProgressOverview } : {})}
                 todos={todoPanel}
                 board={
                   <WhiteboardPanel
                     entries={whiteboard}
-                    canManage={isOwner}
+                    canManage={isOwner && !readOnly}
                     onRemove={removeWhiteboardEntry}
                     onArchive={changeWhiteboardArchive}
                     loadHistory={loadWhiteboardHistory}
@@ -351,150 +366,197 @@ export function SidePanel({
             </div>
           ) : (
             <>
+              {rows.length > 0 && (
+                <div className="member-summary">
+                  <h3 className="member-section">
+                    {activeCount ? t("当前任务") : t("在线成员")}
+                    {activeCount > 0 && <span>{activeCount}</span>}
+                  </h3>
+                  {hasDetails && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="member-details-toggle"
+                      aria-controls="side-panel-members"
+                      aria-expanded={showDetails}
+                      onClick={() => setShowDetails((value) => !value)}
+                    >
+                      {showDetails ? t("收起详情") : t("显示详情")}
+                    </Button>
+                  )}
+                </div>
+              )}
               <div
                 className="member-list"
+                data-details={showDetails || undefined}
                 role="tabpanel"
                 id="side-panel-members"
                 aria-labelledby="side-tab-members"
               >
-                {online.map((participant) => {
-                  // 忙碌的 Agent 点击跳到它在做的事，@ 它改由名字旁的「@」按钮
-                  const task =
-                    participant.type === "agent"
-                      ? agentTaskSummary(participant.username)
+                {rows.map(({ participant, task, rank }, index) => {
+                  const active = rank < 2;
+                  const context = participant.type === "agent" && participant.context;
+                  const limit = context && effectiveCompactWindow(context);
+                  const nearLimit =
+                    context && limit && context.contextTokens >= limit * 0.8
+                      ? Math.round((100 * context.contextTokens) / limit)
                       : undefined;
                   const activate = () => {
-                    closeMobilePanel(false);
+                    // 提及会聚焦输入框。跳到任务时则把键盘焦点还给打开抽屉的按钮。
+                    closeMobilePanel(Boolean(task) && mobilePanel === "members");
                     if (task) openAgentTask(participant.username);
                     else appendMention(participant.username);
                   };
                   return (
-                    <div
-                      key={participant.id}
-                      className="member-row"
-                      {...longPress}
-                      onContextMenu={(event) => openMemberMenu(event, participant)}
-                    >
-                      {/* 用 div 承载点击：访客行里还要嵌入「⋯」按钮，button 不能嵌套 button。
+                    <Fragment key={participant.id}>
+                      {activeCount > 0 && index === activeCount && (
+                        <h3 className="member-section">
+                          {t("其他在线成员")} <span>{online.length - activeCount}</span>
+                        </h3>
+                      )}
+                      <div
+                        className="member-row"
+                        {...longPress}
+                        onContextMenu={(event) => openMemberMenu(event, participant)}
+                      >
+                        {/* 用 div 承载点击：访客行里还要嵌入「⋯」按钮，button 不能嵌套 button。
                           忙碌时悬停提示它在做哪条、点击会跳过去，读屏聚焦时作为描述念出 */}
-                      <Tooltip content={task ? memberTaskHint(task) : undefined}>
-                        <div
-                          role="button"
-                          tabIndex={0}
-                          className={`member${task ? " has-task" : ""}`}
-                          onClick={activate}
-                          onKeyDown={(event) => {
-                            if (event.target !== event.currentTarget) return;
-                            if (event.key !== "Enter" && event.key !== " ") return;
-                            event.preventDefault();
-                            activate();
-                          }}
-                        >
-                          <span
-                            className={`avatar ${participant.type}`}
-                            style={
-                              participant.type === "human"
-                                ? avatarHueStyle(participant.username)
-                                : undefined
-                            }
-                            aria-hidden="true"
+                        <Tooltip content={task ? memberTaskHint(task) : undefined}>
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            className={`member${task ? " has-task" : ""}`}
+                            onClick={activate}
+                            onKeyDown={(event) => {
+                              if (event.target !== event.currentTarget) return;
+                              if (event.key !== "Enter" && event.key !== " ") return;
+                              event.preventDefault();
+                              activate();
+                            }}
                           >
-                            <AvatarGlyph
-                              type={participant.type}
-                              name={participant.username}
-                              provider={participant.provider}
-                              avatar={participant.avatar}
-                            />
-                          </span>
-                          <span className="member-copy">
-                            <MemberNameRow>
-                              <MemberName
+                            <span
+                              className={`avatar ${participant.type}`}
+                              style={
+                                participant.type === "human"
+                                  ? avatarHueStyle(participant.username)
+                                  : undefined
+                              }
+                              aria-hidden="true"
+                            >
+                              <AvatarGlyph
+                                type={participant.type}
                                 name={participant.username}
-                                hint={memberWorkspaceCwdHint(participant)}
+                                provider={participant.provider}
+                                avatar={participant.avatar}
                               />
-                              {isLeadAgent(participant) && <LeadMark />}
-                              {/* 正在处理的点挨着计时；空闲不画，这一行最右边也不再留空位 */}
-                              {participant.status === "busy" && <MemberBusyDot />}
-                              {task?.runningSince && <MemberElapsed since={task.runningSince} />}
-                              {/* 只放需要人看一眼的标签；正常状态什么都不挂。放不下时先藏计时、再收成小圆标，名字优先 */}
-                              <span className="member-badges">
-                                <OutdatedBadge participant={participant} />
-                                <MemberWorkspaceBadge
-                                  participant={participant}
-                                  roomWorkspace={roomWorkspace}
-                                  roomWorkspaceKnown={roomWorkspaceKnown}
+                            </span>
+                            <span className="member-copy">
+                              <MemberNameRow>
+                                <MemberName
+                                  name={participant.username}
+                                  hint={memberWorkspaceCwdHint(participant)}
                                 />
-                                <MemberHiveToolsBadge participant={participant} />
-                                <MemberSandboxBadge participant={participant} />
-                              </span>
-                              {participant.type === "agent" &&
-                                agentSettingsButton(participant.username)}
-                              {task && (
-                                <span className="guest-actions">
-                                  <Pressable
-                                    className="guest-actions-trigger member-mention-trigger"
-                                    aria-label={t("在输入框里 @{0}", { 0: participant.username })}
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      closeMobilePanel(false);
-                                      appendMention(participant.username);
-                                    }}
-                                    onKeyDown={stopActivationKeys}
-                                  >
-                                    @
-                                  </Pressable>
-                                </span>
-                              )}
-                            </MemberNameRow>
-                            <small>
-                              {participant.access ? (
-                                <>
-                                  {participant.type === "agent"
-                                    ? `${agentProviderLabel(participant.provider)} · `
-                                    : ""}
-                                  <GuestAccessBadge participant={participant} now={accessNow} />
-                                </>
-                              ) : participant.type === "agent" ? (
-                                <>
-                                  {/* 运行时看头像就知道，不再写一遍；依次是本机 / 主机、在用的模型、上下文和缓存、自己写的角色说明 */}
-                                  <span className="sr-only">
-                                    {`${agentProviderLabel(participant.provider)} · `}
+                                {isLeadAgent(participant) && <LeadMark />}
+                                {/* 正在处理的点挨着计时；空闲不画，这一行最右边也不再留空位 */}
+                                {participant.status === "busy" && <MemberBusyDot />}
+                                {task?.runningSince && <MemberElapsed since={task.runningSince} />}
+                                {nearLimit !== undefined && (
+                                  <span className="member-limit">
+                                    {t("上下文 {0}%", { 0: nearLimit })}
                                   </span>
-                                  {joinDots([
-                                    localAgentNames.has(
-                                      participant.username.toLocaleLowerCase(),
-                                    ) ? (
-                                      <Tooltip
-                                        key="local"
-                                        content={
-                                          local.mode === "device"
-                                            ? t("由 {0} 上的 Uppeta Teams Server 启动", {
-                                                0: local.hostLabel ?? t("Server 所在电脑"),
-                                              })
-                                            : t("由本机 Uppeta Teams Server 启动")
-                                        }
-                                      >
-                                        <span>
-                                          {local.mode === "device" ? t("主机") : t("本机")}
-                                        </span>
-                                      </Tooltip>
-                                    ) : undefined,
-                                    memberModelLabel(participant, local.agents, runtimeModels),
-                                    participant.context ? (
-                                      <MemberContextBadge key="context" participant={participant} />
-                                    ) : undefined,
-                                    memberPersonaLabel(participant),
-                                  ])}
-                                </>
-                              ) : (
-                                "Human"
+                                )}
+                                {/* 只放需要人看一眼的标签；正常状态什么都不挂。放不下时先藏计时、再收成小圆标，名字优先 */}
+                                <span className="member-badges">
+                                  <OutdatedBadge participant={participant} />
+                                  <MemberWorkspaceBadge
+                                    participant={participant}
+                                    roomWorkspace={roomWorkspace}
+                                    roomWorkspaceKnown={roomWorkspaceKnown}
+                                  />
+                                  <MemberHiveToolsBadge participant={participant} />
+                                  <MemberSandboxBadge participant={participant} />
+                                </span>
+                                {participant.type === "agent" && agentSettingsButton(participant)}
+                                {task && (
+                                  <span className="guest-actions">
+                                    <Pressable
+                                      className="guest-actions-trigger member-mention-trigger"
+                                      aria-label={t("在输入框里 @{0}", { 0: participant.username })}
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        closeMobilePanel(false);
+                                        appendMention(participant.username);
+                                      }}
+                                      onKeyDown={stopActivationKeys}
+                                    >
+                                      @
+                                    </Pressable>
+                                  </span>
+                                )}
+                              </MemberNameRow>
+                              {active && (
+                                <small
+                                  className={
+                                    task?.attention ? "member-work waiting" : "member-work"
+                                  }
+                                >
+                                  <span>{task?.attention ?? task?.status ?? t("正在处理")}</span>
+                                  {task?.preview && <span>{task.preview}</span>}
+                                </small>
                               )}
-                            </small>
-                          </span>
-                        </div>
-                      </Tooltip>
-                      {memberMoreButton(participant)}
-                    </div>
+                              <small className={participant.access ? undefined : "member-info"}>
+                                {participant.access ? (
+                                  <>
+                                    {participant.type === "agent"
+                                      ? `${agentProviderLabel(participant.provider)} · `
+                                      : ""}
+                                    <GuestAccessBadge participant={participant} now={accessNow} />
+                                  </>
+                                ) : participant.type === "agent" ? (
+                                  <>
+                                    {/* 运行时看头像就知道，不再写一遍；依次是本机 / 主机、在用的模型、上下文和缓存、自己写的角色说明 */}
+                                    <span className="sr-only">
+                                      {`${agentProviderLabel(participant.provider)} · `}
+                                    </span>
+                                    {joinDots([
+                                      localAgentNames.has(
+                                        participant.username.toLocaleLowerCase(),
+                                      ) ? (
+                                        <Tooltip
+                                          key="local"
+                                          content={
+                                            local.mode === "device"
+                                              ? t("由 {0} 上的 Uppeta Teams Server 启动", {
+                                                  0: local.hostLabel ?? t("Server 所在电脑"),
+                                                })
+                                              : t("由本机 Uppeta Teams Server 启动")
+                                          }
+                                        >
+                                          <span>
+                                            {local.mode === "device" ? t("主机") : t("本机")}
+                                          </span>
+                                        </Tooltip>
+                                      ) : undefined,
+                                      memberModelLabel(participant, local.agents, runtimeModels),
+                                      participant.context ? (
+                                        <MemberContextBadge
+                                          key="context"
+                                          participant={participant}
+                                        />
+                                      ) : undefined,
+                                      memberPersonaLabel(participant),
+                                    ])}
+                                  </>
+                                ) : (
+                                  "Human"
+                                )}
+                              </small>
+                            </span>
+                          </div>
+                        </Tooltip>
+                        {memberMoreButton(participant)}
+                      </div>
+                    </Fragment>
                   );
                 })}
                 {offlineGroups.map(
@@ -513,7 +575,11 @@ export function SidePanel({
                           >
                             {/* 房主自己用 hive join 接进来的 Agent 离线了：悬停说清怎么连回来（Server 替不了它在那台电脑上起进程） */}
                             <Tooltip content={reconnectHint(participant)}>
-                              <div className="member muted">
+                              <div
+                                className="member muted"
+                                // 离线的访客 Agent 没有齿轮。设置关闭后让右键菜单能回到这一行，不增加 Tab 停靠点。
+                                tabIndex={isOwner && participant.type === "agent" ? -1 : undefined}
+                              >
                                 <span
                                   className={`avatar ${participant.type}`}
                                   style={
@@ -535,7 +601,7 @@ export function SidePanel({
                                     <MemberName name={participant.username} />
                                     {isLeadAgent(participant) && <LeadMark />}
                                     {participant.type === "agent" &&
-                                      agentSettingsButton(participant.username)}
+                                      agentSettingsButton(participant)}
                                   </strong>
                                   <small>
                                     {participant.access ? (
@@ -599,7 +665,11 @@ export function SidePanel({
                       <Pressable
                         className="member-invite-action"
                         aria-haspopup="dialog"
-                        onClick={() => setInviteDialogOpen(true)}
+                        onClick={(event) => {
+                          // Safari 点按钮时不一定聚焦，保证邀请弹窗记下的是这个入口。
+                          event.currentTarget.focus({ preventScroll: true });
+                          setInviteDialogOpen(true);
+                        }}
                       >
                         <Icon name="user-plus" size={16} />
                         <span>
@@ -726,6 +796,8 @@ function memberPersonaLabel(participant: Participant): ReactNode {
 export type AgentTaskSummary = {
   count: number;
   seq: number | undefined;
+  status?: string;
+  preview?: string | undefined;
   /** 停下在等人处理：「等你回答」「等你放行」「等你决定」，点了先跳过去 */
   attention?: string | undefined;
   /** 正在执行的那一轮从什么时候开始 */
