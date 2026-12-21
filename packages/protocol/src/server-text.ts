@@ -54,6 +54,11 @@ export const serverTexts = {
     zhTw: "已完成的待辦不能交給 Agent，請先重新開啟。",
     en: "Reopen the completed to-do before handing it to an agent.",
   },
+  "error.todo.conflict": {
+    zh: "负责人已变更，请取消后重新选择。",
+    zhTw: "負責人已變更，請取消後重新選擇。",
+    en: "The assignee changed. Cancel and select an agent again.",
+  },
   "error.whiteboard.conflict": {
     zh: "白板事项已变化，请刷新后重新选择。",
     zhTw: "白板事項已變化，請重新整理後重新選擇。",
@@ -866,10 +871,20 @@ export const serverTexts = {
     zhTw: "{asker}🔐 {agent} 申請權限（{tool}）：{summary}{detail}\nA. 允許\nB. 拒絕\n（點選，或回覆這條訊息「允許 / 拒絕」；{minutes} 分鐘內沒人批按拒絕處理）",
     en: "{asker}🔐 {agent} is requesting permission ({tool}): {summary}{detail}\nA. Allow\nB. Deny\n(Pick one, or reply Allow / Deny to this message. It's denied if no one decides within {minutes} min.)",
   },
+  "approval.requestLiteral": {
+    zh: "{asker}🔐 {agent} 申请权限（{tool}）\n{fence}\n{summary}{detail}\n{fence}\nA. 允许\nB. 拒绝\n（点选，或回复这条消息「允许 / 拒绝」；{minutes} 分钟内没人批按拒绝处理）",
+    zhTw: "{asker}🔐 {agent} 申請權限（{tool}）\n{fence}\n{summary}{detail}\n{fence}\nA. 允許\nB. 拒絕\n（點選，或回覆這條訊息「允許 / 拒絕」；{minutes} 分鐘內沒人批准就按拒絕處理）",
+    en: "{asker}🔐 {agent} is requesting permission ({tool})\n{fence}\n{summary}{detail}\n{fence}\nA. Allow\nB. Deny\n(Pick one, or reply Allow / Deny to this message. It's denied if no one decides within {minutes} min.)",
+  },
   "approval.ask": {
     zh: "{asker}❓ {agent} 执行中要你回答（{tool}）：{summary}{detail}{choices}\n（{hint}；{minutes} 分钟内没人答，就按没回答接着做）",
     zhTw: "{asker}❓ {agent} 執行中要你回答（{tool}）：{summary}{detail}{choices}\n（{hint}；{minutes} 分鐘內沒人答，就按沒回答接著做）",
     en: "{asker}❓ {agent} needs your answer while working ({tool}): {summary}{detail}{choices}\n({hint}. If no one answers within {minutes} min, it carries on without an answer.)",
+  },
+  "approval.askTimed": {
+    zh: "{asker}❓ {agent} 执行中要你回答（{tool}）：{summary}{detail}{choices}\n（{hint}；{seconds} 秒内没人答，就按没回答接着做）",
+    zhTw: "{asker}❓ {agent} 執行中要你回答（{tool}）：{summary}{detail}{choices}\n（{hint}；{seconds} 秒內沒人答，就按沒回答接著做）",
+    en: "{asker}❓ {agent} needs your answer while working ({tool}): {summary}{detail}{choices}\n({hint}. If no one answers within {seconds} s, it carries on without an answer.)",
   },
   "approval.askHintChoice": {
     zh: "点选一项，或回复这条消息写选项字母",
@@ -891,6 +906,16 @@ export const serverTexts = {
     zh: "{asker}🔐 {agent} 申请权限（{tool}）：{summary}{detail}\n（{minutes} 分钟内没人批按拒绝处理）",
     zhTw: "{asker}🔐 {agent} 申請權限（{tool}）：{summary}{detail}\n（{minutes} 分鐘內沒人批按拒絕處理）",
     en: "{asker}🔐 {agent} is requesting permission ({tool}): {summary}{detail}\n(It's denied if no one decides within {minutes} min.)",
+  },
+  "approval.literalBody": {
+    zh: "{asker}🔐 {agent} 申请权限（{tool}）\n{fence}\n{summary}{detail}\n{fence}\n（{minutes} 分钟内没人批按拒绝处理）",
+    zhTw: "{asker}🔐 {agent} 申請權限（{tool}）\n{fence}\n{summary}{detail}\n{fence}\n（{minutes} 分鐘內沒人批准就按拒絕處理）",
+    en: "{asker}🔐 {agent} is requesting permission ({tool})\n{fence}\n{summary}{detail}\n{fence}\n(It's denied if no one decides within {minutes} min.)",
+  },
+  "approval.askTimedBody": {
+    zh: "{asker}❓ {agent} 执行中要你回答（{tool}）：{summary}{detail}\n（{seconds} 秒内没人答，就按没回答接着做）",
+    zhTw: "{asker}❓ {agent} 執行中要你回答（{tool}）：{summary}{detail}\n（{seconds} 秒內沒人答，就按沒回答接著做）",
+    en: "{asker}❓ {agent} needs your answer while working ({tool}): {summary}{detail}\n(If no one answers within {seconds} s, it carries on without an answer.)",
   },
   "approval.askBody": {
     zh: "{asker}❓ {agent} 执行中要你回答（{tool}）：{summary}{detail}\n（{minutes} 分钟内没人答，就按没回答接着做）",
@@ -2825,6 +2850,21 @@ export const serverTexts = {
     zhTw: "這個房間裡沒有這條訊息。",
     en: "There's no such message in this room.",
   },
+  "error.message.replySuperseded": {
+    zh: "任务已开始新一轮，未发送旧回复。",
+    zhTw: "任務已開始新一輪，未發送舊回覆。",
+    en: "The task was retried. The previous reply was not sent.",
+  },
+  "error.message.replyStopped": {
+    zh: "任务已请求停止，未发送回复。",
+    zhTw: "任務已請求停止，未發送回覆。",
+    en: "A stop was requested for this task. The reply was not sent.",
+  },
+  "error.message.replyRecalled": {
+    zh: "原消息已撤回，未发送回复。",
+    zhTw: "原訊息已撤回，未發送回覆。",
+    en: "The original message was unsent. The reply was not sent.",
+  },
   "error.message.parentMissing": {
     zh: "这个房间里没有要回复的那条消息。",
     zhTw: "這個房間裡沒有要回復的那條訊息。",
@@ -4313,16 +4353,16 @@ export function questionBodyText(text: WireServerText | undefined): ServerText |
       names.flatMap((name) => (params[name] === undefined ? [] : [[name, params[name]!]])),
     );
   if (text?.key === "question.ask") return serverText("question.body", pick(["asker", "question"]));
-  if (text?.key === "approval.request") {
+  if (text?.key === "approval.request" || text?.key === "approval.requestLiteral") {
     return serverText(
-      "approval.body",
-      pick(["asker", "agent", "tool", "summary", "detail", "minutes"]),
+      text.key === "approval.requestLiteral" ? "approval.literalBody" : "approval.body",
+      pick(["asker", "agent", "tool", "summary", "detail", "minutes", "fence"]),
     );
   }
-  if (text?.key === "approval.ask") {
+  if (text?.key === "approval.ask" || text?.key === "approval.askTimed") {
     return serverText(
-      "approval.askBody",
-      pick(["asker", "agent", "tool", "summary", "detail", "minutes"]),
+      text.key === "approval.askTimed" ? "approval.askTimedBody" : "approval.askBody",
+      pick(["asker", "agent", "tool", "summary", "detail", "minutes", "seconds"]),
     );
   }
   return undefined;

@@ -9,6 +9,7 @@
 - 版本放 `/opt/uppeta-teams/releases/v<版本>`，`current` 符號連結指向線上版，`previous` 檔記上一版。
 
 ## 手動操作
+
 ```bash
 ssh herdr-ops 'curl -s http://127.0.0.1:8787/health'
 osudo herdr '/usr/local/sbin/uppeta-teams-deploy status'
@@ -17,9 +18,12 @@ osudo herdr '/usr/local/sbin/uppeta-teams-deploy rollback'   # 不還原資料�
 ```
 
 ## 改了這裡的腳本
+
 `uppeta-teams-deploy`、`uppeta-teams-ci-gate` 在 repo 外執行，改完要重裝：
+
 ```bash
 tar --no-xattrs -cf - -C deploy/ubuntu uppeta-teams-deploy uppeta-teams-ci-gate | ssh herdr-ops 'mkdir -p /tmp/ut && tar xf - -C /tmp/ut'
 osudo herdr 'install -m 755 -o root -g root /tmp/ut/uppeta-teams-deploy /tmp/ut/uppeta-teams-ci-gate /usr/local/sbin/'
 ```
+
 runner 設定在 `deploy/github-runner/`（ops：`~/github-runner-teams/`）。

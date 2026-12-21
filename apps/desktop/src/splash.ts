@@ -271,7 +271,7 @@ body.show-status .status{opacity:1;transform:none}
 .actions{display:flex;gap:10px;justify-content:center;margin-top:22px}
 button{-webkit-app-region:no-drag;font:inherit;font-size:13.5px;border-radius:999px;padding:7px 16px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer}
 button.primary{background:var(--btn);color:var(--btn-text);border-color:transparent}
-button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+@media (forced-colors:none){button:focus-visible{outline:none;background-image:linear-gradient(currentColor 0 0);background-position:center bottom;background-size:min(50%,32px) 2px;background-repeat:no-repeat}}
 
 @keyframes tile-in{from{opacity:0}}
 @keyframes pop{to{transform:scale(1)}}

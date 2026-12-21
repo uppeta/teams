@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import type { ComponentProps, ReactNode } from "react";
-import { cleanup, fireEvent, render, renderHook, act, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  act,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, Invocation } from "@superhive/protocol";
 import { MessageList } from "./message-list";
@@ -109,10 +117,14 @@ function setup(
       selectedMessageIds: new Set(),
       toggleMessageSelected: vi.fn(),
     } as unknown as Props["share"],
-    composer: { textareaRef: { current: null } } as Props["composer"],
+    composer: {
+      textareaRef: { current: null },
+      answerQuestion: vi.fn(),
+    } as unknown as Props["composer"],
     actions: {
       pendingAnswers: new Set(),
       cancelInvocation: vi.fn(),
+      submitChoice: vi.fn(),
     } as unknown as Props["actions"],
     messages,
     messagesLoaded: true,
@@ -158,10 +170,224 @@ function setup(
       />
     </>,
   );
-  return { view, jump };
+  return { view, jump, props };
 }
 
+const busyWorker: Props["participants"][number] = {
+  id: "worker",
+  roomId: "general",
+  username: "worker",
+  type: "agent",
+  status: "busy",
+  joinedAt: at,
+  lastSeenAt: at,
+};
+
+describe("详情只取本轮可见的信息", () => {
+  const inspect = () => {
+    fireEvent.click(screen.getByRole("button", { name: /查看调用详情/ }));
+    return screen.getByRole("dialog", { name: "调用详情" });
+  };
+  it("优先显示自己的任务正文、最新进度和对应的消息入口", () => {
+    const trigger = {
+      ...question,
+      content: "> #6320 · Bob\n> 旧内容\n\n@worker **修复回焦**，再测试。",
+    };
+    const progress = { ...reply, kind: "progress" as const, content: "已修复，正在回归" };
+    const messages = [
+      trigger,
+      progress,
+      ...[
+        { senderId: "same-name" },
+        { parentMessageId: "other" },
+        { createdAt: "2026-11-25T00:00:00.000Z" },
+        { deletedAt: at },
+      ].map((extra, i) => ({
+        ...progress,
+        ...extra,
+        id: "other-" + i,
+        seq: 6410 + i,
+        content: "不要串进详情",
+      })),
+    ];
+    const { jump } = setup(messages, [running]);
+    const dialog = inspect();
+    expect(within(dialog).getByRole("heading").textContent).toBe("修复回焦，再测试。");
+    expect(dialog.textContent).toContain("Alice 发起");
+    expect(dialog.textContent).toContain(progress.content);
+    expect(dialog.textContent).not.toContain("不要串进详情");
+    fireEvent.click(within(dialog).getByRole("button", { name: "原消息 #6370" }));
+    expect(jump.jumpToMessage).toHaveBeenCalledWith(question.id, { focus: true });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("重试的新步骤比服务端开工时间早 120ms 也要显示，撤回进度不能从调用缓存重现", () => {
+    const removed: ChatMessage = { ...reply, kind: "progress", content: "", deletedAt: at };
+    const retry = { ...running, attempts: 2, progress: "旧的摘要" };
+    const { view, props } = setup([question, removed], [retry]);
+    const dialog = inspect();
+    expect(dialog.textContent).not.toMatch(/旧的摘要|完整执行过程/);
+    const traces: Props["traces"] = new Map([
+      [
+        running.id,
+        [
+          {
+            id: "new",
+            kind: "tool",
+            tool: "command",
+            startedAt: new Date(Date.parse(at) - 120).toISOString(),
+            endedAt: new Date(Date.parse(at) + 80).toISOString(),
+            summary: "pnpm test second-pass",
+          },
+        ],
+      ],
+    ]);
+    view.rerender(<MessageList {...props} traces={traces} />);
+    expect(dialog.textContent).toContain("pnpm test second-pass");
+    expect(dialog.textContent).toContain("完整执行过程（1 步）");
+    expect(dialog.textContent).not.toContain("旧的摘要");
+  });
+
+  it.each(["choice", "text", undefined] as const)(
+    "执行中 %s 等待消息不被心跳覆盖，处理后移除",
+    (ask) => {
+      const summary = ask ? "复核哪个平台？" : "运行滚动回归测试";
+      const request: ChatMessage = {
+        ...reply,
+        kind: "question",
+        approval: { requestId: "request", tool: "Bash", ask },
+        text: { key: ask ? "approval.ask" : "approval.request", params: { summary } },
+        content: "@Alice " + summary + "（10 分钟内有效）",
+      };
+      const pending: Invocation = {
+        ...running,
+        progress: "等待中：" + summary,
+        progressText: {
+          key: ask ? "invocation.askWaiting" : "invocation.approvalWaiting",
+          params: { summary },
+        },
+      };
+      const { view, props, jump } = setup([question, request], [pending], {}, [busyWorker]);
+      const renderFor = (task: Invocation, open: boolean) =>
+        view.rerender(
+          <MessageList
+            {...props}
+            invocations={new Map([[task.id, task]])}
+            pendingApprovals={new Set(open ? [request.id] : [])}
+          />,
+        );
+      renderFor(pending, true);
+      const dialog = inspect();
+      expect(dialog.textContent!.split(summary)).toHaveLength(2);
+      renderFor({ ...running, progress: "仅 Bridge 心跳；未上报步骤" }, true);
+      expect(within(dialog).getByText(summary)).toBeTruthy();
+      expect(dialog.textContent).not.toMatch(/进度未知|判断执行进度|10 分钟内有效/);
+      expect(dialog.textContent).toContain(ask ? "等你回答" : "等待确认");
+      const label = ask ? "查看提问" : "查看申请";
+      fireEvent.click(within(dialog).getByRole("button", { name: label }));
+      expect(jump.jumpToMessage).toHaveBeenCalledWith(request.id, { focus: true });
+      const reopened = inspect();
+      renderFor(pending, false);
+      expect(reopened.textContent).not.toContain(summary);
+      expect(reopened.textContent).not.toContain(label);
+    },
+  );
+
+  it("只显示本轮有效申请，旧版消息没有结构化摘要时用可见正文", () => {
+    const request: ChatMessage = {
+      ...reply,
+      kind: "question",
+      approval: { requestId: "req", tool: "Bash" },
+      content: "运行桌面测试",
+    };
+    const invalid = [
+      { withdrawn: { at, reason: "取消" } },
+      { deletedAt: at },
+      { createdAt: "2026-11-24T00:00:00.000Z" },
+      { senderId: "someone-else" },
+      { parentMessageId: "unrelated" },
+    ].map((patch, i) => ({
+      ...request,
+      ...patch,
+      id: "other" + i,
+      seq: 6410 + i,
+      content: "旧申请",
+    }));
+    const messages = [question, request, ...invalid];
+    const { view, props } = setup(messages, [running]);
+    view.rerender(<MessageList {...props} pendingApprovals={new Set(messages.map((m) => m.id))} />);
+    const dialog = inspect();
+    expect(dialog.textContent).toContain(request.content);
+    expect(dialog.textContent).not.toContain("旧申请");
+  });
+
+  it("过程中收回访客权限时立即移除操作预览和完整过程，撤回任务时关掉详情", () => {
+    const { view, props } = setup([question], [{ ...running, progress: "读取 file-one.ts" }]);
+    const traces: Props["traces"] = new Map([
+      [
+        running.id,
+        [{ id: "s", kind: "tool", tool: "read", summary: "file-one.ts", startedAt: at }],
+      ],
+    ]);
+    const renderFor = (showTrace: boolean, recalled = false) =>
+      view.rerender(
+        <MessageList
+          {...props}
+          isOwner={false}
+          guest={{ showTrace } as Props["guest"]}
+          traces={traces}
+          messages={recalled ? [{ ...question, deletedAt: at, content: "" }] : [question]}
+        />,
+      );
+    renderFor(true);
+    const dialog = inspect();
+    expect(dialog.textContent).toContain("file-one.ts");
+    expect(dialog.textContent).toContain("完整执行过程");
+    renderFor(false);
+    expect(dialog.textContent).not.toMatch(/file-one.ts|完整执行过程|在终端打开会话|看改动/);
+    expect(within(dialog).getByText(question.content)).toBeTruthy();
+    renderFor(false, true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("打开本机会话时先退出模态详情，避免挡住忙碌确认", () => {
+    const { view, props } = setup([question], [running]);
+    const agent = { name: "worker" } as NonNullable<ReturnType<Props["localAgentFor"]>>;
+    view.rerender(<MessageList {...props} localAgentFor={() => agent} />);
+    const dialog = inspect();
+    fireEvent.click(within(dialog).getByRole("button", { name: "在终端打开会话" }));
+    expect(props.openAgentTerminal).toHaveBeenCalledWith(agent);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("已完成时展示回复，撤回后清除摘录和跳转入口", () => {
+    const { view, props } = setup(
+      [question, reply],
+      [{ ...running, status: "completed", replyMessageId: reply.id }],
+    );
+    const dialog = inspect();
+    expect(within(dialog).getByText(reply.content)).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "查看回复" })).toBeTruthy();
+    view.rerender(<MessageList {...props} messages={[question, { ...reply, deletedAt: at }]} />);
+    expect(dialog.textContent).not.toMatch(/做完了|查看回复/);
+  });
+});
+
 describe("原消息 → 过程卡", () => {
+  it("查看中的调用结束后详情继续更新，关闭后焦点跟随原消息的新入口", () => {
+    const { view, props } = setup([question], [running]);
+    const trigger = screen.getByRole("button", { name: /查看调用详情/ });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole("dialog", { name: "调用详情" });
+    const done: Invocation = { ...running, status: "completed", finishedAt: at };
+    view.rerender(
+      <>
+        <MessageList {...props} invocations={new Map([[running.id, done]])} />
+      </>,
+    );
+    expect(screen.getByRole("dialog", { name: "调用详情" })).toBe(dialog);
+    expect(within(dialog).getByText("已完成")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "关闭调用详情" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /查看调用详情/ }));
+  });
   it("过程卡就挂在触发消息正下方：进行中、等你回答的状态条不用再给「查看过程」", () => {
     const later: ChatMessage = { ...question, id: "later", seq: 6380, content: "后来又聊了别的" };
     for (const status of ["running", "waiting_human"] as const) {
@@ -235,8 +461,8 @@ describe("原消息 → 过程卡", () => {
     const { view } = setup([question], [running], { invocationIds: ["task"] });
     const flashed = view.container.querySelectorAll(".jump-flash");
     expect([...flashed].map((element) => element.className.split(" ")[0])).toEqual([
-      "invocation-chip",
       "thinking-card",
+      "invocation-chip",
     ]);
   });
 });
@@ -250,13 +476,7 @@ describe("过程卡 → 原消息", () => {
 });
 
 describe("对话流底部只留小胶囊", () => {
-  const worker = {
-    id: "worker",
-    roomId: "general",
-    username: "worker",
-    type: "agent",
-    status: "busy",
-  } as Props["participants"][number];
+  const worker = busyWorker;
 
   it("在跑的 Agent：底部一个「worker 正在处理」小胶囊，点了跳到它的过程卡", () => {
     const { view, jump } = setup([question], [running], {}, [worker]);
@@ -418,16 +638,125 @@ describe("底部「等你回答」卡片 → 具体那条提问", () => {
     parentMessageId: question.id,
   };
 
-  it("提问已载入：按钮写明提问序号，点了按提问定位并让卡片一起闪", () => {
-    const { jump } = setup(
+  it("提问已载入：在提问处保留详情和回答，不再另画过程卡和状态条", () => {
+    const { view } = setup(
       [question, asked],
       [{ ...waiting, questionMessageId: asked.id, questionSeq: asked.seq }],
     );
-    const button = screen.getByRole("button", { name: "跳到 worker 的提问 #6410" });
-    expect(button.textContent).toBe("看提问 #6410");
-    fireEvent.click(button);
-    expect(jump.locateAttention).toHaveBeenCalledWith(expect.objectContaining({ id: "task" }));
-    expect(jump.flashOrigin).toHaveBeenCalledWith({ invocationIds: ["task"] });
+    const card = view.container.querySelector<HTMLElement>('[data-message-id="asked"]')!;
+    expect(within(card).getByRole("button", { name: "回答 worker 的提问" })).toBeTruthy();
+    expect(within(card).getByRole("button", { name: /查看调用详情/ })).toBeTruthy();
+    expect(card.dataset.activityId).toBe("task");
+    expect(view.container.querySelector(".thinking-card")).toBeNull();
+    expect(view.container.querySelector('[data-message-id="question"] .invocation-row')).toBeNull();
+  });
+
+  it("详情显示等待中的提问，点查看提问回到答题处", () => {
+    const item = { ...waiting, questionMessageId: asked.id, questionSeq: asked.seq };
+    const { jump } = setup([question, asked], [item]);
+    fireEvent.click(screen.getByRole("button", { name: /查看调用详情/ }));
+    const dialog = screen.getByRole("dialog", { name: "调用详情" });
+    expect(within(dialog).getByText("要不要顺手把旧数据也迁过去？")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "查看提问" }));
+    expect(jump.locateAttention).toHaveBeenCalledWith(item, undefined, { focus: true });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  const choice: ChatMessage = {
+    ...asked,
+    id: "choice",
+    seq: asked.seq - 1,
+    question: {
+      options: [
+        { key: "A", label: "迁移" },
+        { key: "B", label: "跳过" },
+      ],
+      multiple: false,
+    },
+  };
+
+  it("只撤回派活后，提问仍可选答，但不再暴露原调用详情", () => {
+    const { view, props } = setup(
+      [{ ...question, deletedAt: at, content: "" }, choice],
+      [{ ...waiting, questionMessageId: choice.id }],
+    );
+    fireEvent.click(screen.getByRole("button", { name: /迁移/ }));
+    expect(props.actions.submitChoice).toHaveBeenCalledWith(choice, ["A"], undefined);
+    expect(view.container.querySelector(".thinking-card")).toBeNull();
+    expect(screen.queryByRole("button", { name: /查看调用详情/ })).toBeNull();
+    expect(screen.queryByText("已通过文字回答或已停止等待")).toBeNull();
+  });
+
+  it("重连只载入提问且派活已撤回时，仍可以文字回答，已收回的提问除外", () => {
+    const task = { ...waiting, messageRecalled: true, questionMessageId: asked.id, finishedAt: at };
+    const { view, props } = setup([asked], [task]);
+    fireEvent.click(screen.getByRole("button", { name: "回答 worker 的提问" }));
+    expect(props.composer.answerQuestion).toHaveBeenCalledWith(asked);
+    expect(view.container.querySelector("article.awaiting")?.getAttribute("data-activity-id")).toBe(
+      task.id,
+    );
+    expect(screen.queryByRole("button", { name: /查看调用详情/ })).toBeNull();
+    view.unmount();
+    setup([{ ...asked, withdrawn: { reason: "已解决", at } }], [task]);
+    expect(screen.queryByRole("button", { name: "回答 worker 的提问" })).toBeNull();
+  });
+
+  it("同一次调用的两条提问都能回答，只有跳转目标显示调用操作并标记可见性", () => {
+    const previous = { ...asked, id: "previous", seq: asked.seq - 1 };
+    const { view, props } = setup(
+      [question, previous, asked],
+      [{ ...waiting, questionMessageId: asked.id }],
+    );
+    const cards = view.container.querySelectorAll<HTMLElement>("article.awaiting");
+    expect(cards).toHaveLength(2);
+    expect(cards[0]!.dataset.activityId).toBeUndefined();
+    expect(cards[1]!.dataset.activityId).toBe(waiting.id);
+    expect(screen.getAllByRole("button", { name: /查看调用详情/ })).toEqual([
+      within(cards[1]!).getByRole("button", { name: /查看调用详情/ }),
+    ]);
+    const answers = screen.getAllByRole("button", { name: "回答 worker 的提问" });
+    expect(answers).toHaveLength(2);
+    fireEvent.click(answers[0]!);
+    expect(props.composer.answerQuestion).toHaveBeenCalledWith(previous);
+  });
+
+  it("只撤回派活并重连后，先问的选择题和后问的文字题仍能作答", () => {
+    const { props } = setup(
+      [choice, asked],
+      [{ ...waiting, messageRecalled: true, finishedAt: at, questionMessageId: asked.id }],
+    );
+    expect(screen.queryByRole("button", { name: /查看调用详情/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "回答 worker 的提问" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /迁移/ }));
+    expect(props.actions.submitChoice).toHaveBeenCalledWith(choice, ["A"], undefined);
+  });
+
+  it("最新提问尚未载入时，前一问可答且不替代跳转目标", () => {
+    const { props, view, jump } = setup(
+      [question, choice],
+      [{ ...waiting, questionMessageId: asked.id, questionSeq: asked.seq }],
+    );
+    expect(view.container.querySelector("article.awaiting[data-activity-id]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "跳到 worker 的提问 #6410" }));
+    expect(jump.locateAttention).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /迁移/ }));
+    expect(props.actions.submitChoice).toHaveBeenCalledWith(choice, ["A"], undefined);
+  });
+
+  it("收回末问后只有前一问可答，等待结束后两问都关闭", () => {
+    const messages = [question, choice, { ...asked, withdrawn: { at, reason: "已解决" } }];
+    const { view, props } = setup(messages, [{ ...waiting, questionMessageId: choice.id }]);
+    expect(screen.queryByRole("button", { name: "回答 worker 的提问" })).toBeNull();
+    expect(view.container.querySelector<HTMLElement>("article.awaiting")?.dataset.activityId).toBe(
+      waiting.id,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /迁移/ }));
+    expect(props.actions.submitChoice).toHaveBeenCalledWith(choice, ["A"], undefined);
+    view.unmount();
+    const ended = setup([question, choice, asked], [{ ...waiting, status: "completed" }]);
+    expect(ended.view.container.querySelector("article.awaiting")).toBeNull();
+    expect(screen.queryByRole("button", { name: "回答 worker 的提问" })).toBeNull();
+    expect(screen.getByRole("button", { name: /迁移/ }).hasAttribute("disabled")).toBe(true);
   });
 
   it("提问没载入：按调用上记下的序号显示，点了交给 locateAttention 补拉再跳", () => {
@@ -440,9 +769,24 @@ describe("底部「等你回答」卡片 → 具体那条提问", () => {
     expect(jump.locateAttention).toHaveBeenCalledTimes(1);
   });
 
+  it("查看未载入的提问后不把焦点交回详情按钮，普通关闭仍恢复入口", () => {
+    const item = { ...waiting, questionMessageId: asked.id, questionSeq: asked.seq };
+    const { jump } = setup([question], [item]);
+    const entry = screen.getByRole("button", { name: /查看调用详情/ });
+    entry.focus();
+    fireEvent.click(entry);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(document.activeElement).toBe(entry);
+    fireEvent.click(entry);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "查看提问" }));
+    expect(jump.locateAttention).toHaveBeenCalledWith(item, undefined, { focus: true });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).not.toBe(entry);
+  });
+
   it("旧调用没有记下提问：已载入的按父消息找到，没载入时只写「看提问」，照样能点", () => {
     const first = setup([question, asked], [waiting]);
-    expect(screen.getByRole("button", { name: "跳到 worker 的提问 #6410" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "回答 worker 的提问" })).toBeTruthy();
     first.view.unmount();
     const { jump } = setup([question], [waiting]);
     const button = screen.getByRole("button", { name: "跳到 worker 的提问" });
@@ -522,8 +866,9 @@ describe("访客、成员看到别人的提问：写明在等谁", () => {
     const card = screen.getByRole("article", { name: "worker 在等 Alice 回答" });
     expect(card.querySelector(".thinking-card-state")?.textContent).toBe("等 Alice 回答");
     const chips = screen.getByRole("list", { name: "Agent 调用状态" });
-    expect(chips.textContent).toContain("等 Alice 回答");
+    expect(within(chips).getByRole("button", { name: /等 Alice 回答.*查看调用详情/ })).toBeTruthy();
     expect(chips.textContent).not.toContain("等你回答");
+    expect(within(chips).queryByRole("button", { name: "停止 @worker" })).toBeNull();
   });
 });
 

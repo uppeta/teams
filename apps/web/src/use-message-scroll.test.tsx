@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useMessageScroll } from "./use-message-scroll";
@@ -47,6 +49,40 @@ function setup() {
   return { result, list, box, scrollTo, content };
 }
 
+describe("展开和收起过程", () => {
+  it("收起时 scrollTop 不变也能恢复贴底，继续跟随新回复", () => {
+    const { result, box, scrollTo } = setup();
+    act(() => result.current.releaseBottomPin());
+    box.scrollHeight += 280;
+    act(() => resize([], {} as ResizeObserver));
+    expect(scrollTo).not.toHaveBeenCalled();
+    box.scrollHeight -= 280;
+    act(() => resize([], {} as ResizeObserver));
+    expect(result.current.nearBottomRef.current).toBe(true);
+    box.scrollHeight += 81;
+    act(() => resize([], {} as ResizeObserver));
+    expect(box.scrollTop).toBe(681);
+  });
+
+  it("展开时上翻，收起后即使距底部不足 120px 也不抢阅读位置", () => {
+    const { result, box, scrollTo } = setup();
+    act(() => result.current.releaseBottomPin());
+    box.scrollHeight += 46;
+    box.scrollTop -= 60;
+    act(() => result.current.handleMessageListScroll());
+    expect(result.current.nearBottomRef.current).toBe(false);
+    box.scrollHeight -= 46;
+    act(() => resize([], {} as ResizeObserver));
+    box.scrollHeight += 118;
+    act(() => resize([], {} as ResizeObserver));
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(box.scrollTop).toBe(540);
+    box.scrollTop = box.scrollHeight - box.clientHeight;
+    act(() => result.current.handleMessageListScroll());
+    expect(result.current.nearBottomRef.current).toBe(true);
+  });
+});
+
 describe("列表自己变矮（输入框上方的胶囊冒出来、输入框变高）", () => {
   it("贴底时照常贴底：最后一条不被压到下面", () => {
     const { list, box, scrollTo, content } = setup();
@@ -67,4 +103,58 @@ describe("列表自己变矮（输入框上方的胶囊冒出来、输入框变�
     expect(scrollTo).not.toHaveBeenCalled();
     expect(box.scrollTop).toBe(100);
   });
+});
+
+it("「回到底部」与新消息提示在输入框上方等高占位，不浮在消息操作上", () => {
+  const style = document.createElement("style");
+  style.textContent = readFileSync(path.join(import.meta.dirname, "styles/composer.css"), "utf8");
+  const composer = document.createElement("div");
+  composer.className = "composer";
+  const jump = document.createElement("button");
+  jump.className = "jump-to-bottom";
+  const pill = document.createElement("button");
+  pill.className = "jump-pill";
+  document.head.append(style);
+  document.body.append(composer);
+  try {
+    composer.append(jump);
+    const arrow = getComputedStyle(jump);
+    expect(arrow.position).not.toMatch(/absolute|fixed/);
+    expect(parseFloat(arrow.height)).toBeGreaterThan(0);
+    composer.append(pill);
+    expect(getComputedStyle(jump).display).toBe("none");
+    expect(getComputedStyle(pill).position).not.toMatch(/absolute|fixed/);
+    expect(getComputedStyle(pill).height).toBe(arrow.height);
+  } finally {
+    composer.remove();
+    style.remove();
+  }
+});
+
+it("翻到尾部附近收起「回到底部」，多出的空间不能把正在操作的消息推走", () => {
+  const { result, list, box, scrollTo, content } = setup();
+  box.scrollTop = 100;
+  act(() => result.current.handleMessageListScroll());
+  expect(result.current.showJumpToBottom).toBe(true);
+  // 键盘定位到倒数几条，距底 56px。收起 48px 的按钮行后，仍有 8px 没读到底。
+  box.scrollTop = 544;
+  act(() => result.current.handleMessageListScroll());
+  expect(result.current.showJumpToBottom).toBe(false);
+  box.clientHeight += 48;
+  const entry = (target: Element): ResizeObserverEntry => ({
+    target,
+    borderBoxSize: [],
+    contentBoxSize: [],
+    devicePixelContentBoxSize: [],
+    contentRect: target.getBoundingClientRect(),
+  });
+  act(() => resize([entry(list)], {} as ResizeObserver));
+  expect(scrollTo).not.toHaveBeenCalled();
+  expect(box.scrollTop).toBe(544);
+  expect(result.current.nearBottomRef.current).toBe(true);
+  // 正文和视口同时长高时仍按原策略跟随。
+  box.scrollHeight += 50;
+  box.clientHeight += 12;
+  act(() => resize([entry(list), entry(content)], {} as ResizeObserver));
+  expect(box.scrollTop).toBe(590);
 });

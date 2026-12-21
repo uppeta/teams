@@ -35,9 +35,7 @@ describe("发布说明摘要（桌面端更新弹窗、网页版更新弹窗、�
   });
 
   it("某个版本的 Release 页和 API 地址（带不带 v 都行）", () => {
-    expect(releasePageUrl("0.9.8")).toBe(
-      "https://github.com/uppeta/teams/releases/tag/v0.9.8",
-    );
+    expect(releasePageUrl("0.9.8")).toBe("https://github.com/uppeta/teams/releases/tag/v0.9.8");
     expect(releaseApiUrl("v0.9.8")).toBe(
       "https://api.github.com/repos/uppeta/teams/releases/tags/v0.9.8",
     );

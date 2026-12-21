@@ -1,4 +1,5 @@
 import { CodexAppServerResponder } from "./codex-app-server-client.js";
+import { resolveCodexConfig } from "./codex-models.js";
 import { defaultCommandRunner } from "./command-runner.js";
 import type { HiveMcpConnection } from "./hive-mcp-config.js";
 import {
@@ -18,7 +19,7 @@ import { AGENT_CLI_MIN_VERSIONS } from "./cli-min-versions.js";
  */
 export const CODEX_MIN_VERSION = AGENT_CLI_MIN_VERSIONS.codex;
 /** 实际连 Hive 跑通过的最新版本；更新的版本照常用，出了协议错误时提示可能是 CLI 改了协议 */
-export const CODEX_TESTED_VERSION = "0.171.0";
+export const CODEX_TESTED_VERSION = "0.179.0";
 
 export function parseCodexVersion(output: string): string | undefined {
   return /\b(\d+\.\d+\.\d+(?:-[\w.]+)?)\b/.exec(output)?.[1];
@@ -40,6 +41,7 @@ type CodexVersionProbe = () => Promise<string | undefined>;
  */
 export class CodexResponder implements AgentResponder {
   private readonly current: AgentResponder;
+  readonly refreshQuota?: NonNullable<AgentResponder["refreshQuota"]>;
   private readonly log: (message: string) => void;
   private version: Promise<string | undefined> | undefined;
 
@@ -75,6 +77,14 @@ export class CodexResponder implements AgentResponder {
         ...(options.log ? { log: options.log } : {}),
         ...(options.settingsFile ? { settingsFile: options.settingsFile } : {}),
       });
+    // 自定义网关的 Agent 不应查询同一台机器上另一个 OpenAI 账号的额度。
+    const official = () => resolveCodexConfig({ cwd: options.cwd }).providerId === "openai";
+    if (this.current.refreshQuota && official()) {
+      this.refreshQuota = async () => {
+        if (!official()) return;
+        return this.current.refreshQuota?.();
+      };
+    }
   }
 
   private readonly probeVersion: CodexVersionProbe;

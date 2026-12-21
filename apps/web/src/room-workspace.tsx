@@ -19,6 +19,7 @@ import type {
   Participant,
   RemoteSource,
   RoomSummary,
+  Todo,
   WorkspaceOverview,
 } from "@superhive/protocol";
 import { RemoteContentProvider } from "./remote-content";
@@ -32,7 +33,7 @@ import { WorkspacePanel, workspaceApi, type WorkspaceFocus } from "./workspace-p
 import { RefResolver, type RefTarget } from "./workspace-refs";
 import { reportTelemetryFeature } from "./telemetry";
 import { useMessageJump, useMessageWindow } from "./use-message-timeline";
-import { buildProgress } from "./progress";
+import { buildProgress, type ProgressPage } from "./progress";
 import { useMessageScroll } from "./use-message-scroll";
 import { useEarlierMessages } from "./use-earlier-messages";
 import {
@@ -50,9 +51,11 @@ import { Button } from "./button";
 import { Icon } from "./app-icons";
 import { Pressable } from "./pressable";
 import { getLocale, t } from "./i18n";
-import { TodoPanel } from "./todos";
+import { TodoPanel, useTodoHandoffs } from "./todos";
 import { todoApi, todoFromMessage } from "./todo-api";
 import { useMessageActions } from "./use-message-actions";
+import { splitMentions } from "./machine-message";
+import { plainPreview } from "./activity";
 import { agentTaskAttention, agentTasks, isRunningTask, nextAgentTaskIndex } from "./agent-tasks";
 import { answerAwaits, attentionLabels, awaitingAnswerLabel } from "./attention";
 import { ArtifactsPanel, useArtifactCount } from "./artifacts";
@@ -183,7 +186,15 @@ export function useRoomWorkspace({
   );
   /* 右侧栏按房间记住：当前标签页、停靠的文件预览，切回来照旧（见 room-side-state） */
   const roomSide = useRoomSide(username, sourceRoomKey);
-  const setSidePanelTab = roomSide.setTab;
+  const [progressPage, setProgressPage] = useState<ProgressPage>("summary");
+  const setTab = roomSide.setTab;
+  const setSidePanelTab = useCallback(
+    (tab: SetStateAction<SidePanelTab>) => {
+      setProgressPage("summary");
+      setTab(tab);
+    },
+    [setTab],
+  );
   const setDockedPreview = roomSide.setPreview;
   /** 有新附件或撤回时加一，产物面板和入口角标据此刷新 */
   const [artifactsEpoch, setArtifactsEpoch] = useState(0);
@@ -439,6 +450,7 @@ export function useRoomWorkspace({
   });
   pendingRef.current = pendingMessages;
   const composer = useComposer({
+    currentRoomName,
     username,
     currentRoomId,
     participants,
@@ -570,6 +582,7 @@ export function useRoomWorkspace({
     () => todoApi(base, authToken, currentRoomId, username),
     [base, authToken, currentRoomId, username],
   );
+  const [recordTodoEpoch, setRecordTodoEpoch] = useState(0);
   const recordingTodoRef = useRef(new Set<string>());
   async function recordMessageTodo(message: ChatMessage) {
     if (recordingTodoRef.current.has(message.id)) return;
@@ -578,6 +591,9 @@ export function useRoomWorkspace({
       await todosApi.add(todoFromMessage(message));
       if (currentRoomIdRef.current === message.roomId) {
         setSidePanelTab("whiteboard");
+        setRecordTodoEpoch((epoch) => epoch + 1);
+        setProgressPage("todos");
+        setMembersCollapsed(false);
         setMobilePanel("members");
       }
     } catch (reason) {
@@ -613,9 +629,32 @@ export function useRoomWorkspace({
     if (!tasks) return undefined;
     const first = tasks[0]!;
     const attention = agentTaskAttention(first, { username, isOwner });
+    const trigger =
+      messages.find((message) => message.id === first.messageId) ??
+      invocationMessages.get(first.messageId);
+    // 一条消息分派给多个人时，优先展示这个名字之后的文字。
+    const parts =
+      trigger && !trigger.deletedAt && !first.messageRecalled
+        ? splitMentions(trigger.content.slice(0, 300))
+        : [];
+    const index = parts.findIndex(
+      (part) => part.mention && part.text.slice(1).toLocaleLowerCase() === name.toLocaleLowerCase(),
+    );
+    const next = index >= 0 ? parts[index + 1] : undefined;
+    const brief =
+      next && !next.mention && next.text.trim()
+        ? next.text
+        : parts.find((part) => !part.mention && part.text.trim())?.text;
     return {
       count: tasks.length,
-      seq: taskMessageSeq(first),
+      seq: trigger?.seq,
+      preview: brief ? plainPreview(brief).trim() : undefined,
+      status:
+        first.status === "queued"
+          ? t("排队中")
+          : first.status === "cancelling"
+            ? t("停止中")
+            : t("执行中"),
       // 停下在等人：悬停提示写明是等你回答、等你放行还是等你决定（访客看别人的提问写「等 Bob 回答」）
       ...(attention
         ? {
@@ -697,6 +736,7 @@ export function useRoomWorkspace({
         nextSourceId,
       );
       scroll.restoreRoomScroll(cachedScroll);
+      setProgressPage("summary");
       setHighlightedMessageId(undefined);
       setPendingJumpId(undefined);
       setPendingNewMessages(0);
@@ -778,6 +818,8 @@ export function useRoomWorkspace({
     isLeadAgent,
     messageWindow,
     progressGroups,
+    progressPage,
+    setProgressPage,
     scroll,
     earlierMessages,
     plugins,
@@ -792,6 +834,7 @@ export function useRoomWorkspace({
     locateMessage,
     locateMessageFromMarkdown,
     todosApi,
+    recordTodoEpoch,
     recordMessageTodo,
     actions,
     agentTaskSummary,
@@ -1013,6 +1056,8 @@ export function RoomWorkspace({
     isLeadAgent,
     messageWindow,
     progressGroups,
+    progressPage,
+    setProgressPage,
     scroll,
     earlierMessages,
     plugins,
@@ -1026,6 +1071,7 @@ export function RoomWorkspace({
     locateMessage,
     locateMessageFromMarkdown,
     todosApi,
+    recordTodoEpoch,
     recordMessageTodo,
     actions,
     agentTaskSummary,
@@ -1042,6 +1088,24 @@ export function RoomWorkspace({
   );
   const openOnPeer = remoteView?.openOnPeer;
   const remoteContent = useMemo(() => (openOnPeer ? { openOnPeer } : undefined), [openOnPeer]);
+  const todoProps = {
+    todos: [...room.todos.values()],
+    members: participants,
+    recordTodoEpoch,
+    viewerId: participants.find(
+      (member) => member.username.toLocaleLowerCase() === username.toLocaleLowerCase(),
+    )?.id,
+    canManage: isOwner && !readOnly && connectionState === "online",
+    actions: todosApi,
+    onLocate: (todo: Todo) => {
+      if (todo.sourceMessageId && todo.sourceMessageSeq)
+        locateMessageFromMarkdown({
+          messageId: todo.sourceMessageId,
+          messageSeq: todo.sourceMessageSeq,
+        });
+    },
+  };
+  const handoffs = useTodoHandoffs(todoProps, room);
   const view = (
     <>
       <section
@@ -1205,6 +1269,7 @@ export function RoomWorkspace({
                 onOpenSendSettings={openSendSettings}
                 status={
                   <RunningChips
+                    messageList={scroll.shadowHost}
                     participants={participants}
                     invocations={invocations}
                     messages={messages}
@@ -1288,21 +1353,12 @@ export function RoomWorkspace({
       <SidePanel
         readOnly={readOnly}
         openProgressOverview={openProgressOverview}
-        todoCount={[...room.todos.values()].filter((todo) => !todo.completed).length}
+        todoCount={todoProps.todos.filter((todo) => !todo.completed).length}
         todoPanel={
           <TodoPanel
-            key={currentRoomId}
-            todos={[...room.todos.values()]}
-            members={participants}
-            canManage={isOwner && connectionState === "online"}
-            actions={todosApi}
-            onLocate={(todo) => {
-              if (todo.sourceMessageId && todo.sourceMessageSeq)
-                locateMessageFromMarkdown({
-                  messageId: todo.sourceMessageId,
-                  messageSeq: todo.sourceMessageSeq,
-                });
-            }}
+            key={JSON.stringify([currentRoomId, todoProps.viewerId])}
+            {...todoProps}
+            handoffs={handoffs}
           />
         }
         roomWorkspace={currentRoom?.workspace}
@@ -1340,6 +1396,8 @@ export function RoomWorkspace({
         panelWidths={panelWidths}
         previewDocked={previewDocked}
         progressGroups={progressGroups}
+        progressPage={progressPage}
+        setProgressPage={setProgressPage}
         removeWhiteboardEntry={removeWhiteboardEntry}
         resizePanel={resizePanel}
         collapsePanel={collapsePanel}

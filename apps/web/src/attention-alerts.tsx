@@ -554,8 +554,14 @@ export function useAttention({
       // 其他 Agent 的待答事项保留在内存，切回时可见，但当前不响、不发系统通知。
       if (!matchesAgent && !waiting) return;
       if (options.restore || !matchesAgent) {
+        // 断线期间同一条任务可能重试后又停下，关闭提醒要记在新一轮上。
         setToasts((current) =>
-          current.some((item) => item.invocation.id === invocation.id && item.kind === kind)
+          current.some(
+            (item) =>
+              item.invocation.id === invocation.id &&
+              item.kind === kind &&
+              item.invocation.attempts >= invocation.attempts,
+          )
             ? current
             : withToast(current, toast),
         );
@@ -812,12 +818,14 @@ const toastIcons: Record<AttentionKind, string> = {
  */
 export function AttentionToasts({
   toasts,
+  dockQuestions = false,
   roomName,
   onOpen,
   onDismiss,
   onDismissAll,
 }: {
   toasts: readonly AttentionToast[];
+  dockQuestions?: boolean;
   roomName: (roomId: string) => string;
   onOpen: (invocation: Invocation) => void;
   onDismiss: (id: string) => void;
@@ -831,8 +839,17 @@ export function AttentionToasts({
   const room = visibleToasts - shownWaiting.length;
   const shown = [...shownWaiting, ...(room > 0 ? rest.slice(-room) : [])];
   const hidden = toasts.length - shown.length;
+  // 窄屏没有常显的右栏，待答提醒也要在工作区里排版，避免盖住抽屉和输入框。
+  const docked = shown.some(
+    ({ kind }) => kind === "decide" || (dockQuestions && kind === "question"),
+  );
   return (
-    <div className="attention-toasts" role="region" aria-label={t("任务提醒")} aria-live="polite">
+    <div
+      className={docked ? "attention-toasts docked" : "attention-toasts"}
+      role="region"
+      aria-label={t("任务提醒")}
+      aria-live="polite"
+    >
       {toasts.length > 1 && (
         <div className="attention-toasts-bar">
           <span>{hidden > 0 ? t("还有 {0} 条", { 0: hidden }) : ""}</span>
@@ -841,15 +858,17 @@ export function AttentionToasts({
           </Button>
         </div>
       )}
-      {shown.map((toast) => (
-        <AttentionToastItem
-          key={toast.id}
-          toast={toast}
-          roomName={roomName}
-          onOpen={onOpen}
-          onDismiss={onDismiss}
-        />
-      ))}
+      <div className="attention-toast-list">
+        {shown.map((toast) => (
+          <AttentionToastItem
+            key={toast.id}
+            toast={toast}
+            roomName={roomName}
+            onOpen={onOpen}
+            onDismiss={onDismiss}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -874,7 +893,15 @@ function AttentionToastItem({
             {toastIcons[toast.kind]}
           </span>
           <span className="attention-toast-text">
-            <strong>{attentionTitle(toast.kind, toast.invocation)}</strong>
+            <strong>
+              {toast.kind === "decide" ? (
+                <>
+                  <bdi>{toast.invocation.agentName}</bdi> {attentionLabels.decide}
+                </>
+              ) : (
+                attentionTitle(toast.kind, toast.invocation)
+              )}
+            </strong>
             <span>{attentionBody(toast.invocation, roomName(toast.invocation.roomId))}</span>
           </span>
         </Pressable>

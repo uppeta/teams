@@ -743,7 +743,7 @@
     grid-column: 1 / -1;
   }
 
-  .agent-dialog .local-launch-form > .local-launch-name-row {
+  .agent-dialog .local-launch-form:has(> .local-launch-cwd) > .local-launch-name-row {
     grid-row: 1;
     grid-column: 1;
   }
@@ -937,11 +937,6 @@
 .connection-details[open] summary {
   background: var(--bg-hover);
   color: var(--text);
-}
-
-.connection-details summary:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .connection-details[open] dl {
@@ -1291,11 +1286,6 @@
   background: var(--bg-hover);
 }
 
-.user-menu > button:focus-visible,
-.user-menu > a:focus-visible {
-  outline-offset: -2px;
-}
-
 .user-menu > a {
   text-decoration: none;
 }
@@ -1424,7 +1414,8 @@
 
   .agent-dialog-nav > .btn,
   .agent-dialog-nav > .agent-launch-slot > .btn {
-    flex: 1;
+    /* 520px 以下操作区改为竖排，保留按钮自己的高度。 */
+    flex: 1 0 auto;
   }
 
   .room-dialog-body {
