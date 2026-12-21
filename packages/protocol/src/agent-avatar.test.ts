@@ -4,7 +4,7 @@ import {
   agentAvatarUrlSchema,
   createLocalAgentRequestSchema,
   isAgentAvatarUrl,
-  modelBadge,
+  modelBadgeIcon,
   participantJoinEventSchema,
   autoAgentAvatar,
   catalogModelVendor,
@@ -370,28 +370,28 @@ describe("agentAvatarUrlSchema", () => {
   });
 });
 
-describe("modelBadge", () => {
+describe("modelBadgeIcon", () => {
   it.each([
-    ["claude-opus-5-5[1m]", "O", "#B4532A"],
-    ["opus", "O", "#B4532A"],
-    ["opusplan", "O", "#B4532A"],
-    ["claude-sonnet-4-5-20250929", "S", "#D97757"],
-    ["us.anthropic.claude-sonnet-4-5-v1:0", "S", "#D97757"],
-    ["anthropic/claude-haiku-4-5", "H", "#C9A227"],
-    ["gemini-3-pro", "G", "#3B6FE0"],
-    ["google/gemini-2.5-flash", "G", "#3B6FE0"],
-    ["gpt-5.5", "C", "#111111"],
-    ["gpt-5.1-codex", "C", "#111111"],
-    ["o3", "C", "#111111"],
-  ])("%s → %s %s", (model, letter, color) => {
-    expect(modelBadge(model)).toMatchObject({ letter, color });
+    ["claude-opus-5-5[1m]", "anthropic"],
+    ["claude-sonnet-4-5-20250929", "anthropic"],
+    ["anthropic/claude-haiku-4-5", "anthropic"],
+    ["opus", "anthropic"],
+    ["gemini-3-pro", "gemini"],
+    ["google/gemini-2.5-flash", "gemini"],
+    ["gpt-5.5", "openai"],
+    ["gpt-5.1-codex", "openai"],
+    ["zhipu-coding-plan/glm-5.4", "zhipu"],
+    ["deepseek-chat", "deepseek"],
+    ["qwen3-coder", "qwen"],
+    ["kimi-k2", "kimi"],
+  ])("%s → %s", (model, icon) => {
+    expect(modelBadgeIcon(model)).toBe(icon);
   });
 
-  it("认不出的模型、空值没有徽章；换模型徽章跟着变", () => {
-    expect(modelBadge("glm-5.4")).toBeUndefined();
-    expect(modelBadge("claude")).toBeUndefined();
-    expect(modelBadge("")).toBeUndefined();
-    expect(modelBadge(null)).toBeUndefined();
-    expect(modelBadge("opus")?.letter).not.toBe(modelBadge("sonnet")?.letter);
+  it("认不出的模型、空值没有图标（界面改叠运行时的图标）；换模型图标跟着变", () => {
+    expect(modelBadgeIcon("llama-4-maverick")).toBeUndefined();
+    expect(modelBadgeIcon("")).toBeUndefined();
+    expect(modelBadgeIcon(null)).toBeUndefined();
+    expect(modelBadgeIcon("opus")).not.toBe(modelBadgeIcon("gemini-3-pro"));
   });
 });

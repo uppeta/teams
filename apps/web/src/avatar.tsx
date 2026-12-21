@@ -6,7 +6,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { modelBadge, type Participant } from "@superhive/protocol";
+import { modelBadgeIcon, type Participant } from "@superhive/protocol";
 import { ProviderLogo, providerLogoName } from "./provider-logos";
 
 /** Agent 的图片头像和目前用的模型：消息、成员栏、@ 菜单这些只有名字的地方按名字查（服务端按成员算好下发） */
@@ -93,8 +93,8 @@ export function AvatarGlyph({
 }
 
 /**
- * 头像右下角独立的小圆徽章：按目前的模型即时算（Opus 的 O、Sonnet 的 S…），认不出的模型改叠厂商 / 运行时的小图标。
- * 大小跟着头像走（见 agent-avatar.css），太小的头像不显示
+ * 头像右下角独立的小圆徽章：白底圆里放目前模型厂商的图标（Claude 系列是 Anthropic 的星芒、Gemini、OpenAI、智谱……），
+ * 按模型即时算；认不出模型时改叠运行时的图标。大小跟着头像走（见 agent-avatar.css），太小的头像不显示
  */
 function ModelBadgeMark({
   model,
@@ -103,23 +103,11 @@ function ModelBadgeMark({
   model: string | undefined;
   fallbackLogo: ReturnType<typeof providerLogoName>;
 }) {
-  const badge = modelBadge(model);
-  if (badge) {
-    return (
-      <span
-        className="avatar-badge"
-        data-model={badge.label}
-        style={{ "--badge-color": badge.color } as CSSProperties}
-        aria-hidden="true"
-      >
-        {badge.letter}
-      </span>
-    );
-  }
-  if (!fallbackLogo) return null;
+  const logo = providerLogoName(modelBadgeIcon(model)) ?? fallbackLogo;
+  if (!logo) return null;
   return (
-    <span className="avatar-badge avatar-badge-logo" aria-hidden="true">
-      <ProviderLogo provider={fallbackLogo} />
+    <span className="avatar-badge" data-logo={logo} aria-hidden="true">
+      <ProviderLogo provider={logo} />
     </span>
   );
 }

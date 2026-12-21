@@ -22,70 +22,60 @@ describe("AvatarGlyph with an image avatar", () => {
   });
 
   it.each([
-    ["claude-opus-5-5[1m]", "O", "#B4532A"],
-    ["claude-sonnet-4-5", "S", "#D97757"],
-    ["claude-haiku-4-5", "H", "#C9A227"],
-    ["gemini-3-pro", "G", "#3B6FE0"],
-    ["gpt-5.5", "C", "#111111"],
-    ["gpt-5.1-codex", "C", "#111111"],
-  ])("shows the round image and a separate %s badge: %s", (model, letter, color) => {
+    ["claude-opus-5-5[1m]", "anthropic"],
+    ["claude-sonnet-4-5", "anthropic"],
+    ["claude-haiku-4-5", "anthropic"],
+    ["gemini-3-pro", "gemini"],
+    ["gpt-5.5", "openai"],
+    ["gpt-5.1-codex", "openai"],
+    ["glm-5.4", "zhipu"],
+  ])("shows the round image and a separate badge with the vendor icon: %s → %s", (model, logo) => {
     const { container } = render(
-      <AvatarGlyph
-        type="agent"
-        name="Mimi"
-        provider="claude"
-        avatarUrl={CAT}
-        currentModel={model}
-      />,
+      <AvatarGlyph type="agent" name="Mimi" provider="omp" avatarUrl={CAT} currentModel={model} />,
     );
     const image = container.querySelector("img.avatar-image");
     expect(image?.getAttribute("src")).toBe(CAT);
     expect(image?.getAttribute("referrerpolicy")).toBe("no-referrer");
     const badge = container.querySelector(".avatar-badge");
-    expect(badge?.textContent).toBe(letter);
-    expect((badge as HTMLElement).style.getPropertyValue("--badge-color")).toBe(color);
+    // 徽章里是厂商图标，不是字母
+    expect(badge?.querySelector("svg.provider-logo")?.getAttribute("data-logo")).toBe(logo);
+    expect(badge?.textContent).toBe("");
     // 徽章是和图片并列的独立元素，不在图片里
     expect(badge?.parentElement).toBe(image?.parentElement);
     expect(badge).not.toBe(image);
   });
 
-  it("changes the badge when the model changes (computed live, not stored)", () => {
+  it("changes the badge icon when the model changes (computed live, not stored)", () => {
+    const logoOf = (container: HTMLElement) =>
+      container.querySelector(".avatar-badge svg")?.getAttribute("data-logo");
     const { container, rerender } = render(
-      <AvatarGlyph
-        type="agent"
-        name="Mimi"
-        provider="claude"
-        avatarUrl={CAT}
-        currentModel="opus"
-      />,
+      <AvatarGlyph type="agent" name="Mimi" provider="omp" avatarUrl={CAT} currentModel="opus" />,
     );
-    expect(container.querySelector(".avatar-badge")?.textContent).toBe("O");
+    expect(logoOf(container)).toBe("anthropic");
     rerender(
       <AvatarGlyph
         type="agent"
         name="Mimi"
-        provider="claude"
+        provider="omp"
         avatarUrl={CAT}
-        currentModel="sonnet"
+        currentModel="gemini-3-pro"
       />,
     );
-    expect(container.querySelector(".avatar-badge")?.textContent).toBe("S");
+    expect(logoOf(container)).toBe("gemini");
   });
 
-  it("overlays the runtime or vendor icon on the badge when the model is not recognised", () => {
+  it("overlays the runtime icon on the badge when the model is not recognised", () => {
     const { container } = render(
       <AvatarGlyph
         type="agent"
         name="Mimi"
-        provider="omp"
-        avatar="zhipu"
+        provider="codex"
         avatarUrl={CAT}
-        currentModel="glm-5.4"
+        currentModel="llama-4-maverick"
       />,
     );
-    const badge = container.querySelector(".avatar-badge.avatar-badge-logo");
-    expect(badge?.querySelector("svg.provider-logo")?.getAttribute("data-logo")).toBe("zhipu");
-    expect(badge?.textContent).toBe("");
+    const badge = container.querySelector(".avatar-badge");
+    expect(badge?.querySelector("svg.provider-logo")?.getAttribute("data-logo")).toBe("codex");
     // 连运行时都认不出：不画徽章，只有图片
     const bare = render(<AvatarGlyph type="agent" name="Mimi" avatarUrl={CAT} />);
     expect(bare.container.querySelector("img")).not.toBeNull();
@@ -142,7 +132,7 @@ describe("AvatarGlyph with an image avatar", () => {
     );
     const agent = container.querySelector('[data-testid="agent"]')!;
     expect(agent.querySelector("img")?.getAttribute("src")).toBe(CAT);
-    expect(agent.querySelector(".avatar-badge")?.textContent).toBe("S");
+    expect(agent.querySelector(".avatar-badge svg")?.getAttribute("data-logo")).toBe("anthropic");
     expect(container.querySelector('[data-testid="human"]')?.textContent).toBe("B");
     const other = container.querySelector('[data-testid="other"]')!;
     expect(other.querySelector("img")).toBeNull();
