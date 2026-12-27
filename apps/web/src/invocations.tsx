@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { InvocationDetails, type InvocationContext } from "./invocation-details";
+import { GitRevision, InvocationDetails, type InvocationContext } from "./invocation-details";
 import { invocationFailureHelp } from "./failure-help";
 import {
   agentConfirmedEnded,
@@ -91,7 +91,15 @@ export function canDismissInvocation(invocation: Invocation): boolean {
 }
 
 /** 支持把新消息插进正在执行的这一轮的运行时 */
-const STEERABLE_PROVIDERS = new Set(["claude", "codex", "opencode", "omp", "bee", "picli"]);
+export const STEERABLE_PROVIDERS = new Set([
+  "claude",
+  "codex",
+  "opencode",
+  "omp",
+  "agy",
+  "bee",
+  "picli",
+]);
 
 /**
  * 能「引导」：人发的、还在排队的消息，而且同一个 Agent 在这个房间正有任务在执行、
@@ -668,6 +676,7 @@ export function InvocationChips({
               </span>
               <span className="invocation-agent">@{invocation.agentName}</span>
               <span className="invocation-status">{label}</span>
+              <GitRevision invocation={invocation} />
               {/* 认得出的报错：先用几个字说是什么问题，原始报错照旧跟在后面 */}
               {help && <span className="invocation-help-tag">{help.tag}</span>}
               {invocation.status === "running" && !traced && invocation.progress && (

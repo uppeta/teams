@@ -1,17 +1,37 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   createReadStream,
+  lstatSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
   existsSync,
   readdirSync,
   readFileSync,
   realpathSync,
   statSync,
 } from "node:fs";
-import { mkdir, rename, writeFile } from "node:fs/promises";
+
 import path from "node:path";
 import {
   PLUGIN_MANIFEST_FILE,
+  PLUGIN_MARKET_MAX_TOTAL_BYTES,
+  PLUGIN_RESERVED_IDS,
+  PLUGIN_SOURCE_FILE,
+  PLUGIN_V2_MEDIA_TYPE,
   pluginGrantSchema,
+  pluginIdSchema,
+  pluginInstallRequestSchema,
+  pluginInstallSourceSchema,
+  pluginRoomsSchema,
+  type PluginGroup,
+  type PluginInstallResponse,
+  type PluginInstallSource,
+  type PluginMarketResponse,
+  type PluginOperation,
+  type RoomSummary,
   pluginManifestSchema,
   pluginMcpProviders,
   satisfiesEngine,
@@ -26,15 +46,38 @@ import { z } from "zod";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 /**
- * 插件原型（docs/research/plugin-system.md 第一阶段）：
+ * 插件注册与审批：
  * - 插件放在数据目录的 plugins/<id>/ 下，根上是 superhive-plugin.json；Server 不执行插件里的任何代码；
  * - 清单申请的权限要房主在本机批准，批准记在 plugins/.grants.json，撤销即刻生效；
  * - 网页面板经一次性前缀的地址加载，响应头带 CSP sandbox（无同源、不能联网），
  *   和宿主之间只能 postMessage，宿主按批准的权限回答。
  */
 
+function forClient<T extends Pick<LocalPlugin, "apiVersion">>(
+  request: FastifyRequest,
+  plugins: T[],
+) {
+  const v2 = request.headers.accept
+    ?.split(",")
+    .some((value) => value.trim() === PLUGIN_V2_MEDIA_TYPE);
+  return v2 ? plugins : plugins.filter((plugin) => plugin.apiVersion !== 2);
+}
+
 const GRANTS_FILE = ".grants.json";
 const grantsFileSchema = z.record(pluginGrantSchema);
+const approvalSchema = z
+  .object({
+    revision: z.string(),
+    previous: z.string().nullable(),
+    rooms: pluginRoomsSchema,
+  })
+  .strict();
+type Approval = z.infer<typeof approvalSchema>;
+type Room = Pick<RoomSummary, "id" | "name" | "createdAt">;
+// 绑定的是房主实际看到的清单，避免先看旧版、点批准时已换了资源或权限。
+function revision(manifest: PluginManifest): string {
+  return createHash("sha256").update(JSON.stringify(manifest)).digest("hex");
+}
 
 /** 面板里允许的静态文件；其它扩展名一律 404，不按内容猜类型 */
 const ASSET_TYPES: Record<string, string> = {
@@ -52,14 +95,42 @@ const ASSET_TYPES: Record<string, string> = {
 };
 
 type Loaded =
-  | { id: string; dir: string; manifest: PluginManifest; problem?: undefined }
-  | { id: string; dir: string; manifest?: undefined; problem: string };
+  | {
+      id: string;
+      dir: string;
+      builtin?: boolean;
+      source?: PluginInstallSource;
+      manifest: PluginManifest;
+      problem?: undefined;
+    }
+  | {
+      id: string;
+      dir: string;
+      builtin?: boolean;
+      source?: PluginInstallSource;
+      manifest?: undefined;
+      problem: string;
+    };
+
+export type PluginMarketService = {
+  list(options?: { refresh?: boolean }): Promise<PluginMarketResponse>;
+  install(pluginId: string): Promise<PluginInstallResponse>;
+  installFromGitHub(input: {
+    spec: string;
+    subdir?: string;
+    ref?: string;
+  }): Promise<PluginInstallResponse>;
+  installFromFolder(dir: string): Promise<PluginInstallResponse>;
+  installFromZip(archive: Buffer, filename?: string): Promise<PluginInstallResponse>;
+};
 
 /**
  * 把插件的 MCP 写进本机 Agent 运行时的全局配置（Server 里由 RuntimeConfigStore 实现）。
  * 只写 stdio：命令是绝对路径或 PATH 上的程序名，参数原样，不经过 shell。
  */
 export type PluginMcpWriter = {
+  /** 没开本机 Agent 时仍可清除之前写入的配置。 */
+  canInstall?: boolean;
   put: (
     provider: PluginMcpProvider,
     entry: string,
@@ -74,9 +145,16 @@ export class PluginError extends Error {
       | "PLUGIN_NOT_FOUND"
       | "PLUGIN_INVALID"
       | "PLUGIN_NOT_APPROVED"
+      | "PLUGIN_BUILTIN"
       | "PLUGIN_MCP_NOT_FOUND"
       | "PLUGIN_MCP_UNAVAILABLE"
-      | "PLUGIN_MCP_WRITE_FAILED",
+      | "PLUGIN_MCP_WRITE_FAILED"
+      | "PLUGIN_MARKET_DISABLED"
+      | "PLUGIN_MARKET_UNAVAILABLE"
+      | "PLUGIN_MARKET_NOT_FOUND"
+      | "PLUGIN_MARKET_INTEGRITY_FAILED"
+      | "PLUGIN_MARKET_INCOMPATIBLE"
+      | "PLUGIN_MARKET_BUSY",
     message: string,
   ) {
     super(message);
@@ -114,19 +192,28 @@ export function resolvePluginMcpCommand(
 
 export class PluginRegistry {
   readonly dir: string;
-  private readonly hostVersion: string;
+  readonly hostVersion: string;
   /** 批准记录的缓存：文件的修改时间和大小没变就不重读；房主手动删改 .grants.json 也随即生效 */
   private grantsCache: { stamp: string; value: Record<string, PluginGrant> } | undefined;
   private readonly onChange: (() => void) | undefined;
   private mcpWriter: PluginMcpWriter | undefined;
 
+  private readonly builtinDir: string | undefined;
+  readonly rooms: () => Room[];
+  private readonly checkSchema: ((manifest: PluginManifest, roomIds: string[]) => void) | undefined;
   constructor(options: {
+    builtinDir?: string;
+    rooms?: () => Room[];
+    checkSchema?: (manifest: PluginManifest, roomIds: string[]) => void;
     dir: string;
     hostVersion: string;
     /** 批准、撤销、MCP 确认后调用：Server 借此通知网页 */
     onChange?: () => void;
     mcp?: PluginMcpWriter;
   }) {
+    this.builtinDir = options.builtinDir;
+    this.rooms = options.rooms ?? (() => []);
+    this.checkSchema = options.checkSchema;
     this.dir = options.dir;
     this.hostVersion = options.hostVersion;
     this.onChange = options.onChange;
@@ -139,7 +226,28 @@ export class PluginRegistry {
   }
 
   get canWriteMcp(): boolean {
-    return Boolean(this.mcpWriter);
+    return !!this.mcpWriter && this.mcpWriter.canInstall !== false;
+  }
+
+  /** 插件目录内容变化（安装/更新/卸载）后触发，通知网页刷新 */
+  notifyChanged(): void {
+    this.onChange?.();
+  }
+
+  isBuiltin(id: string): boolean {
+    if ((PLUGIN_RESERVED_IDS as readonly string[]).includes(id)) return true;
+    return this.scan().some((item) => item.id === id && item.builtin === true);
+  }
+
+  private readSource(dir: string): PluginInstallSource | undefined {
+    try {
+      const parsed = pluginInstallSourceSchema.safeParse(
+        JSON.parse(readFileSync(path.join(dir, PLUGIN_SOURCE_FILE), "utf8")),
+      );
+      return parsed.success ? parsed.data : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   private grantsStamp(): string {
@@ -167,28 +275,43 @@ export class PluginRegistry {
     return value;
   }
 
-  private async writeGrants(): Promise<void> {
-    const value = this.grants;
-    await mkdir(this.dir, { recursive: true });
+  // 读、改、原子替换在同一轮完成，落盘成功后才更新授权缓存。
+  private writeGrants(value: Record<string, PluginGrant>): void {
+    mkdirSync(this.dir, { recursive: true });
     const file = path.join(this.dir, GRANTS_FILE);
     const temp = `${file}.${process.pid}.tmp`;
-    await writeFile(temp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
-    await rename(temp, file);
+    writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
+    renameSync(temp, file);
     this.grantsCache = { stamp: this.grantsStamp(), value };
   }
 
   /** 每次现扫目录：插件不多，装上、删掉、改清单都不用重启 */
   private scan(): Loaded[] {
-    if (!existsSync(this.dir)) return [];
     const result: Loaded[] = [];
-    for (const entry of readdirSync(this.dir, { withFileTypes: true })) {
-      if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-      const dir = path.join(this.dir, entry.name);
+    const entries: Array<{ name: string; dir: string; builtin?: boolean }> = existsSync(this.dir)
+      ? readdirSync(this.dir, { withFileTypes: true })
+          .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+          .map((entry) => ({ name: entry.name, dir: path.join(this.dir, entry.name) }))
+      : [];
+    if (this.builtinDir && !entries.some((item) => item.name === "testing")) {
+      const dir = path.join(this.builtinDir, "testing");
+      if (existsSync(path.join(dir, PLUGIN_MANIFEST_FILE)))
+        entries.push({ name: "testing", dir, builtin: true });
+    }
+    for (const entry of entries) {
+      const { dir, builtin } = entry;
+      const source = builtin ? undefined : this.readSource(dir);
       let raw: unknown;
       try {
         raw = JSON.parse(readFileSync(path.join(dir, PLUGIN_MANIFEST_FILE), "utf8"));
       } catch {
-        result.push({ id: entry.name, dir, problem: `缺少或无法解析 ${PLUGIN_MANIFEST_FILE}` });
+        result.push({
+          id: entry.name,
+          dir,
+          ...(builtin ? { builtin } : {}),
+          ...(source ? { source } : {}),
+          problem: `缺少或无法解析 ${PLUGIN_MANIFEST_FILE}`,
+        });
         continue;
       }
       const parsed = pluginManifestSchema.safeParse(raw);
@@ -197,33 +320,51 @@ export class PluginRegistry {
         result.push({
           id: entry.name,
           dir,
+          ...(builtin ? { builtin } : {}),
+          ...(source ? { source } : {}),
           problem: `清单不合法：${issue?.path.join(".") || "(根)"} ${issue?.message ?? ""}`.trim(),
         });
         continue;
       }
       if (parsed.data.id !== entry.name) {
-        result.push({ id: entry.name, dir, problem: `清单 id ${parsed.data.id} 和目录名不一致` });
+        result.push({
+          id: entry.name,
+          dir,
+          ...(builtin ? { builtin } : {}),
+          ...(source ? { source } : {}),
+          problem: `清单 id ${parsed.data.id} 和目录名不一致`,
+        });
         continue;
       }
       if (!satisfiesEngine(this.hostVersion, parsed.data.engines.superhive)) {
         result.push({
           id: entry.name,
           dir,
+          ...(builtin ? { builtin } : {}),
+          ...(source ? { source } : {}),
           problem: `要求 SuperHive ${parsed.data.engines.superhive}，当前是 ${this.hostVersion}`,
         });
         continue;
       }
-      result.push({ id: entry.name, dir, manifest: parsed.data });
+      result.push({
+        id: entry.name,
+        dir,
+        ...(builtin ? { builtin } : {}),
+        ...(source ? { source } : {}),
+        manifest: parsed.data,
+      });
     }
     return result.sort((a, b) => a.id.localeCompare(b.id));
   }
 
   private describe(item: Loaded): LocalPlugin {
-    const grant = this.grants[item.id];
+    const grant = Object.hasOwn(this.grants, item.id) ? this.grants[item.id] : undefined;
     if (!item.manifest)
       return {
         id: item.id,
         dir: item.dir,
+        ...(item.builtin ? { builtin: true } : {}),
+        ...(item.source ? { source: item.source } : {}),
         requested: [],
         mcpServers: [],
         ...(grant ? { grant } : {}),
@@ -233,7 +374,11 @@ export class PluginRegistry {
     const { manifest } = item;
     // 升级后多申请了权限：整体停用，等房主重新批准；没多申请的小版本升级照常可用
     const covered = Boolean(
-      grant && manifest.permissions.every((permission) => grant.permissions.includes(permission)),
+      grant &&
+      (manifest.apiVersion === 2
+        ? grant.revision === revision(manifest) && grant.rooms?.length
+        : !grant.rooms && (!manifest.guests || grant.guests === true)) &&
+      manifest.permissions.every((permission) => grant.permissions.includes(permission)),
     );
     const mcpServers: LocalPluginMcp[] = manifest.contributes.mcpServers.map((server) => {
       const approved = grant?.mcp?.[server.name];
@@ -252,11 +397,18 @@ export class PluginRegistry {
     return {
       id: item.id,
       name: manifest.name,
+      ...(manifest.nameEn ? { nameEn: manifest.nameEn } : {}),
+      ...(manifest.descriptionEn ? { descriptionEn: manifest.descriptionEn } : {}),
       version: manifest.version,
       description: manifest.description,
       ...(manifest.author ? { author: manifest.author } : {}),
       dir: item.dir,
+      ...(item.builtin ? { builtin: true } : {}),
+      ...(item.source ? { source: item.source } : {}),
       requested: manifest.permissions,
+      apiVersion: manifest.apiVersion,
+      revision: revision(manifest),
+      resources: manifest.contributes.resources,
       guests: manifest.guests,
       panels: manifest.contributes.panels,
       commands: manifest.contributes.commands,
@@ -276,53 +428,145 @@ export class PluginRegistry {
     return { manifest: item.manifest, dir: item.dir };
   }
 
-  /** 当前查看者能用的插件；访客只看到清单写了 guests: true 的 */
-  enabled(viewer: "owner" | "guest"): PluginSummary[] {
-    const result: PluginSummary[] = [];
+  /** 在每次调用时核对房间、成员组和当前清单。房间删除重建后即使同名也不会继承授权。 */
+  accessible(group: PluginGroup, roomId: string) {
+    const result: Array<{
+      manifest: PluginManifest;
+      operations: PluginOperation[];
+      pinned: boolean;
+    }> = [];
+    const room = this.rooms().find((item) => item.id === roomId);
     for (const item of this.scan()) {
-      if (!item.manifest || this.describe(item).state !== "enabled") continue;
-      if (viewer === "guest" && !item.manifest.guests) continue;
-      result.push({
-        id: item.id,
-        name: item.manifest.name,
-        version: item.manifest.version,
-        description: item.manifest.description,
-        // 只给批准过的（等于清单申请的，见 describe）
-        permissions: this.grants[item.id]!.permissions.filter((permission) =>
-          item.manifest.permissions.includes(permission),
-        ),
-        panels: item.manifest.contributes.panels,
-        commands: item.manifest.contributes.commands,
-      });
+      const manifest = item.manifest;
+      if (!manifest || this.describe(item).state !== "enabled") continue;
+      if ((group === "guest" || group === "guestAgent") && !manifest.guests) continue;
+      const access = this.grants[item.id]?.rooms?.find(
+        (r) => r.roomId === roomId && r.createdAt === room?.createdAt,
+      );
+      if (manifest.apiVersion === 2 && !access?.[group].includes("read")) continue;
+      result.push({ manifest, operations: access?.[group] ?? [], pinned: access?.pin ?? false });
     }
     return result;
   }
+  enabled(viewer: "owner" | "guest", roomId = ""): PluginSummary[] {
+    return this.accessible(viewer, roomId).map(({ manifest, operations, pinned }) => ({
+      id: manifest.id,
+      name: manifest.name,
+      ...(manifest.nameEn ? { nameEn: manifest.nameEn } : {}),
+      ...(manifest.descriptionEn ? { descriptionEn: manifest.descriptionEn } : {}),
+      version: manifest.version,
+      description: manifest.description,
+      permissions: manifest.permissions,
+      panels: manifest.contributes.panels,
+      commands: manifest.contributes.commands,
+      ...(manifest.apiVersion === 2
+        ? { apiVersion: 2, revision: revision(manifest), operations, pinned }
+        : {}),
+    }));
+  }
 
   /** 按清单当前申请的权限批准；返回批准后的状态 */
-  async grant(id: string, now = new Date()): Promise<LocalPlugin | undefined> {
+  async grant(id: string, now = new Date(), approval?: Approval): Promise<LocalPlugin | undefined> {
     const item = this.scan().find((candidate) => candidate.id === id);
     if (!item?.manifest) return item ? this.describe(item) : undefined;
-    const previous = this.grants[id];
-    this.grants[id] = {
+    const previous = Object.hasOwn(this.grants, id) ? this.grants[id] : undefined;
+    const manifest = item.manifest;
+    if (manifest.apiVersion === 2) {
+      if (
+        !approval ||
+        approval.revision !== revision(manifest) ||
+        approval.previous !== (previous?.grantedAt ?? null)
+      )
+        throw new PluginError("PLUGIN_INVALID", "插件或授权已更改，请刷新后重试。");
+      const rooms = this.rooms();
+      if (
+        !approval.rooms.length ||
+        (previous && previous.revision !== approval.revision && approval.rooms.length > 1) ||
+        approval.rooms.some(
+          (r) =>
+            !rooms.some((room) => room.id === r.roomId && room.createdAt === r.createdAt) ||
+            !r.owner.includes("read") ||
+            (!manifest.guests && (r.guest.length || r.guestAgent.length)) ||
+            (!manifest.permissions.includes("records:write") &&
+              [r.owner, r.agent, r.guest, r.guestAgent].some((ops) =>
+                ops.some((op) => op !== "read"),
+              )),
+        )
+      )
+        throw new PluginError("PLUGIN_INVALID", "请检查房间和成员权限。");
+      const pinned = approval.rooms.filter((r) => r.pin);
+      if (
+        pinned.length &&
+        (!manifest.contributes.panels.some((p) => p.placement === "side-tab") ||
+          this.list().some(
+            (other) =>
+              other.id !== id &&
+              other.state === "enabled" &&
+              other.grant?.rooms?.some(
+                (r) =>
+                  r.pin && pinned.some((p) => p.roomId === r.roomId && p.createdAt === r.createdAt),
+              ),
+          ))
+      )
+        throw new PluginError(
+          "PLUGIN_INVALID",
+          "每个房间只能固定一个插件面板，请先取消原来的固定。",
+        );
+      this.checkSchema?.(
+        manifest,
+        approval.rooms.map((r) => r.roomId),
+      );
+    } else if (approval) throw new PluginError("PLUGIN_INVALID", "请刷新后重新批准。");
+    const grant: PluginGrant = {
+      ...(approval ? { revision: approval.revision, rooms: approval.rooms } : {}),
+      guests: manifest.guests,
       permissions: [...item.manifest.permissions],
       version: item.manifest.version,
-      grantedAt: now.toISOString(),
+      grantedAt:
+        previous && previous.grantedAt >= now.toISOString()
+          ? new Date(Date.parse(previous.grantedAt) + 1).toISOString()
+          : now.toISOString(),
       ...(previous?.mcp ? { mcp: previous.mcp } : {}),
     };
-    await this.writeGrants();
+    this.writeGrants({ ...this.grants, [id]: grant });
     this.onChange?.();
     return this.describe(item);
   }
 
   /** 撤销：面板、命令立即失效，写进运行时的 MCP 一并删掉 */
   async revoke(id: string): Promise<boolean> {
-    const grant = this.grants[id];
+    const grant = Object.hasOwn(this.grants, id) ? this.grants[id] : undefined;
     if (!grant) return false;
     for (const approved of Object.values(grant.mcp ?? {}))
       for (const provider of approved.providers) this.removeEntry(provider, approved.entry);
-    delete this.grants[id];
-    await this.writeGrants();
+    const next = { ...this.grants };
+    delete next[id];
+    this.writeGrants(next);
     this.onChange?.();
+    return true;
+  }
+
+  /** 卸载：先撤销授权和本机 MCP 配置，再安全删除插件目录（保留数据库历史记录） */
+  async uninstall(id: string): Promise<boolean> {
+    if (!pluginIdSchema.safeParse(id).success)
+      throw new PluginError("PLUGIN_INVALID", "插件 id 不合法");
+    if ((PLUGIN_RESERVED_IDS as readonly string[]).includes(id))
+      throw new PluginError("PLUGIN_BUILTIN", "内置插件不能卸载");
+    const root = path.resolve(this.dir);
+    const target = path.resolve(root, id);
+    if (path.dirname(target) !== root) throw new PluginError("PLUGIN_INVALID", "插件路径不合法");
+    let stat;
+    try {
+      stat = lstatSync(target);
+    } catch {
+      if (this.scan().some((item) => item.id === id && item.builtin))
+        throw new PluginError("PLUGIN_BUILTIN", "内置插件不能卸载");
+      throw new PluginError("PLUGIN_NOT_FOUND", `找不到插件 ${id}`);
+    }
+    const revoked = await this.revoke(id);
+    if (stat.isSymbolicLink()) unlinkSync(target);
+    else rmSync(target, { recursive: true, force: true });
+    if (!revoked) this.onChange?.();
     return true;
   }
 
@@ -353,7 +597,7 @@ export class PluginRegistry {
     const server = item.manifest.contributes.mcpServers.find((entry) => entry.name === name);
     if (!server) throw new PluginError("PLUGIN_MCP_NOT_FOUND", name);
     const writer = this.mcpWriter;
-    if (!writer && providers.length)
+    if (!this.canWriteMcp && providers.length)
       throw new PluginError("PLUGIN_MCP_UNAVAILABLE", "这台 Server 没有管理本机运行时配置");
     const wanted = [...new Set(providers)].filter((provider) =>
       (pluginMcpProviders as readonly string[]).includes(provider),
@@ -382,9 +626,8 @@ export class PluginRegistry {
     if (wanted.length)
       mcp[name] = { providers: wanted, ...resolved, entry, grantedAt: now.toISOString() };
     else delete mcp[name];
-    this.grants[id] = { ...grant, ...(Object.keys(mcp).length ? { mcp } : {}) };
-    if (!Object.keys(mcp).length) delete this.grants[id]!.mcp;
-    await this.writeGrants();
+    const next = { ...grant, mcp };
+    this.writeGrants({ ...this.grants, [id]: next });
     this.onChange?.();
     return this.describe(item);
   }
@@ -439,24 +682,40 @@ const PLUGIN_ERROR_STATUS: Record<PluginError["code"], number> = {
   PLUGIN_MCP_NOT_FOUND: 404,
   PLUGIN_INVALID: 409,
   PLUGIN_NOT_APPROVED: 409,
+  PLUGIN_BUILTIN: 409,
   PLUGIN_MCP_UNAVAILABLE: 409,
   PLUGIN_MCP_WRITE_FAILED: 500,
+  PLUGIN_MARKET_DISABLED: 404,
+  PLUGIN_MARKET_UNAVAILABLE: 502,
+  PLUGIN_MARKET_NOT_FOUND: 404,
+  PLUGIN_MARKET_INTEGRITY_FAILED: 422,
+  PLUGIN_MARKET_INCOMPATIBLE: 409,
+  PLUGIN_MARKET_BUSY: 409,
 };
 
 const setMcpBodySchema = z.object({
   providers: z.array(z.enum(pluginMcpProviders)).max(pluginMcpProviders.length),
 });
 
-/** 本机房主管理插件：列出、批准、撤销、逐个确认 MCP */
+/** 本机房主管理插件：列出、批准、撤销、逐个确认 MCP、插件市场安装/更新、自定义导入与卸载 */
 export function registerPluginLocalRoutes(
   app: FastifyInstance,
   options: {
     registry: PluginRegistry;
+    market?: PluginMarketService;
     authorizeLocal: (request: FastifyRequest, reply: FastifyReply) => boolean;
-    audit?: (action: "grant" | "revoke" | "mcp", id: string, detail: string[]) => void;
+    /** 仅允许在 Server 所在本机执行的操作（打开目录、读取本机文件夹路径） */
+    authorizeHere?: (request: FastifyRequest, reply: FastifyReply) => boolean;
+    openDir?: (dir: string) => Promise<void>;
+    audit?: (
+      action: "grant" | "revoke" | "mcp" | "install" | "update" | "uninstall",
+      id: string,
+      detail: string[],
+    ) => void;
   },
 ): void {
-  const { registry, authorizeLocal } = options;
+  const { registry, market, authorizeLocal } = options;
+  const authorizeHere = options.authorizeHere ?? authorizeLocal;
   const fail = (reply: FastifyReply, error: unknown) => {
     if (error instanceof PluginError)
       return reply
@@ -468,17 +727,160 @@ export function registerPluginLocalRoutes(
     if (!authorizeLocal(request, reply)) return reply;
     return reply.header("Cache-Control", "no-store").send({
       dir: registry.dir,
+      canOpenDir: Boolean(options.openDir),
       mcpProviders: registry.canWriteMcp ? pluginMcpProviders : [],
-      plugins: registry.list(),
+      plugins: forClient(request, registry.list()),
+      rooms: registry.rooms().map(({ id, name, createdAt }) => ({ id, name, createdAt })),
     });
+  });
+  app.get<{ Querystring: { refresh?: string } }>(
+    "/api/local/plugins/market",
+    async (request, reply) => {
+      if (!authorizeLocal(request, reply)) return reply;
+      if (!market)
+        return reply
+          .code(404)
+          .send({ code: "PLUGIN_MARKET_DISABLED", message: "这台 Server 未启用插件市场。" });
+      const refresh = request.query.refresh === "1" || request.query.refresh === "true";
+      try {
+        const result = await market.list({ refresh });
+        return reply.header("Cache-Control", "no-store").send(result);
+      } catch (error) {
+        return fail(reply, error);
+      }
+    },
+  );
+  app.post("/api/local/plugins/install", async (request, reply) => {
+    const body = pluginInstallRequestSchema.safeParse(request.body);
+    if (!body.success) {
+      if (!authorizeLocal(request, reply)) return reply;
+      return reply.code(400).send({ code: "BAD_REQUEST", message: "安装参数不合法。" });
+    }
+    // 从本机文件夹导入只能由 Server 所在本机操作，防止远端设备探测宿主机路径
+    if (body.data.source === "folder") {
+      if (!authorizeHere(request, reply)) return reply;
+    } else if (!authorizeLocal(request, reply)) {
+      return reply;
+    }
+    if (!market)
+      return reply
+        .code(404)
+        .send({ code: "PLUGIN_MARKET_DISABLED", message: "这台 Server 未启用插件市场。" });
+    try {
+      let result: PluginInstallResponse;
+      if (body.data.source === "registry") {
+        result = await market.install(body.data.pluginId);
+      } else if (body.data.source === "github") {
+        result = await market.installFromGitHub({
+          spec: body.data.spec,
+          ...(body.data.subdir ? { subdir: body.data.subdir } : {}),
+          ...(body.data.ref ? { ref: body.data.ref } : {}),
+        });
+      } else {
+        result = await market.installFromFolder(body.data.dir);
+      }
+      const sourceDetail =
+        result.installedFrom.kind === "registry"
+          ? [result.installedFrom.repository, result.installedFrom.version]
+          : result.installedFrom.kind === "github"
+            ? [`github:${result.installedFrom.repository}`, result.installedFrom.commit.slice(0, 7)]
+            : [`local:${result.installedFrom.origin}`, result.installedFrom.label];
+      options.audit?.(result.updated ? "update" : "install", result.plugin.id, sourceDetail);
+      return result;
+    } catch (error) {
+      return fail(reply, error);
+    }
+  });
+  app.post("/api/local/plugins/import-zip", async (request, reply) => {
+    if (!authorizeLocal(request, reply)) return reply;
+    if (!market)
+      return reply
+        .code(404)
+        .send({ code: "PLUGIN_MARKET_DISABLED", message: "这台 Server 未启用插件市场。" });
+    if (typeof request.isMultipart !== "function" || !request.isMultipart()) {
+      return reply
+        .code(400)
+        .send({ code: "BAD_REQUEST", message: "请使用 multipart/form-data 上传 .zip 插件包。" });
+    }
+    const file = await request.file({
+      limits: { fileSize: PLUGIN_MARKET_MAX_TOTAL_BYTES, files: 1 },
+    });
+    if (!file) {
+      return reply.code(400).send({ code: "BAD_REQUEST", message: "缺少上传的 .zip 文件。" });
+    }
+    const chunks: Buffer[] = [];
+    let received = 0;
+    try {
+      for await (const chunk of file.file) {
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        received += buf.length;
+        if (received > PLUGIN_MARKET_MAX_TOTAL_BYTES) {
+          file.file.resume();
+          return reply.code(422).send({
+            code: "PLUGIN_MARKET_INTEGRITY_FAILED",
+            message: "ZIP 压缩包超过 5 MB 大小限制。",
+          });
+        }
+        chunks.push(buf);
+      }
+      if (file.file.truncated) {
+        return reply.code(422).send({
+          code: "PLUGIN_MARKET_INTEGRITY_FAILED",
+          message: "ZIP 压缩包超过 5 MB 大小限制。",
+        });
+      }
+    } catch {
+      return reply.code(400).send({ code: "BAD_REQUEST", message: "读取上传的 ZIP 文件失败。" });
+    }
+    try {
+      const result = await market.installFromZip(Buffer.concat(chunks), file.filename);
+      options.audit?.(result.updated ? "update" : "install", result.plugin.id, [
+        "local:zip",
+        file.filename || "plugin.zip",
+      ]);
+      return result;
+    } catch (error) {
+      return fail(reply, error);
+    }
+  });
+  app.post("/api/local/plugins/open-dir", async (request, reply) => {
+    if (!authorizeHere(request, reply)) return reply;
+    if (!options.openDir) {
+      return reply
+        .code(404)
+        .send({ code: "PLUGIN_MARKET_DISABLED", message: "不支持打开插件目录。" });
+    }
+    mkdirSync(registry.dir, { recursive: true });
+    await options.openDir(registry.dir);
+    return { opened: true, dir: registry.dir };
+  });
+  app.delete<{ Params: { id: string } }>("/api/local/plugins/:id", async (request, reply) => {
+    if (!authorizeLocal(request, reply)) return reply;
+    try {
+      await registry.uninstall(request.params.id);
+      options.audit?.("uninstall", request.params.id, []);
+      return { uninstalled: true, id: request.params.id };
+    } catch (error) {
+      return fail(reply, error);
+    }
   });
   app.post<{ Params: { id: string } }>("/api/local/plugins/:id/grant", async (request, reply) => {
     if (!authorizeLocal(request, reply)) return reply;
-    const plugin = await registry.grant(request.params.id);
+    const body = approvalSchema.optional().safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ code: "BAD_REQUEST" });
+    let plugin;
+    try {
+      plugin = await registry.grant(request.params.id, new Date(), body.data);
+    } catch (error) {
+      return fail(reply, error);
+    }
     if (!plugin) return reply.code(404).send({ code: "PLUGIN_NOT_FOUND" });
     if (plugin.state === "invalid")
       return reply.code(409).send({ code: "PLUGIN_INVALID", message: plugin.problem });
-    options.audit?.("grant", plugin.id, plugin.grant?.permissions ?? []);
+    options.audit?.("grant", plugin.id, [
+      ...(plugin.grant?.permissions ?? []),
+      ...(plugin.grant?.rooms ?? []).map((r) => JSON.stringify(r)),
+    ]);
     return { plugin };
   });
   app.delete<{ Params: { id: string } }>("/api/local/plugins/:id/grant", async (request, reply) => {
@@ -527,13 +929,21 @@ export function registerPluginRoomRoutes(
   const clock = options.now ?? Date.now;
   const frames = new Map<
     string,
-    { pluginId: string; viewer: "owner" | "guest"; expiresAt: number; ancestor?: string }
+    {
+      roomId: string;
+      pluginId: string;
+      viewer: "owner" | "guest";
+      expiresAt: number;
+      ancestor?: string;
+    }
   >();
 
   app.get<{ Params: { roomId: string } }>("/api/rooms/:roomId/plugins", async (request, reply) => {
     const viewer = options.authorizeRoom(request, reply, request.params.roomId);
     if (!viewer) return reply;
-    return reply.header("Cache-Control", "no-store").send({ plugins: registry.enabled(viewer) });
+    return reply
+      .header("Cache-Control", "no-store")
+      .send({ plugins: forClient(request, registry.enabled(viewer, request.params.roomId)) });
   });
 
   // iframe 带不了 Authorization 头：先凭登录换一个限时前缀，面板及其相对路径的资源都挂在前缀下
@@ -542,7 +952,9 @@ export function registerPluginRoomRoutes(
     async (request, reply) => {
       const viewer = options.authorizeRoom(request, reply, request.params.roomId);
       if (!viewer) return reply;
-      const visible = registry.enabled(viewer).some((plugin) => plugin.id === request.params.id);
+      const visible = registry
+        .enabled(viewer, request.params.roomId)
+        .some((plugin) => plugin.id === request.params.id);
       const entry = visible
         ? registry.panelEntry(request.params.id, request.params.panel)
         : undefined;
@@ -553,6 +965,7 @@ export function registerPluginRoomRoutes(
       const ancestor = options.frameAncestorOf(request.headers.origin);
       frames.set(token, {
         pluginId: request.params.id,
+        roomId: request.params.roomId,
         viewer,
         expiresAt: now + FRAME_TTL_MS,
         ...(ancestor ? { ancestor } : {}),
@@ -575,7 +988,9 @@ export function registerPluginRoomRoutes(
           .send("not found");
       if (!frame || frame.expiresAt <= clock()) return notFound();
       // 撤销批准、访客失去可见性后，已发出的前缀也取不到文件
-      if (!registry.enabled(frame.viewer).some((plugin) => plugin.id === frame.pluginId))
+      if (
+        !registry.enabled(frame.viewer, frame.roomId).some((plugin) => plugin.id === frame.pluginId)
+      )
         return notFound();
       const asset = registry.asset(frame.pluginId, request.params["*"]);
       if (!asset) return notFound();

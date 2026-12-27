@@ -14,7 +14,7 @@ const text = ui[lang];
 const pageId = route.id.replace(/^en(?:\/|$)/, "");
 const is404 = pageId === "404";
 const canonical = new URL(Astro.url.pathname, site).href;
-const image = new URL(withBase("social-card.png", base), site).href;
+const image = new URL(withBase(text.ogImage, base), site).href;
 const home = new URL(localePath("", lang, base), site).href;
 // 两种语言都有，x-default 指向中文（根语言）
 const xDefault = new URL(withBase(pageId ? `${pageId}/` : "", base), site).href;
@@ -76,7 +76,7 @@ const schema = {
     .map(({ tag: Tag, attrs, content }) => <Tag {...attrs} set:html={content} />)
 }
 <script is:inline>
-  // 探测常驻滚动条还是悬浮滚动条：custom.css 的细滚动条只在 classic 下生效，macOS 默认的悬浮滚动条保持原样
+  // 探测常驻滚动条还是悬浮滚动条：classic 下走 custom.css 的 ::-webkit-scrollbar 细条，overlay 下保持系统悬浮并套柔和主题色
   (() => {
     const probe = document.createElement("div");
     probe.style.cssText =
@@ -138,6 +138,7 @@ const schema = {
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content={text.ogImageAlt} />
 <meta name="twitter:image" content={image} />
+<meta name="twitter:image:alt" content={text.ogImageAlt} />
 <meta name="twitter:title" content={route.entry.data.title} />
 <meta name="twitter:description" content={route.entry.data.description} />
 {

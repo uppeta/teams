@@ -1,6 +1,6 @@
 ---
 title: "Add agents: runtimes, startup, and sessions"
-description: Add an agent from the web app, compare the built-in Bee and seventeen CLI runtimes, start 1–5 at once locally or join remotely, and choose MCP servers and room sessions.
+description: Add an agent from the web app, compare the built-in Bee and nineteen CLI runtimes, start 1–5 at once locally or join remotely, and choose MCP servers and room sessions.
 ---
 
 ## What agents are for
@@ -11,27 +11,29 @@ Haven't opened a room yet? Start with the [Quickstart](/en/start/quickstart/). P
 
 ## Choose a runtime
 
-| Agent in the web app  | Provider in commands | Prepare on the agent's computer            | Typical use                                                                  |
-| --------------------- | -------------------- | ------------------------------------------ | ---------------------------------------------------------------------------- |
-| Bee (built-in)        | `bee`                | Nothing to install; add a model API key    | Works right after installing Hive, with the model of your choice (BYOK)      |
-| pi (your own install) | `picli`              | Install pi; sign in or add a key in pi     | Uses the models, extensions, skills and packages in your `~/.pi`             |
-| Codex                 | `codex`              | Install and sign in to Codex CLI           | Code analysis, implementation, debugging                                     |
-| Claude Code           | `claude`             | Install and sign in to Claude Code CLI     | Code analysis, implementation, and tool collaboration                        |
-| GitHub Copilot        | `copilot`            | Install and sign in to Copilot CLI         | Development in the GitHub ecosystem                                          |
-| OpenCode              | `opencode`           | Install OpenCode and configure a model     | Use your own configured models and tools                                     |
-| omp                   | `omp`                | Install oh-my-pi and configure a model     | Terminal tools and models of your choice; note folder permission differences |
-| OpenClaw              | `openclaw`           | Configure a Gateway or embedded agent      | Use existing agents and tool policies                                        |
-| Gemini CLI            | `gemini`             | Install Gemini CLI and set an API key      | Gemini models, or other models through a proxy                               |
-| Antigravity           | `agy`                | Install agy and sign in with Google        | Google's next-generation terminal agent                                      |
-| Grok Build            | `grok`               | Install grok and run `grok login`          | xAI's terminal agent with Grok models                                        |
-| Qoder CLI             | `qoder`              | Install qodercli, run `qodercli login`     | Qoder, international edition (qoder.com account)                             |
-| Qoder CLI (China)     | `qodercn`            | Install qoderclicn, run `qoderclicn login` | Qoder, China edition (qoder.cn account)                                      |
-| Kimi Code             | `kimi`               | Install kimi; sign in or add your own key  | Moonshot's terminal agent; can also use other providers' models              |
-| DeepSeek Harness      | `dsh`                | Install dsh and add a model API key        | DeepSeek's terminal agent; no sign-in                                        |
-| Qwen Code             | `qwen`               | Install qwen; set up a provider in `/auth` | Alibaba's terminal agent; works with any provider's API key                  |
-| CodeBuddy             | `codebuddy`          | Install codebuddy; `/login` inside it      | Tencent's terminal agent (CodeBuddy account)                                 |
-| Kiro CLI              | `kiro`               | Install kiro-cli, run `kiro-cli login`     | AWS's terminal agent (Kiro account)                                          |
-| Echo (command join)   | `echo`               | No model CLI needed                        | Verify networking, identity, and the message path; no real tasks             |
+| Agent in the web app  | Provider in commands | Prepare on the agent's computer             | Typical use                                                                  |
+| --------------------- | -------------------- | ------------------------------------------- | ---------------------------------------------------------------------------- |
+| Bee (built-in)        | `bee`                | Nothing to install; add a model API key     | Works right after installing Hive, with the model of your choice (BYOK)      |
+| pi (your own install) | `picli`              | Install pi; sign in or add a key in pi      | Uses the models, extensions, skills and packages in your `~/.pi`             |
+| Codex                 | `codex`              | Install and sign in to Codex CLI            | Code analysis, implementation, debugging                                     |
+| Claude Code           | `claude`             | Install and sign in to Claude Code CLI      | Code analysis, implementation, and tool collaboration                        |
+| GitHub Copilot        | `copilot`            | Install and sign in to Copilot CLI          | Development in the GitHub ecosystem                                          |
+| OpenCode              | `opencode`           | Install OpenCode and configure a model      | Use your own configured models and tools                                     |
+| omp                   | `omp`                | Install oh-my-pi and configure a model      | Terminal tools and models of your choice; note folder permission differences |
+| OpenClaw              | `openclaw`           | Configure a Gateway or embedded agent       | Use existing agents and tool policies                                        |
+| Gemini CLI            | `gemini`             | Install Gemini CLI and set an API key       | Gemini models, or other models through a proxy                               |
+| Antigravity           | `agy`                | Install agy and sign in with Google         | Google's next-generation terminal agent                                      |
+| Grok Build            | `grok`               | Install grok and run `grok login`           | xAI's terminal agent with Grok models                                        |
+| Qoder CLI             | `qoder`              | Install qodercli, run `qodercli login`      | Qoder, international edition (qoder.com account)                             |
+| Qoder CLI (China)     | `qodercn`            | Install qoderclicn, run `qoderclicn login`  | Qoder, China edition (qoder.cn account)                                      |
+| Kimi Code             | `kimi`               | Install kimi; sign in or add your own key   | Moonshot's terminal agent; can also use other providers' models              |
+| DeepSeek Harness      | `dsh`                | Install dsh and add a model API key         | DeepSeek's terminal agent; no sign-in                                        |
+| Qwen Code             | `qwen`               | Install qwen; set up a provider in `/auth`  | Alibaba's terminal agent; works with any provider's API key                  |
+| CodeBuddy             | `codebuddy`          | Install codebuddy; `/login` inside it       | Tencent's terminal agent (CodeBuddy account)                                 |
+| MiniMax Code          | `mcode`              | Run `mcode login`                           | MiniMax Code CLI                                                             |
+| Hermes Agent          | `hermes`             | Run `hermes setup` and `hermes acp --check` | Use the local Hermes profile and skills                                      |
+| Kiro CLI              | `kiro`               | Install kiro-cli, run `kiro-cli login`      | AWS's terminal agent (Kiro account)                                          |
+| Echo (command join)   | `echo`               | No model CLI needed                         | Verify networking, identity, and the message path; no real tasks             |
 
 These are Hive's existing adapters. They don't mean every CLI version, model, account, or third-party plugin has been verified as compatible. The runtime must be installed on **the computer the agent actually runs on**; when joining by copied command, it doesn't need to be on the Server.
 
@@ -144,6 +146,15 @@ CodeBuddy Code (Tencent, npm package `@tencent-ai/codebuddy-code`, command `code
 - **Models**: `hive models --provider codebuddy` lists the models it supports, and the web app's model picker uses that list; the chosen model is passed with `--model`.
 - **Continue the session in a terminal**: `codebuddy --resume <session ID>`.
 
+### MiniMax Code and Hermes Agent
+
+Both use ACP and require a working directory. Choose workspace or full access. Neither CLI can guarantee read-only operation. Commands can reach outside the workspace.
+
+- **MiniMax Code** runs `mcode acp`. Sign in with `mcode login` or use a custom provider configured in MiniMax Code. For `NODE_MODULE_VERSION` errors, use the Node.js version that installed mcode. Workspace access selects Ask, which can still write temporary files. Full access selects Full access. Resume with `mcode --session <id>`.
+- **Hermes Agent** runs `hermes acp`. Configure a model with `hermes setup` and verify dependencies with `hermes acp --check`. If the check fails, follow the [ACP installation guide](https://hermesagent.com/docs/user-guide/features/acp). The Gateway manages sessions and tools. Workspace access requests edit approvals and forwards dangerous command prompts to you. Resume with `hermes --resume <id>`.
+
+Check model discovery with `hive models --provider mcode` or `hive models --provider hermes`. Use `--mcode PATH` or `--hermes PATH` on `hive join` to select a specific executable.
+
 ### Kiro CLI: sign in to a Kiro account
 
 Kiro CLI (AWS, command `kiro-cli`) connects over ACP (`kiro-cli acp --agent-engine v3`). Tested with 3.8.2; Hive needs 3.1.0 or newer.
@@ -156,7 +167,9 @@ Kiro CLI (AWS, command `kiro-cli`) connects over ACP (`kiro-cli acp --agent-engi
 - **Continue the session in a terminal**: `kiro-cli chat --resume-id <session ID>` (the terminal uses your own default agent and permission rules).
 - **Models**: `hive models --provider kiro` reads the available models with `kiro-cli chat --list-models` (not available until you sign in), and the web app's model picker uses that list.
 
-## Add an agent from the web app in three steps
+<span id="add-an-agent-from-the-web-app-in-three-steps"></span>
+
+## Add an agent from the web app in two steps
 
 Click "Add agent" below the member list. Making a selection only changes what's selected; it **doesn't advance to the next step automatically**.
 
@@ -166,10 +179,11 @@ Click "Add agent" below the member list. Making a selection only changes what's 
    - **Too old**: older than the oldest version Hive can drive. It can't be selected; click "Update" on the right.
    - **Not installed**: can't be selected, and arrow keys skip it; click "Install" on the right.
 
-   "Install" and "Update" work the same way as in "Agent runtimes": confirm the command first, then watch progress or the failure reason on the card. When done, the CLI moves into "Third-party CLIs" and gets selected. When it can't be installed or updated in one click (no runnable command, Node too old, and so on), the button reads "How to install" or "How to upgrade" and opens that CLI in Settings → "Agent runtimes". If `ANTHROPIC_API_KEY` is set in the environment Hive starts in and no Claude Code key is filled in under the runtime configuration, selecting Claude Code warns that the Claude Code Hive starts is billed to that API key, not your subscription. To use your subscription, remove it from the environment Hive starts in and restart Hive.
+   "Install" and "Update" work the same way as in "Agent runtimes": confirm the command first, then watch progress or the failure reason on the card. When done, the CLI moves into "Third-party CLIs" and gets selected. When it can't be installed or updated in one click (no runnable command, Node too old, and so on), the button reads "How to install" or "How to upgrade" and opens that CLI in Settings → "Agent runtimes".
 
-2. **Choose a local permission**: the default is "Full access". Pick Workspace or Read-only for tighter limits, then click "Next". The dialog remembers your last choice the next time you open it.
-3. **Choose how to start**. Check the name, folder, and MCP servers. You can fill in **Identity** under the name before starting locally or copying the command for another computer.
+   If Hive detects a Claude Code API key in the terminal environment, agents using those settings bill to that key. To use a subscription you’ve signed into, select **Official subscription** under **Connection profile** before starting locally.
+
+2. **Configure and start**. Set the name, connection profile (for Claude Code), model, access, working directory, room identity, and MCP servers for each agent. Select **Start locally** when ready. If this device only offers **Copy command**, set access on that same page.
 
 ![Diagram of adding an agent: manually choose a runtime and permission, then start it on the Server computer or copy a command to run on another computer. Not a real screenshot.](/media/codex4/agent-startup.svg)
 
@@ -177,33 +191,33 @@ This is an original diagram, not a product screenshot. Available buttons and ent
 
 ![The real first step of the add-agent dialog: the built-in Bee on the top row, then the "Third-party CLIs" group with one card for each runtime (your own pi comes first), showing the provider and the version detected on this computer; CodeBuddy, found but failing to run, takes a full row in that group with the path found, the reason, and "Fix it"; Qwen Code, older than the minimum version Hive needs, is in the "Too old" group with an "Update" button and can be picked once updated; OpenClaw, not installed, is in the "Not installed" group with "Install". Click "Next" after choosing.](/media/screens/onboard.png)
 
-![Step 2 of the add-agent dialog, "Set permissions": the heading asks "What may Claude Code do on this computer?", followed by Read-only, Workspace, and Full access side by side; Full access, marked "Recommended", is selected by default, with Back and Next at the bottom.](/media/screens/agent-access.png)
+![In Configure and start, the Access menu offers Read-only, Workspace and Full access.](/media/screens/agent-access.png)
 
 Screenshot of the demo environment: names, rooms, and repositories are sample data, and the image follows the docs' light/dark theme. For what each level allows and how to change it after adding the agent, see [Agent permissions](/en/guides/permissions/).
 
 ### Start on this computer: 1–5 at a time
 
-![Step 3 lets you set the name, count, working directory, and an optional identity for this room. Start on this computer is at the bottom right.](/media/screens/agent-launch.png)
+![Two Claude Code agents in one batch. The first uses the company gateway with Workspace access. The second uses an official subscription with Read-only access.](/media/screens/agent-launch.png)
 
-Screenshot of the demo environment; the working directory is a sample path. Adjust the count with "− / +"; at 2 or more, the form lists the names it will start, in order.
+Select **Back** to revisit the runtime list. Returning to the same runtime keeps your edits. Switching runtimes starts a new form.
 
 In the start form:
 
 1. Enter a name that's easy to tell apart, such as `frontend-agent`. Two agents can't use the same name at the same time.
-2. Use **Count** to select **1–5**. All agents in a batch start with the same room identity, runtime, permissions, folder, and MCP settings. The form lists their names in order.
+2. Select **Add another agent** for each extra agent, up to **5** per batch. Each new agent inherits the previous agent’s settings and gets a unique name. Select a name to edit its settings or **Undo** to restore an agent you removed. Select **Compare** to check profiles, models, and access side by side. Select **Edit** to return to the last agent you edited.
 3. For Workspace or Full access, check the "Working directory". The card shows the folder name in large text and the full path below it; it defaults to the directory Hive was started from. To pick another, click "Change…": the desktop app opens the system folder dialog; in a browser, a folder panel opens under the card with Home, Desktop, Documents and Downloads at the top (plus "This PC" on Windows for switching drives, or "Entire computer" on Mac and Linux for external drives and places like `/srv` outside your home folder). Open a folder and click "Use “name”". To type a path (absolute or `~/project`), click "Type a path".
 4. For Codex and Claude Code, expand "Local MCP servers" to choose what loads. Only enable trusted servers this task actually needs.
-5. Click "Start on this computer", wait for each agent's result, then confirm they're online in the member list.
+5. Click "Start locally", wait for each agent's result, then confirm they're online in the member list.
 
-Batch creation happens one at a time. If one fails, the rest are not created, and **agents already started are not rolled back**. Check which names are online before trying again rather than starting another batch. The count isn't a task concurrency quota, and it doesn't guarantee that the agents finish initializing at the same time.
+Hive creates the agents in order. If one fails, select the agent marked **Failed**, check the error, and retry. Hive skips agents it already created.
 
-Batch names are numbered automatically and skip names already in the room; go by the "Will start" list below the form before starting. The count control supports the arrow keys, and Home / End jump to the minimum or maximum.
+Claude Code and Codex can use a different model list in each project. If you change the working directory or switch to or from Read-only while using terminal settings, the model resets to the runtime default. Pick another model after the change if needed. Independent Claude profiles keep their own model list.
 
 Starting locally is done by the computer running Hive Server, not by the browser installing a CLI on your current device. You can manage it when you open the page directly on the Server computer via `localhost` or a local IP, and equally from another device signed in with owner credentials, with no request or approval. Guests don't gain process management rights on the Server this way.
 
 ### Copy a command: have another computer join
 
-In step 3, expand the copy-command entry and run the generated command in **the terminal of the agent's computer**. The example below only shows the flags; don't copy its server address or placeholder credential:
+In step 2, select **Copy command** and run the command on the computer that will host the agent. When local startup is available, this option appears for one agent using terminal settings. The address and credential below are examples.
 
 ```bash
 npx --yes superhive@latest join \
@@ -250,6 +264,14 @@ Reconnection reuses the member identity, preserving messages, name-derived avata
 The × on the right of the row (**Hide from list**) hides only the removed member's list entry, not its messages or whiteboard entries. You can still right-click its name in a historical message to reconnect. Rejoining with the same name makes the member visible again.
 
 Remote members, guests, and offline agents on other computers do not get these host recovery buttons. When an agent that joined by command from another computer is offline, hovering over its row tells the owner to run `npx superhive agents start NAME` on that computer to bring it back. Configuration deleted by an older version cannot be recovered from nothing: a registered local task worktree can establish local ownership and recover its repository directory. Without trusted local records, the member stays Offline rather than being assumed to be local.
+
+## Choose which rooms an agent joins
+
+When adding a local agent, choose **Selected rooms** to start with just the current room. Check any additional rooms you want. Existing agents join all unarchived rooms by default, including future rooms. To change this, open the agent’s settings and select **Save room selection**. The selection persists across restarts.
+
+You can select rooms separately for each agent in a batch. If you deselect the current room, its identity stays out of the request. An agent with no rooms selected waits until you add it to a room.
+
+When creating a room, the owner can pick local agents under **Room agents**. To remove an agent, including an external agent, uncheck it in that room’s settings and save. Finish or stop its tasks in that room first. Chat history and other rooms are unaffected. Check the agent again to allow it back. Restart a single-room CLI process if it has exited.
 
 ## Rooms, folders, and sessions are different things
 
@@ -303,19 +325,22 @@ Click the avatar to the left of the name in its settings and pick one from the p
 
 The model and reasoning effort are set per agent and apply from the next reply, with no restart and no change to the CLI's global config on this computer. Reasoning effort defaults to "Follow CLI": nothing is passed, the same as before this setting existed. The box shows the level the CLI will actually use, for example "Medium · medium (Follow CLI)", with a line underneath saying where it was read from (Claude Code, Codex, Copilot and omp are read from their own config files in their own order of precedence). When it can't be read, the box says "Follow CLI (level unknown)".
 
-| Runtime          | How it reaches the CLI                           | Levels                                                         |
-| ---------------- | ------------------------------------------------ | -------------------------------------------------------------- |
-| Claude Code      | `--effort` on every turn                         | low, medium, high, xhigh, max                                  |
-| Codex            | `effort` on every `turn/start`                   | Listed per model (`model/list`), with the default marked       |
-| Copilot          | `--reasoning-effort` on every turn               | none to max, listed per model                                  |
-| omp              | The Thinking option of the ACP session           | Listed per model (`omp models --json`); follows model switches |
-| Grok Build       | The `reasoning_effort` option of the ACP session | low to xhigh, listed per model                                 |
-| Kimi Code        | The `thinking` option of the ACP session         | off, low to max, listed per model                              |
-| DeepSeek Harness | The `reasoning_effort` option of the ACP session | off, low, high, max                                            |
-| Bee (built-in)   | The session's thinking level                     | off to max per model; models that don't reason only have off   |
-| pi (your own)    | The session's thinking level                     | Same as Bee; "Follow CLI" reads pi's `defaultThinkingLevel`    |
+| Runtime           | How it reaches the CLI                           | Levels                                                         |
+| ----------------- | ------------------------------------------------ | -------------------------------------------------------------- |
+| Claude Code       | `--effort` on every turn                         | low, medium, high, xhigh, max                                  |
+| Codex             | `effort` on every `turn/start`                   | Listed per model (`model/list`), with the default marked       |
+| Copilot           | `--reasoning-effort` on every turn               | none to max, listed per model                                  |
+| omp               | The Thinking option of the ACP session           | Listed per model (`omp models --json`); follows model switches |
+| Grok Build        | The `reasoning_effort` option of the ACP session | low to xhigh, listed per model                                 |
+| Kimi Code         | The `thinking` option of the ACP session         | off, low to max, listed per model                              |
+| DeepSeek Harness  | The `reasoning_effort` option of the ACP session | off, low, high, max                                            |
+| Antigravity (agy) | The `thought_level` option of the ACP session    | Listed per model (e.g. low to xhigh; CLI supports none to max) |
+| MiniMax Code      | The `thought_level` option of the ACP session    | default to max, listed per model                               |
+| Hermes Agent      | The `thought_level` option of the ACP session    | default to ultra, listed per model                             |
+| Bee (built-in)    | The session's thinking level                     | off to max per model; models that don't reason only have off   |
+| pi (your own)     | The session's thinking level                     | Same as Bee; "Follow CLI" reads pi's `defaultThinkingLevel`    |
 
-OpenCode, Gemini CLI, agy, Qoder CLI, Qwen Code, CodeBuddy, Kiro CLI and OpenClaw don't support it, so their settings don't show reasoning effort. When you switch models and the new one doesn't support the current level, it drops to the highest level the new model supports that isn't above the old one. If the chosen level isn't supported by the current model, the settings say so; omp runs that turn at its previous effort and the run status explains why. When retrying a failed task with "Retry with another model", you can change only the effort, or the model and the effort together, for that one retry. The effort each turn actually used appears under "Usage this turn" in the task details.
+OpenCode, Gemini CLI, Qoder CLI, Qwen Code, CodeBuddy, Kiro CLI and OpenClaw don't support it, so their settings don't show reasoning effort. When you switch models and the new one doesn't support the current level, it drops to the highest level the new model supports that isn't above the old one. If the chosen level isn't supported by the current model, the settings say so; omp runs that turn at its previous effort and the run status explains why. When retrying a failed task with "Retry with another model", you can change only the effort, or the model and the effort together, for that one retry. The effort each turn actually used appears under "Usage this turn" in the task details.
 
 ### Agents connected with hive join
 
@@ -353,7 +378,9 @@ When you open the web app on the computer running Hive Server, "Settings" gains 
 - **No version swaps mid-task**: when Hive starts Kimi Code, Grok Build, agy, CodeBuddy or Kiro CLI, it turns off their own auto-update, so updates go through "Update" here and a CLI isn't replaced halfway through a task. If you set those switches yourself in the environment, your values win. If you start Hive from a Claude Code or Codex terminal, that session's environment variables (`CLAUDECODE`, `CODEX_THREAD_ID` and so on) aren't passed to the agents Hive starts.
 - **CLI update reminder**: 15 seconds after the page opens, Hive checks once. If any CLI can be updated, a "N CLI updates" card appears in the bottom-right corner with "Update all", "Later", and "View". CLIs that can only be updated by hand are listed under "Update manually" with a command you can copy; when Hive isn't sure of the right command it shows only the reason. The card appears at most once every 24 hours. After "Later", ×, "View", or Esc, the same versions aren't offered again; it comes back only when a new version is out and 24 hours have passed. "Update all" first lists the commands for you to confirm, then starts them together. The card shows one row per CLI: queued, in progress, updated, or failed. When everything is done and agents use the updated CLIs, it offers "Restart these N agents". The "Agent runtimes" popover in the status bar also has "Update all" when two or more CLIs can be updated in one click. Only the owner on the computer running the Server sees the card, and it isn't shown when the status bar is hidden.
 - **Runtime base URLs and keys**: view and change the base URL and key in each CLI's global configuration, masked by default. This edits the CLI's own config file, so the same CLI in your terminal is affected too.
-- **Switch providers**: under "Config → Connection", each runtime can store several "base URL + key" sets, and Claude Code and Codex also have an "Official subscription" option (account sign-in). Click "Switch" and confirm. Only the CLI's own config is changed, backed up first, so the same CLI in your terminal switches too; if the CLI's current URL and key don't belong to any set, they're saved as "Previous config" before switching away. Claude Code and Copilot use the new one from the next turn; other runtimes need the agent restarted as prompted. If the official subscription isn't signed in yet, "Sign in in terminal" opens a terminal on the Server's computer for you to sign in; Hive never touches the account or password. Keys are stored encrypted in the Server's database and only shown masked. If you also manage Claude Code or Codex with cc-switch, you can import its providers in one click.
+- **Claude Code profiles**. In **Settings → Agent runtimes → Claude Code → Connection**, save a gateway or a personal API, or sign in to the official subscription. Selecting an unsigned official subscription runs `claude auth login` in the background on the Server computer to open the browser, then detects completion and continues switching automatically (with **Sign in in terminal** as a fallback; other devices prompt you to sign in on the Server computer). Set the **Hive default** for new agents. Pick a specific **Connection profile** to keep one agent on that source. Existing agents keep their terminal settings until you change them. Use the gear beside a member to change its profile. A change of source waits for the running task to finish, then starts a fresh model session with the new default model. Room messages stay in place. A conflicting project setting prevents saving the change.
+- **Gateway authentication**. Hive remembers the authentication method detected for a matching terminal URL. For an older gateway without that information, select **… → Edit → Hive authentication** and choose **API key (x-api-key)** or **Bearer**. Leave the key blank to keep it.
+- **Terminal settings**. In **Config → Connection**, confirm **Use in terminal** or **Switch** to change the CLI configuration on the Server computer. Hive backs up the file and saves any unlisted URL and key as **Previous config**. Claude Code agents using terminal settings and Copilot use the new configuration on the next turn. Restart other runtimes as prompted. For Claude Code, use **Sign in in browser** or fall back to **Sign in in terminal**; for Codex, select **Sign in in terminal** to sign in to the official subscription. Changing the Hive default leaves the terminal configuration alone. Saved keys are encrypted in the Server database and masked in the UI. You can also import Claude Code or Codex profiles from cc-switch.
 - **Models in the CLI config**: under "Config → Connection", pick the model (and, for Claude Code, the per-tier default models and the subagent model) from a dropdown. It is the same list as in Agent settings, fetched with this CLI's global configuration, cached for 10 minutes, and refreshable. You can type a model that isn't listed, and "(CLI default)" removes the setting. Codex's "Provider in use" is chosen from the `[model_providers.*]` entries in `config.toml` plus the built-in `openai`, `ollama` and `lmstudio`. After you change the base URL, key or provider, or switch providers, the list is fetched again for the new gateway. If the list can't be fetched, the reason is shown and you can still type a model.
 - **MCP and skills**: they have their own large panel. Click "MCP · Skills" (with counts) on the right of the bottom status bar to open it directly; this settings page also has an "Open MCP & skills" button. Like this page, it only appears on the computer running the server. The panel has two tabs. "Installed" is a table with one row per MCP server or skill and one column per CLI: tick a box to give it to that CLI, untick to turn it off. Where a CLI has no off switch (Claude Code's MCP servers), unticking deletes it from that CLI's config, and the last remaining copy can't be removed this way. Ticking a CLI that doesn't have it yet asks first, then copies it from a CLI that does (MCP servers with their keys, skills as the whole folder; fields the CLIs write differently, such as cwd, timeouts or tokens read from environment variables, aren't copied, and you're told to add the server in the target CLI by hand). "Add manually" lets you enter a command or URL yourself and writes it into several CLIs at once. Cells a CLI can't use are greyed out; hover to see why. Select a column header to jump to that CLI's settings. There's no separate store: everything is read from each CLI's own config files, so edits made outside Hive show up too.
 - **Discover / install MCP servers**: the panel's second tab is a small store. Cards list popular MCP servers that ship with Hive (Chrome DevTools, Playwright, Context7, GitHub, Figma Desktop, Filesystem, Git and more), each with one sentence on what it lets agents do, tags such as "Free", "Needs a key" or "Sign-in required", and how many CLIs already have it. Search or filter by category (Browser, Code & Git, Docs & search, Projects & teamwork, Cloud services, Design, Other) at the top. "Install" slides in a drawer where everything fits on one screen: it only asks for what's required (a key gets a field, one line of help and a "Where to get this key" link; otherwise it says "Nothing to fill in"), and by default installs into every CLI on this computer that supports it; click any you don't want. CLIs that can't take it or already have it are listed under "Why isn't XX listed". The command it will run later or the URL it connects to, which CLI settings change and which agents need a restart are in the collapsed "Details". When you click Install, the server works out a plan and applies that same plan (if a config file changes in between, it works it out again once by itself); nothing with the same name is overwritten and old files are backed up first. Keys are sent to the server only with this request, never reach logs, audit records or chat, and are written into each CLI's config in that CLI's format. Afterwards the drawer says which agents need a restart; "Restart them now" restarts them one by one (each waits until its current work is done, and busy ones are skipped with a note). A CLI that failed gets its own line with the reason and what to do. Right after installing, Hive tests the copy written in the CLI config and the drawer says "Works · N tools", "Needs login", "Can't connect" or "Won't start"; a problem comes with one line on the cause, what to do and "Test again". Remote servers are tested directly. Testing a local command (npx, uvx) really runs it and the first run downloads it, so the drawer has a "Try running it once after installing" box that's checked by default; uncheck it to only write the config and click "Try running it now" later. Servers with a problem are marked next to their name in the Installed table, and the status bar's "MCP · Skills" shows a count; clicking it opens the panel at that row. Working ones aren't marked. If the config changes after a test (a new key, say), the old result is no longer shown.
@@ -372,7 +399,7 @@ When you open the web app on the computer running Hive Server, "Settings" gains 
   - The `superhive` skill that ships with Hive and skills from Claude Code plugins are read-only: manage the first with `hive skill install / uninstall`, and turn plugins on or off with `/plugin` in Claude Code.
   - Changes apply to new sessions; running agents see them after a restart.
 
-![Installed agent CLIs under "Agent runtimes": one row each for Claude Code, Codex, GitHub Copilot CLI, OpenCode, Oh My Pi, OpenClaw, Gemini CLI, Antigravity CLI, Grok Build, Qoder CLI (international and CN), Kimi Code, DeepSeek Harness, Qwen Code, CodeBuddy Code, Kiro CLI, and pi, showing the current version, whether an update is available, the install path, and the source (npm, bun, or the official installer). Rows with an update have an "Update to x" button; Antigravity CLI and Kiro CLI, whose latest versions can't be looked up, have "Try updating"; OpenClaw is "Not installed" with an "Install" button; under Qwen Code an orange line says it's too old and Hive needs 0.16.0 or newer; CodeBuddy Code is marked "Installed but won't run" in red, with the reason --version failed below and a "Reinstall" button.](/media/screens/clis.png)
+![Installed agent CLIs under "Agent runtimes": one row each for Claude Code, Codex, GitHub Copilot CLI, OpenCode, Oh My Pi, OpenClaw, Gemini CLI, Antigravity CLI, Grok Build, Qoder CLI (international and CN), Kimi Code, DeepSeek Harness, Qwen Code, CodeBuddy Code, MiniMax Code, Hermes Agent, Kiro CLI, and pi, showing the current version, whether an update is available, the install path, and the source (npm, bun, the official installer, or unknown source). Rows with an update have an "Update to x" button; Antigravity CLI, Hermes Agent, and Kiro CLI, whose latest versions can't be looked up, have "Try updating"; OpenClaw is "Not installed" with an "Install" button; under Qwen Code an orange line says it's too old and Hive needs 0.16.0 or newer; CodeBuddy Code is marked "Installed but won't run" in red, with the reason --version failed below and a "Reinstall" button.](/media/screens/clis.png)
 
 Screenshot of the demo environment: names, rooms, and repositories are sample data, and the image follows the docs' light/dark theme. The user directory in paths is shown as `~`.
 

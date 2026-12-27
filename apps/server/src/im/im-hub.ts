@@ -1450,6 +1450,19 @@ export class ImHub {
     }
     // 回提问卡片或同一轮的 Agent 说明时先尝试作答，否则按卡片、简写、当前对话对象派发。
     const quotedAny = this.quotedQuestion(connection, message, files.length ? "" : text);
+    // 明确引用旧题的回答不能再按「最近的提问」猜，否则重试后会替新题作答。
+    if (quotedAny === "closed" || quotedAny === "otherRoom") {
+      this.reply(
+        connection,
+        message.chatId,
+        this.t(
+          connection,
+          quotedAny === "closed" ? "im.inbound.questionClosed" : "im.inbound.quoteOtherRoom",
+        ),
+        message.externalId,
+      );
+      return;
+    }
     // 回的是已经收回的提问（引用了它的卡片，或只回了它的选项字母）：不当回答、也不当新消息发进去，说明已收回
     const withdrawn =
       quotedAny || files.length
@@ -1751,14 +1764,28 @@ export class ImHub {
     connection: StoredConnection,
     message: ImInbound,
     text: string,
-  ): ChatMessage | undefined {
+  ): ChatMessage | "closed" | "otherRoom" | undefined {
     if (!message.replyToExternalId) return undefined;
     const id = this.deps.store.messageForExternal(connection.id, message.replyToExternalId);
     const quoted = id ? this.deps.getMessage(id) : undefined;
-    if (!quoted || quoted.roomId !== connection.roomId || quoted.deletedAt) return undefined;
-    if (quoted.kind === "question") return this.deps.isWaiting(quoted.id) ? quoted : undefined;
+    if (!quoted) return undefined;
+    // 群换绑后，旧卡或旧说明仍有平台 ID。私聊里显式指定的目标房间仍按普通消息路由。
+    if (quoted.roomId !== connection.roomId) {
+      return message.chatType === "group" &&
+        text &&
+        (quoted.kind === "question" || quoted.senderType === "agent") &&
+        !parseMentions(text).length
+        ? "otherRoom"
+        : undefined;
+    }
+    if (quoted.kind === "question") {
+      if (!quoted.deletedAt && this.deps.isWaiting(quoted.id)) return quoted;
+      // 收回的卡片由 withdrawnAnswer 给出具体原因。附件和另行指定对象的消息照常路由。
+      return !text || quoted.withdrawn || parseMentions(text).length ? undefined : "closed";
+    }
     if (
       !text ||
+      quoted.deletedAt ||
       quoted.senderType !== "agent" ||
       !quoted.parentMessageId ||
       (quoted.kind && quoted.kind !== "progress") ||
@@ -1774,9 +1801,16 @@ export class ImHub {
     if (invocation?.status !== "waiting_human" || !invocation.questionMessageId) return undefined;
     const question = this.deps.getMessage(invocation.questionMessageId);
     // 引用普通说明只续接普通问答，不把它当成权限审批。
-    return question?.kind === "question" && !question.approval && this.deps.isWaiting(question.id)
-      ? question
-      : undefined;
+    if (question?.kind !== "question" || question.approval || !this.deps.isWaiting(question.id))
+      return undefined;
+    // 重试沿用原触发消息。旧轮的说明也不能作为新题的答案入口；同毫秒用提问序号兜底。
+    if (
+      invocation.attempts > 1 &&
+      quoted.seq < question.seq &&
+      (!invocation.startedAt || quoted.createdAt <= invocation.startedAt)
+    )
+      return "closed";
+    return question;
   }
 
   /** 没有引用、也没 @ 任何人：会话里最近一条还在等回答的提问 */
@@ -1785,7 +1819,8 @@ export class ImHub {
     message: ImInbound,
     text: string,
   ): ChatMessage | undefined {
-    if (/@[\p{L}\p{N}_.-]/u.test(text)) return undefined;
+    // 有引用就只认引用目标。普通消息、无权回答或无法解析的引用也不能改答最近的提问。
+    if (message.replyToExternalId || /@[\p{L}\p{N}_.-]/u.test(text)) return undefined;
     // 网页任务的提问是按人发到私聊的（user: 目标），在私聊里作答时两种会话标识都要查
     const recent = [
       ...this.deps.store.recentOutboundMessages(connection.id, message.chatId, 20),
@@ -1824,7 +1859,10 @@ export class ImHub {
     if (message.replyToExternalId) {
       const id = this.deps.store.messageForExternal(connection.id, message.replyToExternalId);
       const quoted = id ? this.deps.getMessage(id) : undefined;
-      return quoted?.kind === "question" && quoted.withdrawn && !quoted.deletedAt
+      return quoted?.kind === "question" &&
+        quoted.roomId === connection.roomId &&
+        quoted.withdrawn &&
+        !quoted.deletedAt
         ? quoted
         : undefined;
     }

@@ -1,9 +1,9 @@
-import type { MetaResponse, Participant } from "@superhive/protocol";
+import { supportsReadOnlyAccess, type MetaResponse, type Participant } from "@superhive/protocol";
 import { agentNameFor, agentNameProblem, type SelectableAgentProvider } from "./agent-name";
 import { localized, t } from "./i18n";
 
 export type AgentAccessMode = "read-only" | "workspace" | "full";
-export type AgentSetupStep = 1 | 2 | 3;
+export type AgentSetupStep = 1 | 2;
 
 /**
  * 内置的 Bee 排第一：随 Hive 装好，填个 API key 就能用。紧跟着是用户自己装的 pi（picli）：Bee 也是基于 pi 的，
@@ -26,6 +26,8 @@ export const selectableAgentProviders = [
   "dsh",
   "qwen",
   "codebuddy",
+  "mcode",
+  "hermes",
   "kiro",
   "openclaw",
 ] as const;
@@ -47,6 +49,8 @@ export const agentProviderDescriptions: Record<SelectableAgentProvider, string> 
   dsh: t("DeepSeek Harness 命令行版（CLI），填好 API key 就能用"),
   qwen: t("阿里 Qwen Code 命令行版（CLI），配好服务商的 API key 就能用"),
   codebuddy: t("腾讯 CodeBuddy Code 命令行版（CLI），用 CodeBuddy 账号"),
+  mcode: t("MiniMax Code 命令行版（CLI），使用 MiniMax 账号或自定义模型"),
+  hermes: t("Nous Research 的 Hermes Agent，使用本机的模型和技能"),
   kiro: t("AWS Kiro 命令行版（CLI），用 Kiro 账号"),
   picli: t("你自己装的 pi，用你 ~/.pi 里的模型、key 和扩展"),
 }));
@@ -55,20 +59,24 @@ export const agentAccessOptions: Array<{
   id: AgentAccessMode;
   label: string;
   description: string;
+  summary: string;
 }> = localized(() => [
   {
     id: "read-only",
     label: t("只读"),
+    summary: t("只看代码，不改文件或运行命令。"),
     description: t("只能读代码、出方案，不能改文件、跑命令；适合只想让它看看、给建议。"),
   },
   {
     id: "workspace",
     label: t("工作区"),
+    summary: t("在工作目录内编辑文件、运行命令。"),
     description: t("可在指定目录内读写文件、运行命令；越界的操作会被拦下或先问你。"),
   },
   {
     id: "full",
     label: t("完全访问"),
+    summary: t("不设 Uppeta Teams 沙箱，使用当前系统账号的全部权限。"),
     description: t(
       "推荐。不设 Uppeta Teams 沙箱，能做你这个系统用户能做的所有事，装依赖、跑测试、推代码不会被拦。",
     ),
@@ -77,8 +85,7 @@ export const agentAccessOptions: Array<{
 
 export const agentSetupSteps: Array<{ step: AgentSetupStep; label: string }> = localized(() => [
   { step: 1, label: t("选择 Agent") },
-  { step: 2, label: t("设置权限") },
-  { step: 3, label: t("复制命令") },
+  { step: 2, label: t("复制命令") },
 ]);
 
 /** "继续"按钮一次追加的 Agent 互相对话轮数 */
@@ -106,6 +113,8 @@ export function agentProviderLabel(provider?: string): string {
   if (provider === "dsh") return "DeepSeek Harness";
   if (provider === "qwen") return "Qwen Code";
   if (provider === "codebuddy") return "CodeBuddy";
+  if (provider === "mcode") return "MiniMax Code";
+  if (provider === "hermes") return "Hermes Agent";
   if (provider === "kiro") return "Kiro CLI";
   if (provider === "picli") return "pi";
   if (provider === "echo") return "Echo";
@@ -122,6 +131,7 @@ export function agentCommandFor(
 ): string {
   const agentName = draft?.name ?? agentNameFor(ownerUsername, provider, takenNames);
   // 命令会被粘进不同平台的 shell。名字只用合法字符，身份用 UTF-8 的 base64url，避免引号、换行等被执行。
+  if (access === "read-only" && !supportsReadOnlyAccess(provider)) return "";
   if (!meta.agentCommand || agentNameProblem(agentName) || agentName !== agentName.trim())
     return "";
   let option = "";
@@ -150,11 +160,21 @@ export function agentCommandFor(
  * 访客「带入我的 Agent」的命令：服务端给的命令没有运行时；补上 --provider，再加 --background，
  * 关掉终端也在线（Windows 用户常常跑完就把终端关了，Agent 随之离线）。
  */
-export function guestAgentCommand(command: string, provider: SelectableAgentProvider): string {
+export function guestAgentCommand(
+  command: string,
+  provider: SelectableAgentProvider,
+  allowWorkspace = false,
+): string {
+  if (!supportsReadOnlyAccess(provider) && !allowWorkspace) return "";
   const withProvider = / --provider /.test(command)
     ? command
     : command.replace(" join ", ` join --provider ${provider} `);
   return withProvider
+    .concat(
+      !supportsReadOnlyAccess(provider) && !/ --access[= ]/.test(withProvider)
+        ? " --access workspace --cwd ."
+        : "",
+    )
     .concat(provider === "openclaw" ? " --openclaw-configure-mcp" : "")
     .concat(/ --background\b/.test(withProvider) ? "" : " --background");
 }

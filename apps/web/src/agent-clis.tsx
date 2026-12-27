@@ -73,6 +73,8 @@ export const TOOL_NAMES: Record<AgentCliTool, string> = {
   dsh: "DeepSeek Harness",
   qwen: "Qwen Code",
   codebuddy: "CodeBuddy Code",
+  mcode: "MiniMax Code",
+  hermes: "Hermes Agent",
   kiro: "Kiro CLI",
   picli: "pi",
 };
@@ -805,7 +807,7 @@ export function CommandSteps({
  */
 export function apiKeyBillingNote(name: string): string {
   return t(
-    "这台电脑的环境里有 {0}，Uppeta Teams 拉起的 Claude Code 会按 API key 计费，不走订阅。要走订阅，从启动 Uppeta Teams 的环境里去掉它，再重启 Uppeta Teams。",
+    "这台电脑的环境里有 {0}，沿用终端配置时会按 API key 计费，不走订阅。要用订阅，请在「使用配置」中选「官方订阅」。",
     { 0: name },
   );
 }

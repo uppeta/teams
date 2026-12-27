@@ -37,7 +37,9 @@
 在仓库根目录先 `pnpm install`，然后：
 
 ```bash
-pnpm --filter @superhive/desktop dev     # 组装 .stage/app 并启动
+pnpm run dev                             # 启动开发服务，桌面窗口加载 Vite，支持前端热更新
+pnpm run dev-web                         # 只启动网页和后端，手动打开 http://localhost:5188
+pnpm --filter @superhive/desktop dev     # 单独组装并运行桌面端，加载 Hive 托管的构建产物
 pnpm --filter @superhive/desktop test    # 单元测试（IPC 校验、终端会话、端口发现、窗口位置、标题栏）
 pnpm --filter @superhive/desktop test:smoke   # 冒烟：真的启动应用、开终端执行命令、接入一个本机 Agent；所有面板和弹窗不压窗口按钮、Esc 和关闭按钮都能关、登录页不出滚动条
 ```
@@ -199,7 +201,7 @@ Mac 上再跑一遍 `test/keychain.smoke.ts`（同样设 `SUPERHIVE_DESKTOP_APP`
   - `PATH`：把 `agent-clis` 的命令目录和自带 Node 的目录**追加到末尾**。用户自己装的 node、CLI 排在前面照样优先；没装的时候，Mac / Linux 上 `#!/usr/bin/env node` 的 CLI 也能找到 node。
 - **Windows 上跑 npm 的 `.cmd` 启动器**：CLI 和 Server 两份解析器（`windows-command.ts`）按这个顺序找 node：启动器旁边的 `node.exe`（nvm 的目录就是这样）→ 启动器在 `agent-clis` 里（SuperHive 用自带 npm 装的）就用自带的 node → `PATH` 里真正的 `node.exe`（用户自己装的 Node 优先：官方安装包把 node.exe 放在 Program Files，npm 全局命令却在 `%APPDATA%\npm`，启动器旁边没有 node.exe）→ 自带的 node → 报错。自带的 node 不见了（安装不完整）时提示重装桌面端；「请安装 Node.js 并重新打开桌面端」这句只在开发版、纯 npm 版（没有自带 Node）里出现。原生 `.exe` 照旧直接运行。
 - **一键安装 CLI**（Agent 设置里的 CLI 列表，`apps/server/src/agent-clis.ts`）：
-  - Mac / Linux：系统里有 npm 就照旧用用户自己的；没有时用自带的 npm，加 `--prefix <userData>/agent-clis` 装进 SuperHive 自己的目录，不需要管理员权限。Claude Code、OpenCode、Grok Build、Qoder CLI（国际版、国内版）、Kimi Code 仍先跑官方安装脚本，失败才退回 npm；DeepSeek Harness、Qwen Code、CodeBuddy Code 只在 npm 上；Kiro CLI 不在 npm 上，只跑官方脚本（Windows 上要手动装）。
+  - Mac / Linux：系统里有 npm 就照旧用用户自己的；没有时用自带的 npm，加 `--prefix <userData>/agent-clis` 装进 SuperHive 自己的目录，不需要管理员权限。Claude Code、OpenCode、Grok Build、Qoder CLI（国际版、国内版）、Kimi Code、MiniMax Code 仍先跑官方安装脚本，失败才退回 npm；DeepSeek Harness、Qwen Code、CodeBuddy Code 只在 npm 上；Kiro CLI 和 Hermes Agent 不在 npm 上，只跑官方脚本（Windows 上要手动装）。
   - Windows：用自带的 `node.exe` 直接跑 `npm-cli.js`，装进 `%APPDATA%\SuperHive\agent-clis`。omp（要 bun）、agy（不在 npm 上）仍要手动装。
 - **一键升级 CLI（Windows）**：和 Mac 一样锚定到 PATH 里排第一的那一处，认不准就不执行。命令交给 `cmd.exe /d /s /c` 跑，路径一律是盘符或 UNC 开头的绝对路径、加引号，含 `" % ! ^` 或换行的不拼。
   - 装在 `agent-clis` 里的：自带 npm 加 `--prefix` 再装一次；

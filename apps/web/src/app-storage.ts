@@ -24,6 +24,8 @@ export const storedNearbyCollapsedKey = "superhive.nearby-collapsed";
 export const storedRoomGroupsCollapsedKey = "superhive.room-groups-collapsed";
 /** 侧栏「别人的服务器」里折叠起来的服务器，JSON 数组（存的是 origin） */
 export const storedRemoteGroupsCollapsedKey = "superhive.remote-groups-collapsed";
+/** 侧栏里置顶的远程房间子会话，JSON 数组（存的是 `${origin}#${sessionId}`） */
+export const storedRemoteSessionPinsKey = "superhive.remote-session-pins";
 export const storedReduceMotionKey = "superhive.reduce-motion";
 export const storedAttentionDeliveryKey = "superhive.attention-delivery";
 export const storedAttentionSoundKey = "superhive.attention-sound";
@@ -47,7 +49,7 @@ export type ThreadWidth = "standard" | "wide" | "full";
 export type MessageSize = "small" | "standard" | "large";
 export type MobilePanel = "members" | "rooms";
 /** plugins 只在当前房间有可用插件面板时出现 */
-export type SidePanelTab = "members" | "whiteboard" | "plugins";
+export type SidePanelTab = "members" | "whiteboard" | "plugins" | "pinned";
 export const sidePanelTabs: SidePanelTab[] = ["members", "whiteboard"];
 export const messageNotificationModes = ["off", "mentions", "all"] as const;
 

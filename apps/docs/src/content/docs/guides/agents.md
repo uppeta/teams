@@ -1,6 +1,6 @@
 ---
 title: 接入 Agent：运行时、启动与会话
-description: 从网页手动完成 Agent 接入，了解内置的 Bee 和十七种 CLI 运行时、1–5 个批量启动、本机与远程启动、MCP 选择和房间会话。
+description: 从网页手动完成 Agent 接入，了解内置的 Bee 和十九种 CLI 运行时、1–5 个批量启动、本机与远程启动、MCP 选择和房间会话。
 ---
 
 ## Agent 有什么用
@@ -11,27 +11,29 @@ Agent 是在一台电脑上运行的协作者。Hive 把房间消息交给它，
 
 ## 选择适合的运行时
 
-| 网页中的 Agent   | 命令中的 provider | 在 Agent 所在电脑上准备                | 典型用途                                 |
-| ---------------- | ----------------- | -------------------------------------- | ---------------------------------------- |
-| Bee（内置）      | `bee`             | 不用装，填一个模型服务的 key           | 装好 Hive 就能用，自选模型（BYOK）       |
-| pi（你自己装的） | `picli`           | 安装 pi，在 pi 里登录或配好 key        | 用你 `~/.pi` 里的模型、扩展、技能和包    |
-| Codex            | `codex`           | 安装并登录 Codex CLI                   | 代码分析、实现、调试                     |
-| Claude Code      | `claude`          | 安装并登录 Claude Code CLI             | 代码分析、实现与工具协作                 |
-| GitHub Copilot   | `copilot`         | 安装并登录 Copilot CLI                 | GitHub 生态中的开发协作                  |
-| OpenCode         | `opencode`        | 安装 OpenCode，配置可用模型            | 使用自己配置的模型与工具                 |
-| omp              | `omp`             | 安装 oh-my-pi，配置可用模型            | 终端工具和自选模型；注意目录权限差异     |
-| OpenClaw         | `openclaw`        | 配置 Gateway 或 embedded Agent         | 使用已有的 Agent 和工具策略              |
-| Gemini CLI       | `gemini`          | 安装 Gemini CLI，配置 API key          | Gemini 模型，或经代理接其他模型          |
-| Antigravity      | `agy`             | 安装 agy，登录 Google 账号             | Google 新一代终端 Agent                  |
-| Grok Build       | `grok`            | 安装 grok，运行 grok login             | xAI 的终端 Agent，Grok 模型              |
-| Qoder CLI        | `qoder`           | 安装 qodercli，运行 qodercli login     | Qoder 国际版（qoder.com 账号）           |
-| Qoder CLI 国内版 | `qodercn`         | 安装 qoderclicn，运行 qoderclicn login | Qoder 国内版（qoder.cn 账号）            |
-| Kimi Code        | `kimi`            | 安装 kimi，登录或配自己的 key          | 月之暗面的终端 Agent，也能接别家模型     |
-| DeepSeek Harness | `dsh`             | 安装 dsh，填模型的 API key             | DeepSeek 的终端 Agent，不用登录          |
-| Qwen Code        | `qwen`            | 安装 qwen，在 qwen 里 /auth 配服务商   | 阿里的终端 Agent，任一服务商的 key 都行  |
-| CodeBuddy        | `codebuddy`       | 安装 codebuddy，在里面 /login          | 腾讯的终端 Agent，CodeBuddy 账号         |
-| Kiro CLI         | `kiro`            | 安装 kiro-cli，运行 kiro-cli login     | AWS 的终端 Agent，Kiro 账号              |
-| Echo（命令接入） | `echo`            | 不需要模型 CLI                         | 验证网络、身份和消息链路，不执行智能任务 |
+| 网页中的 Agent   | 命令中的 provider | 在 Agent 所在电脑上准备                     | 典型用途                                 |
+| ---------------- | ----------------- | ------------------------------------------- | ---------------------------------------- |
+| Bee（内置）      | `bee`             | 不用装，填一个模型服务的 key                | 装好 Hive 就能用，自选模型（BYOK）       |
+| pi（你自己装的） | `picli`           | 安装 pi，在 pi 里登录或配好 key             | 用你 `~/.pi` 里的模型、扩展、技能和包    |
+| Codex            | `codex`           | 安装并登录 Codex CLI                        | 代码分析、实现、调试                     |
+| Claude Code      | `claude`          | 安装并登录 Claude Code CLI                  | 代码分析、实现与工具协作                 |
+| GitHub Copilot   | `copilot`         | 安装并登录 Copilot CLI                      | GitHub 生态中的开发协作                  |
+| OpenCode         | `opencode`        | 安装 OpenCode，配置可用模型                 | 使用自己配置的模型与工具                 |
+| omp              | `omp`             | 安装 oh-my-pi，配置可用模型                 | 终端工具和自选模型；注意目录权限差异     |
+| OpenClaw         | `openclaw`        | 配置 Gateway 或 embedded Agent              | 使用已有的 Agent 和工具策略              |
+| Gemini CLI       | `gemini`          | 安装 Gemini CLI，配置 API key               | Gemini 模型，或经代理接其他模型          |
+| Antigravity      | `agy`             | 安装 agy，登录 Google 账号                  | Google 新一代终端 Agent                  |
+| Grok Build       | `grok`            | 安装 grok，运行 grok login                  | xAI 的终端 Agent，Grok 模型              |
+| Qoder CLI        | `qoder`           | 安装 qodercli，运行 qodercli login          | Qoder 国际版（qoder.com 账号）           |
+| Qoder CLI 国内版 | `qodercn`         | 安装 qoderclicn，运行 qoderclicn login      | Qoder 国内版（qoder.cn 账号）            |
+| Kimi Code        | `kimi`            | 安装 kimi，登录或配自己的 key               | 月之暗面的终端 Agent，也能接别家模型     |
+| DeepSeek Harness | `dsh`             | 安装 dsh，填模型的 API key                  | DeepSeek 的终端 Agent，不用登录          |
+| Qwen Code        | `qwen`            | 安装 qwen，在 qwen 里 /auth 配服务商        | 阿里的终端 Agent，任一服务商的 key 都行  |
+| CodeBuddy        | `codebuddy`       | 安装 codebuddy，在里面 /login               | 腾讯的终端 Agent，CodeBuddy 账号         |
+| MiniMax Code     | `mcode`           | 安装 mcode，运行 `mcode login`              | MiniMax 的终端 Agent                     |
+| Hermes Agent     | `hermes`          | 运行 `hermes setup` 和 `hermes acp --check` | 使用本机 Hermes 的模型和技能             |
+| Kiro CLI         | `kiro`            | 安装 kiro-cli，运行 kiro-cli login          | AWS 的终端 Agent，Kiro 账号              |
+| Echo（命令接入） | `echo`            | 不需要模型 CLI                              | 验证网络、身份和消息链路，不执行智能任务 |
 
 这些是 Hive 已有的适配器，不代表任意 CLI 版本、模型、账号或第三方插件都已验证兼容。运行时须安装在 **Agent 实际运行的电脑** 上；复制命令接入时不必把它安装在 Server 上。
 
@@ -144,6 +146,15 @@ CodeBuddy Code（腾讯，npm 包 `@tencent-ai/codebuddy-code`，命令 `codebud
 - **模型**：`hive models --provider codebuddy` 读出它支持的模型，网页上的模型选择用这份列表；指定的模型用 `--model` 传给它。
 - **在终端里接着会话**：`codebuddy --resume <会话 ID>`。
 
+### MiniMax Code 和 Hermes Agent
+
+两者都通过 ACP 接入，需要指定工作目录并选择工作区或完全访问。两个 CLI 都无法保证只读，终端命令可以访问工作目录以外的文件。
+
+- **MiniMax Code**：运行 `mcode login` 登录，或使用 MiniMax Code 已配置的自定义模型。Hive 启动 `mcode acp`，工作区档切到 Ask，完全访问档切到 Full access。Ask 允许直接写工作区和临时目录。遇到 `NODE_MODULE_VERSION` 报错时，让 mcode 使用安装它时的 Node.js 版本。终端续聊用 `mcode --session <会话 ID>`。
+- **Hermes Agent**：运行 `hermes setup` 配置模型，运行 `hermes acp --check` 检查依赖。缺依赖时按[官方 ACP 安装说明](https://hermesagent.com/docs/user-guide/features/acp)补齐。Hive 启动 `hermes acp`，会话和工具由 Gateway 管理。工作区档让 Hermes 在编辑前询问，危险命令的审批交给你。终端续聊用 `hermes --resume <会话 ID>`。
+
+用 `hive models --provider mcode` 或 `hive models --provider hermes` 检查模型列表。需要指定可执行文件时，在 `hive join` 里传 `--mcode PATH` 或 `--hermes PATH`。
+
 ### Kiro CLI：要先登录 Kiro 账号
 
 Kiro CLI（AWS，命令 `kiro-cli`）通过 ACP（`kiro-cli acp --agent-engine v3`）接入，实测 3.8.2，最低要 3.1.0。
@@ -156,7 +167,9 @@ Kiro CLI（AWS，命令 `kiro-cli`）通过 ACP（`kiro-cli acp --agent-engine v
 - **在终端里接着会话**：`kiro-cli chat --resume-id <会话 ID>`（终端里用的是你自己的默认 agent 和权限规则）。
 - **模型**：`hive models --provider kiro` 用 `kiro-cli chat --list-models` 读出可选模型（没登录时读不到），网页上的模型选择用这份列表。
 
-## 从网页手动完成三步接入
+<span id="从网页手动完成三步接入"></span>
+
+## 从网页手动完成两步接入
 
 在成员列表下方点「接入 Agent」。选择只改变选中项，**不会自动进入下一步**。
 
@@ -166,10 +179,11 @@ Kiro CLI（AWS，命令 `kiro-cli`）通过 ACP（`kiro-cli acp --agent-engine v
    - **版本太旧**：比 Hive 能接的最低版本还旧，不能选，右侧点「升级」。
    - **未安装**：没装的，不能选，方向键也跳过；右侧点「安装」。
 
-   「安装」「升级」和「Agent 运行时」里一样，先确认要执行的命令，进度和失败原因显示在卡片里，好了以后挪进「第三方 CLI」并直接选中。一键装不了、升级不了（没有能执行的命令、Node 版本不够等）时按钮是「去安装」「去升级」，打开「设置」→「Agent 运行时」里这个 CLI。启动 Hive 的环境里有 `ANTHROPIC_API_KEY`、运行时配置里又没填 Claude Code 的 key 时，选中 Claude Code 会提示：Hive 拉起的 Claude Code 按这个 API key 计费，不走订阅；要走订阅，从启动 Hive 的环境里去掉它，再重启 Hive。
+   「安装」「升级」和「Agent 运行时」里一样，先确认要执行的命令，进度和失败原因显示在卡片里，好了以后挪进「第三方 CLI」并直接选中。一键装不了、升级不了（没有能执行的命令、Node 版本不够等）时按钮是「去安装」「去升级」，打开「设置」→「Agent 运行时」里这个 CLI。
 
-2. **选择本机权限**：默认「完全访问」，想收紧可以改选工作区或只读，再点「下一步」。下次打开弹窗沿用上次选的档位。
-3. **确认启动方式时**，检查名称、目录和 MCP。可以在名称下方填写「身份」，然后在本机启动，或展开「或复制命令，到其他终端运行」。
+   选择 Claude Code 时，若 Hive 提示终端环境带有 API key，沿用终端配置会由该 key 计费。要用已登录的官方订阅，可在本机启动前把「使用配置」改成「官方订阅」。
+
+2. **配置并启动**。逐个核对名称、使用配置（Claude Code）、模型、权限、工作目录、房间身份和 MCP，再点「在本机启动」。如果设备上只有「复制命令」，也在这一页选权限。
 
 ![Agent 接入示意图：手动选择运行时和权限后，确认在 Server 电脑启动或复制命令到另一台电脑运行。非实际界面截图。](/media/codex4/agent-startup.svg)
 
@@ -177,33 +191,33 @@ Kiro CLI（AWS，命令 `kiro-cli`）通过 ACP（`kiro-cli acp --agent-engine v
 
 ![接入弹窗第一步的真实界面：内置的 Bee 在最上面一行，下面「第三方 CLI」一组每个运行时一张卡片（第一张是你自己装的 pi），写着提供方和本机检测到的版本；找到了命令却跑不起来的 CodeBuddy 在这一组里占满一行，写着找到的路径和失败原因，带「去修复」；比 Hive 要求的最低版本还旧的 Qwen Code 列在「版本太旧」一组，带「升级」按钮，升级后才能选；没装的 OpenClaw 在「未安装」一组，带「安装」。选好后点「下一步」。](/media/screens/onboard.png)
 
-![接入弹窗第二步「设置权限」：标题问「允许 Claude Code 在本机做什么？」，下面并排是只读、工作区、完全访问三档，默认选中写着「推荐」的完全访问，底部是上一步和下一步。](/media/screens/agent-access.png)
+![「配置并启动」页展开「权限」，可以选择只读、工作区或完全访问。](/media/screens/agent-access.png)
 
 演示环境界面截图：人名、房间和仓库都是示例数据，会跟随文档的明暗主题切换。三档各管什么、接入后怎么换档，见[Agent 权限](/guides/permissions/)。
 
 ### 在本机启动：可一次启动 1–5 个
 
-![启动 Agent 的第三步可设置名称、数量、工作目录和仅在本房间使用的身份。右下角是「在本机启动」。](/media/screens/agent-launch.png)
+![同批两个 Claude Code，第一位使用公司网关和工作区权限，第二位使用官方订阅和只读权限。](/media/screens/agent-launch.png)
 
-演示环境界面截图，工作目录是示例路径。数量用「− / +」调整，调到 2 以上时表单下方会列出「将依次启动」的名称。
+点「上一步」可返回运行时列表。选回同一个运行时会保留已填内容，换运行时则重新填写。
 
 在启动表单中：
 
 1. 输入容易区分的名称，例如 `frontend-agent`。不同 Agent 不能同时使用同一个名称。
-2. 用「数量」选择 **1–5**。批量接入的 Agent 共用这次填写的房间身份、运行时、权限、目录和 MCP 设置，表单会显示依次启动的名称。
+2. 点「＋ 添加同类 Agent」新增一位，每批最多 **5** 位。新成员沿用上一位的设置，自动编号并跳过重名。点成员名可单独修改，误删可点「撤销」。点「对比」查看每位成员的接入配置、模型和权限，点「编辑」回到刚才那位。
 3. 工作区或完全访问档检查「工作目录」。卡片上大字是文件夹名、小字是完整路径，默认是启动 Hive 的目录。要换就点「更换…」：在桌面端弹出系统自己的选文件夹窗口；在浏览器里，卡片下面展开一个选文件夹的面板，顶上有主文件夹、桌面、文档、下载（Windows 上还有「此电脑」，在那里换盘；Mac、Linux 上是「整台电脑」，去外接盘、`/srv` 这类主文件夹以外的地方），点进文件夹后点「用「xx」这个文件夹」。想直接输入路径（绝对路径或 `~/project`）点「手动输入路径」。
 4. Codex、Claude Code 可展开「本机 MCP」调整加载项。只开启本次任务需要且可信的服务。
 5. 点「在本机启动」，等待每个 Agent 的结果提示，再确认成员列表里已经上线。
 
-批量创建是逐个进行的。某个创建失败会停止后续创建，**此前已启动的不会回滚**；先核对已上线的名称，不要重复点出另一批。数量不是任务并发额度，也不保证多个 Agent 同时完成初始化。
+Hive 按顺序创建成员。若中途失败，点名单里标有「接入失败」的成员，按提示修改后重试。已创建的成员会保留，只重试剩下的成员。
 
-批量名称会自动编号并跳过房间里已有的名称，启动前以下方「将依次启动」列表为准。数量控件支持方向键调整，Home / End 可直接到最小值或最大值。
+沿用终端配置时，Claude Code 和 Codex 的模型列表可能因项目而异。换工作目录或切入、退出只读后，模型会恢复为运行时默认，需要指定模型时请重新选择。独立的 Claude 配置有自己的模型列表，换目录时保留选择。
 
 本机启动由 Hive Server 所在电脑执行，不是浏览器把 CLI 装到当前设备。直接在 Server 电脑上用 `localhost` 或本机 IP 打开页面时可管理；房主在其他设备上用房主凭据登录后同样可管理，不用申请或批准。访客不因此取得 Server 的进程管理权。
 
 ### 复制命令：让另一台电脑加入
 
-在第三步展开复制命令入口，在 **Agent 所在电脑的终端** 运行生成的命令。下例仅演示参数，不能直接照搬服务器地址或占位凭证：
+第二步选「复制命令」，在运行 Agent 的电脑上使用。支持本机启动时，单个沿用终端配置的 Agent 可以展开「或复制命令，到其他终端运行」。下例的地址和凭证仅作示意。
 
 ```bash
 npx --yes superhive@latest join \
@@ -250,6 +264,14 @@ hive join --listen 7443 --name cloud-claude --provider claude
 点行右边的 ×（从列表隐藏）只隐藏已移除成员的列表项，不删除历史消息或白板；仍可在历史消息的名字上右键选择「重新接入」。同名成员再次上线时会自动回到列表。
 
 远程成员、访客或其他电脑上的离线 Agent 不提供这些本机恢复按钮。用命令从别的电脑接进来的 Agent 离线时，房主鼠标移到这一行会提示：到它那台电脑上运行 `npx superhive agents start 名字` 就能连回来。旧版本删除的配置无法凭空恢复：有本机托管任务目录登记时，可据此确认本机身份并恢复仓库目录；缺少可信本机记录时仍显示离线，不把未知来源的成员当作本机 Agent。
+
+## 选择 Agent 加入的房间
+
+接入本机 Agent 时，在「加入房间」中选择「指定房间」，默认只勾选当前房间，也可以再选几间。已有 Agent 默认加入所有未归档房间，以后新建的也会加入。要改范围，打开 Agent 设置，选好后点「保存房间范围」。重启后仍按这个范围加入。
+
+批量接入时，每位成员都能单独选房间。取消勾选当前房间后，不会向它提交本房间的身份。所有房间都不选时，Agent 会等待加入。
+
+新建房间时，房主可以在「房间 Agent」里勾选本机 Agent。要从一间房里移出 Agent，在这间房的设置中取消勾选并保存。外部 Agent 也可以在当前房间里移出。先完成或停止该房间里它手上的任务。移出后保留聊天记录，其他房间不受影响。重新勾选即可允许加入，单房间命令行进程如果已退出，需要重新启动。
 
 ## 房间、目录与会话不是一回事
 
@@ -303,19 +325,22 @@ hive join --listen 7443 --name cloud-claude --provider claude
 
 模型和思考强度都按 Agent 单独设置，保存后从下一次回复开始生效，不用重启，也不会改动这台电脑上 CLI 的全局配置。思考强度默认是「跟随 CLI」：不传参数，和没设置时一样。选择框里直接写出 CLI 现在会用哪一档，例如「中 · medium（跟随 CLI）」，下面一行小字写这一档是从哪读的（Claude Code、Codex、Copilot、omp 按各自的配置文件和优先级读）；读不到时写「跟随 CLI（读不到档位）」。
 
-| 运行时           | 怎么传给 CLI                       | 能选的档位                                          |
-| ---------------- | ---------------------------------- | --------------------------------------------------- |
-| Claude Code      | 每轮 `--effort`                    | low、medium、high、xhigh、max                       |
-| Codex            | 每轮 `turn/start` 的 `effort`      | 按模型列出（`model/list`），并标出默认档            |
-| Copilot          | 每轮 `--reasoning-effort`          | none 到 max，按模型列出                             |
-| omp              | ACP 会话的 Thinking 选项           | 按模型列出（`omp models --json`），换模型后跟着变   |
-| Grok Build       | ACP 会话的 `reasoning_effort` 选项 | low～xhigh，按模型列出                              |
-| Kimi Code        | ACP 会话的 `thinking` 选项         | off、low～max，按模型列出                           |
-| DeepSeek Harness | ACP 会话的 `reasoning_effort` 选项 | off、low、high、max                                 |
-| Bee（内置）      | 会话的思考档位                     | off～max，按模型给，不推理的模型只有 off            |
-| pi（你自己装的） | 会话的思考档位                     | 同 Bee；「跟随 CLI」读 pi 的 `defaultThinkingLevel` |
+| 运行时             | 怎么传给 CLI                       | 能选的档位                                          |
+| ------------------ | ---------------------------------- | --------------------------------------------------- |
+| Claude Code        | 每轮 `--effort`                    | low、medium、high、xhigh、max                       |
+| Codex              | 每轮 `turn/start` 的 `effort`      | 按模型列出（`model/list`），并标出默认档            |
+| Copilot            | 每轮 `--reasoning-effort`          | none 到 max，按模型列出                             |
+| omp                | ACP 会话的 Thinking 选项           | 按模型列出（`omp models --json`），换模型后跟着变   |
+| Grok Build         | ACP 会话的 `reasoning_effort` 选项 | low～xhigh，按模型列出                              |
+| Kimi Code          | ACP 会话的 `thinking` 选项         | off、low～max，按模型列出                           |
+| DeepSeek Harness   | ACP 会话的 `reasoning_effort` 选项 | off、low、high、max                                 |
+| Antigravity（agy） | ACP 会话的 `thought_level` 选项    | 按模型列出（如 low～xhigh，CLI 支持 none～max）     |
+| MiniMax Code       | ACP 会话的 `thought_level` 选项    | default～max，按模型列出                            |
+| Hermes Agent       | ACP 会话的 `thought_level` 选项    | default～ultra，按模型列出                          |
+| Bee（内置）        | 会话的思考档位                     | off～max，按模型给，不推理的模型只有 off            |
+| pi（你自己装的）   | 会话的思考档位                     | 同 Bee；「跟随 CLI」读 pi 的 `defaultThinkingLevel` |
 
-OpenCode、Gemini CLI、agy、Qoder CLI、Qwen Code、CodeBuddy、Kiro CLI 和 OpenClaw 不支持，这几种 Agent 的设置里不显示思考强度。换模型时，原来的档位新模型不支持的，自动降到新模型支持的、不高于原档的最高一档。已选的档位当前模型不支持时，设置里会标出来；omp 这一轮按原来的强度跑，并在执行状态里写明原因。失败的任务点「换个模型重试」时，也可以只换思考强度，或者模型和强度一起换，只对这一次生效。每轮实际用的强度会显示在任务详情的「本轮用量」里。
+OpenCode、Gemini CLI、Qoder CLI、Qwen Code、CodeBuddy、Kiro CLI 和 OpenClaw 不支持，这几种 Agent 的设置里不显示思考强度。换模型时，原来的档位新模型不支持的，自动降到新模型支持的、不高于原档的最高一档。已选的档位当前模型不支持时，设置里会标出来；omp 这一轮按原来的强度跑，并在执行状态里写明原因。失败的任务点「换个模型重试」时，也可以只换思考强度，或者模型和强度一起换，只对这一次生效。每轮实际用的强度会显示在任务详情的「本轮用量」里。
 
 ### 用 hive join 接进来的 Agent
 
@@ -353,7 +378,9 @@ Codex、Claude Code 的额外 MCP 可选择加载；`hive` 始终加载。MCP �
 - **跑着不会换版本**：Hive 拉起 Kimi Code、Grok Build、agy、CodeBuddy、Kiro CLI 时关掉它们自己的自动更新，升级都走这里的「升级」，任务做到一半不会被换掉 CLI；你在环境里自己设过这些开关的，照你设的来。在 Claude Code、Codex 的终端里启动 Hive 时，那个会话的环境变量（`CLAUDECODE`、`CODEX_THREAD_ID` 等）不会带给 Hive 拉起的 Agent。
 - **CLI 更新提醒**：打开网页 15 秒后检测一次，有 CLI 能升级时，右下角弹一张「N 个 CLI 可更新」卡片，按钮是「全部更新」「稍后」「查看」。只能手动升级的列在「需要手动更新」下面，给一条可复制的命令；拿不准的不给命令，只写原因。24 小时内最多弹一次。点「稍后」、×、「查看」或按 Esc 后，同样的版本不再提醒，出了新版本、并且过了 24 小时才再弹。「全部更新」先列出要跑的命令让你确认，然后同时开始。卡片里每个 CLI 一行，分别显示排队、进行中、已升级或失败。都结束后，如果有 Agent 用了升级过的 CLI，给「重启这 N 个 Agent」按钮。底部状态栏的「Agent 运行时」弹层里，有两个以上能一键升级时也有「全部升级」。卡片只有 Server 这台电脑上的房主能看到，状态栏隐藏时也不显示。
 - **运行时接口地址与密钥**：查看、修改各 CLI 全局配置里的接口地址和密钥，默认打码；改的是 CLI 自己的配置文件，终端里的同一个 CLI 也会受影响。
-- **切换供应商**：「配置 → 接入」里每个运行时可以存多套「接口地址 + key」，Claude Code 和 Codex 另有一档「官方订阅」（账号登录），点「切换」确认后生效。只改 CLI 自己的配置，先备份再替换，终端里的同一个 CLI 也跟着切；CLI 现在的地址和 key 不属于任何一套时，切走前自动存成一套「原配置」。Claude Code、Copilot 下一轮就用新的，其它运行时按提示重启 Agent。官方订阅还没登录时点「在终端登录」，在 Server 所在电脑上开终端登录，Hive 不碰账号密码。key 加密存在 Server 的数据库里，页面上只显示打码后的值。也在用 cc-switch 管 Claude Code 或 Codex 的，可以一键导入它存的供应商。
+- **Claude Code 多配置**。在「设置 → Agent 运行时 → Claude Code → 接入」保存公司网关、个人 API，或登录官方订阅。未登录时直接选「官方订阅」会在本机后台启动 `claude auth login` 打开浏览器登录，完成后自动识别并继续切换（浏览器未打开或超时可退回「在终端登录」；在其他设备上查看时会提示去运行 Hive 的电脑登录）。新成员跟随「Hive 默认配置」，也可以在「使用配置」固定其中一套。原有成员沿用终端配置。点成员旁的齿轮可单独切换。切换来源时会等当前任务完成，再用新配置的默认模型开启新会话，房间消息保留。若项目配置冲突，先按提示处理再保存。
+- **网关鉴权**。Hive 会记住从同地址终端识别出的鉴权方式。旧网关缺少这项信息时，点「… → 编辑 → Hive 鉴权方式」，按网关要求选择「API key (x-api-key)」或「Bearer」。密钥留空即可沿用原值。
+- **终端配置**。在「配置 → 接入」中，选「用于终端」或「切换」并确认，Hive 会先备份再修改 Server 电脑上的 CLI 配置。未保存的现有地址和密钥会另存为「原配置」。沿用终端配置的 Claude Code 和 Copilot 下一轮生效，其他运行时按提示重启。Claude Code 可直接点「浏览器登录」或退回「在终端登录」使用官方订阅，Codex 可点「在终端登录」。仅更改 Hive 默认配置时，终端保持原样。密钥加密存在 Server 数据库中，界面只显示打码后的值。也可从 cc-switch 导入 Claude Code 或 Codex 供应商。
 - **CLI 配置里的模型**：「配置 → 接入」里的模型（Claude Code 还有各档默认模型和子 Agent 模型）从下拉里选，列表和 Agent 设置里的是同一份，按这个 CLI 的全局配置拉，缓存 10 分钟，可以刷新；列表里没有的可以手填，选「（CLI 默认）」就删掉这一项。Codex 的「使用的 provider」从 `config.toml` 里的 `[model_providers.*]` 和内置的 `openai`、`ollama`、`lmstudio` 里选。改了地址、key、provider，或者切换了供应商，列表按新的网关重新拉。拉不到时写明原因，照样能手填。
 - **MCP 与技能**：有自己的大面板，点底部状态栏右侧的「MCP · 技能」（显示数量）直接打开，设置这一页里也有「打开 MCP 与技能管理」按钮；和这一页一样，只有 Server 那台电脑上能看到。面板分两个页签。「已安装」是一张表，一行一个 MCP 服务器或技能，每列一个 CLI：勾上就给那个 CLI 用，取消就停用；CLI 不支持停用的（Claude Code 的 MCP）取消时从它的配置里删掉，只剩最后一份时不让删。还没有的 CLI 勾上会先确认，再从已有的那个复制过去（MCP 连同密钥，技能复制整个目录；cwd、超时、引用环境变量的令牌这类各 CLI 写法对不上的不复制，会提示到目标 CLI 里手动添加）。「手动添加」可以自己填命令或网址，一次写进多个 CLI。用不了的格子标灰，悬停看原因；点列头跳到设置里那个 CLI 的配置。没有另外的存储，每次都从各 CLI 自己的配置文件读，在 Hive 外手改的也会显示。
 - **发现 / 安装 MCP**：面板的第二个页签是一个小商店，卡片列出随 Hive 发布的常用 MCP（Chrome DevTools、Playwright、Context7、GitHub、Figma 桌面版、Filesystem、Git 等），每张卡写一句它能帮 Agent 干什么，标出「免费」「需要密钥」「要登录账号」这类标签和已经装进了几个 CLI；顶上可以搜索、按分类（浏览器、代码与 Git、文档与搜索、项目与协作、云服务、设计、其它）筛选。点「安装」从右边滑出一个抽屉，一屏装完：只问必须填的（要密钥的给输入框、一句说明和「去哪拿这个密钥」链接，不要的直接写「不用填任何东西」），默认装进所有支持它、这台电脑上又有的 CLI，可以点掉不要的；用不了或已经装过的 CLI 收在「为什么没有 XX」里。以后会运行的命令或连的网址、会改哪些 CLI 的设置、哪些 Agent 要重启，都在默认折叠的「详细信息」里。点「安装」后，Server 先算好一份计划再按同一份计划写（期间配置文件被改了会自动重算一次），同名的不覆盖，原文件先备份。密钥只随这次请求发给 Server，不进日志、审计和聊天，按各 CLI 的格式写进它的配置文件。装好后抽屉里写明「重启这些 Agent 后生效」，点「现在重启它们」逐个重启（等手上的事做完再重启，正在干活的先跳过并说明）；哪个 CLI 没装上会单独写原因和怎么办。装好后马上照 CLI 配置里写的那一份测一次能不能用，抽屉里写明「能用 · N 个工具」「需要登录」「连不上」或「起不来」，有问题时带一句原因、该怎么办和「再测一次」。远程服务直接测；本机命令（npx、uvx）测的时候会真的运行它、第一次还要下载，所以抽屉里有一个默认勾上的「装好后试运行一次」，取消就只写配置，之后可以在抽屉里点「现在试运行一次」。测出问题的 MCP 在「已安装」表里名字旁边标出来，状态栏的「MCP · 技能」带个数角标，点了直接打开面板定位到那一行；正常的什么都不标。配置在测之后被改过（比如换了密钥），旧结果就不再显示。
@@ -372,7 +399,7 @@ Codex、Claude Code 的额外 MCP 可选择加载；`hive` 始终加载。MCP �
   - Hive 自带的 `superhive` skill 和 Claude Code 插件带的 skill 只能查看：前者用 `hive skill install / uninstall` 管理，后者在 Claude Code 里用 `/plugin` 整个启停。
   - 改动对新开的会话生效，正在运行的 Agent 重启后才读到。
 
-![「Agent 运行时」里的已安装 Agent CLI：Claude Code、Codex、GitHub Copilot CLI、OpenCode、Oh My Pi、OpenClaw、Gemini CLI、Antigravity CLI、Grok Build、Qoder CLI（国际版、国内版）、Kimi Code、DeepSeek Harness、Qwen Code、CodeBuddy Code、Kiro CLI、pi 各一行，显示当前版本、是否有新版、安装路径和来源（npm、bun 或官方安装器），有新版的带「升级到 x」按钮，查不到最新版的 Antigravity CLI、Kiro CLI 带「尝试升级」；没装的 OpenClaw 写着「未安装」、带「安装」；Qwen Code 下面用橙色写着版本太旧、需要 0.16.0 或更新才能接入；CodeBuddy Code 用红字标着「装了但跑不起来」，下面写明运行 --version 失败的原因，带「重新安装」。](/media/screens/clis.png)
+![「Agent 运行时」里的已安装 Agent CLI：Claude Code、Codex、GitHub Copilot CLI、OpenCode、Oh My Pi、OpenClaw、Gemini CLI、Antigravity CLI、Grok Build、Qoder CLI（国际版、国内版）、Kimi Code、DeepSeek Harness、Qwen Code、CodeBuddy Code、MiniMax Code、Hermes Agent、Kiro CLI、pi 各一行，显示当前版本、是否有新版、安装路径和来源（npm、bun、官方安装器或来源不明），有新版的带「升级到 x」按钮，查不到最新版的 Antigravity CLI、Hermes Agent、Kiro CLI 带「尝试升级」；没装的 OpenClaw 写着「未安装」、带「安装」；Qwen Code 下面用橙色写着版本太旧、需要 0.16.0 或更新才能接入；CodeBuddy Code 用红字标着「装了但跑不起来」，下面写明运行 --version 失败的原因，带「重新安装」。](/media/screens/clis.png)
 
 演示环境界面截图：人名、房间和仓库都是示例数据，会跟随文档的明暗主题切换。路径里的用户目录显示为 `~`。
 

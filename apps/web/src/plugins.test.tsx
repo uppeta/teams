@@ -1,10 +1,17 @@
 // @vitest-environment jsdom
+import { PluginAccessEditor } from "./plugin-access";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LocalPlugin, PluginSummary } from "@superhive/protocol";
+import type {
+  LocalPlugin,
+  PluginInstallResponse,
+  PluginMarketResponse,
+  PluginSummary,
+} from "@superhive/protocol";
 import {
   PluginSidePanel,
   PluginsSettingsPanel,
+  pluginLayout,
   pluginPanelKey,
   type LocalPluginsApi,
 } from "./plugins";
@@ -65,7 +72,14 @@ describe("右侧栏插件面板", () => {
     expect(screen.getByText("读取房间成员 · 往输入框里填文字")).toBeTruthy();
 
     const post = vi.spyOn(frame.contentWindow!, "postMessage");
-    const command = { key: pluginPanelKey("dice", "main"), name: "roll", args: "2d6", nonce: 1 };
+    const command = {
+      key: pluginPanelKey("dice", "main"),
+      name: "roll",
+      args: "2d6",
+      nonce: 1,
+      roomId: props.roomId,
+      onDelivered: vi.fn(),
+    };
     // 面板还没加载完：先存着
     rerender(<PluginSidePanel {...props} command={command} />);
     expect(post).not.toHaveBeenCalledWith(expect.objectContaining({ event: "command" }), "*");
@@ -74,6 +88,9 @@ describe("右侧栏插件面板", () => {
       { superhive: 1, kind: "event", event: "command", data: { name: "roll", args: "2d6" } },
       "*",
     );
+    expect(command.onDelivered).toHaveBeenCalledOnce();
+    rerender(<PluginSidePanel {...props} command={{ ...command, roomId: "other", nonce: 2 }} />);
+    expect(command.onDelivered).toHaveBeenCalledOnce();
     // 同一个 nonce 不重复送；再输一次（新 nonce）照送
     post.mockClear();
     rerender(<PluginSidePanel {...props} command={{ ...command }} />);
@@ -130,22 +147,278 @@ function localPlugin(patch: Partial<LocalPlugin> = {}): LocalPlugin {
   };
 }
 
+function sampleMarket(patch: Partial<PluginMarketResponse> = {}): PluginMarketResponse {
+  return {
+    registryUrl:
+      "https://raw.githubusercontent.com/wangrongding/SuperHive-Plugins/main/registry.json",
+    repository: "wangrongding/SuperHive-Plugins",
+    defaultBranch: "main",
+    fetchedAt: "2026-12-25T02:00:00.000Z",
+    cached: false,
+    hostVersion: "0.9.12",
+    categories: [
+      { id: "workflow", name: "协作流程", nameEn: "Workflow" },
+      { id: "knowledge", name: "知识与资料", nameEn: "Knowledge" },
+    ],
+    plugins: [
+      {
+        id: "kanban",
+        apiVersion: 2,
+        name: "任务看板",
+        nameEn: "Task Board",
+        version: "1.0.0",
+        description: "共享任务看板",
+        descriptionEn: "Shared task board",
+        author: "SuperHive",
+        homepage: "https://github.com/wangrongding/SuperHive-Plugins/tree/main/plugins/kanban",
+        engines: { superhive: ">=0.9.10" },
+        permissions: ["members:read", "records:read", "records:write"],
+        guests: true,
+        category: "workflow",
+        tags: ["kanban", "tasks"],
+        featured: true,
+        official: true,
+        path: "plugins/kanban",
+        contributes: {
+          panels: [{ id: "board", title: "看板", titleEn: "Board", placement: "side-tab" }],
+          commands: [{ name: "task", description: "新建任务" }],
+          resources: ["tasks"],
+          mcpServers: [],
+        },
+        totalBytes: 24_394,
+        fileCount: 5,
+        status: "not-installed",
+        compatible: true,
+      },
+      {
+        id: "bookmarks",
+        apiVersion: 2,
+        name: "房间书签",
+        nameEn: "Room Bookmarks",
+        version: "1.0.0",
+        description: "收藏链接与代码片段",
+        descriptionEn: "Save links and snippets",
+        author: "SuperHive",
+        engines: { superhive: ">=0.9.10" },
+        permissions: ["composer:write", "records:read"],
+        guests: true,
+        category: "knowledge",
+        tags: ["bookmarks"],
+        featured: true,
+        official: true,
+        path: "plugins/bookmarks",
+        contributes: {
+          panels: [{ id: "list", title: "书签", titleEn: "Bookmarks", placement: "side-tab" }],
+          commands: [{ name: "save", description: "保存书签" }],
+          resources: ["items"],
+          mcpServers: [],
+        },
+        totalBytes: 22_542,
+        fileCount: 5,
+        status: "not-installed",
+        compatible: true,
+      },
+    ],
+    ...patch,
+  };
+}
+
 function settingsApi(plugins: LocalPlugin[]): LocalPluginsApi & {
   plugins: ReturnType<typeof vi.fn>;
+  pluginMarket: ReturnType<typeof vi.fn>;
+  installPlugin: ReturnType<typeof vi.fn>;
+  installPluginFromGitHub: ReturnType<typeof vi.fn>;
+  installPluginFromFolder: ReturnType<typeof vi.fn>;
+  importPluginZip: ReturnType<typeof vi.fn>;
+  openPluginsDir: ReturnType<typeof vi.fn>;
+  uninstallPlugin: ReturnType<typeof vi.fn>;
 } {
   return {
+    mode: "local",
     plugins: vi.fn(async () => ({
       dir: "/data/plugins",
+      canOpenDir: true,
       mcpProviders: ["claude", "codex"] as const,
       plugins,
     })) as never,
     grantPlugin: vi.fn(async () => plugins[0]!),
     revokePlugin: vi.fn(async () => undefined),
     setPluginMcp: vi.fn(async () => plugins[0]!),
+    pluginMarket: vi.fn(async () => sampleMarket()),
+    installPlugin: vi.fn(async (pluginId: string): Promise<PluginInstallResponse> => ({
+      plugin: localPlugin({
+        id: pluginId,
+        name: pluginId === "kanban" ? "任务看板" : pluginId,
+        version: "1.0.0",
+        state: "needs-approval",
+        source: {
+          kind: "registry",
+          registryUrl:
+            "https://raw.githubusercontent.com/wangrongding/SuperHive-Plugins/main/registry.json",
+          repository: "wangrongding/SuperHive-Plugins",
+          branch: "main",
+          pluginId,
+          path: `plugins/${pluginId}`,
+          version: "1.0.0",
+          manifestSha256: "a".repeat(64),
+          installedAt: "2026-12-25T02:00:00.000Z",
+        },
+      }),
+      installedFrom: {
+        kind: "registry",
+        registryUrl:
+          "https://raw.githubusercontent.com/wangrongding/SuperHive-Plugins/main/registry.json",
+        repository: "wangrongding/SuperHive-Plugins",
+        branch: "main",
+        pluginId,
+        path: `plugins/${pluginId}`,
+        version: "1.0.0",
+        manifestSha256: "a".repeat(64),
+        installedAt: "2026-12-25T02:00:00.000Z",
+      },
+      updated: false,
+    })),
+    installPluginFromGitHub: vi.fn(async (spec: string): Promise<PluginInstallResponse> => ({
+      plugin: localPlugin({
+        id: "custom-notes",
+        name: "自定义便签",
+        version: "1.0.0",
+        state: "needs-approval",
+        source: {
+          kind: "github",
+          repository: spec,
+          ref: "HEAD",
+          commit: "a".repeat(40),
+          subdir: "",
+          pluginId: "custom-notes",
+          version: "1.0.0",
+          manifestSha256: "a".repeat(64),
+          installedAt: "2026-12-25T02:00:00.000Z",
+        },
+      }),
+      installedFrom: {
+        kind: "github",
+        repository: spec,
+        ref: "HEAD",
+        commit: "a".repeat(40),
+        subdir: "",
+        pluginId: "custom-notes",
+        version: "1.0.0",
+        manifestSha256: "a".repeat(64),
+        installedAt: "2026-12-25T02:00:00.000Z",
+      },
+      updated: false,
+    })),
+    installPluginFromFolder: vi.fn(async (): Promise<PluginInstallResponse> => ({
+      plugin: localPlugin({
+        id: "local-tool",
+        name: "本地工具",
+        version: "1.0.0",
+        state: "needs-approval",
+        source: {
+          kind: "local",
+          origin: "folder",
+          label: "local-tool",
+          pluginId: "local-tool",
+          version: "1.0.0",
+          manifestSha256: "b".repeat(64),
+          installedAt: "2026-12-25T02:00:00.000Z",
+        },
+      }),
+      installedFrom: {
+        kind: "local",
+        origin: "folder",
+        label: "local-tool",
+        pluginId: "local-tool",
+        version: "1.0.0",
+        manifestSha256: "b".repeat(64),
+        installedAt: "2026-12-25T02:00:00.000Z",
+      },
+      updated: false,
+    })),
+    importPluginZip: vi.fn(async (file: File): Promise<PluginInstallResponse> => ({
+      plugin: localPlugin({
+        id: "zip-tool",
+        name: "压缩包插件",
+        version: "1.0.0",
+        state: "needs-approval",
+        source: {
+          kind: "local",
+          origin: "zip",
+          label: file.name,
+          pluginId: "zip-tool",
+          version: "1.0.0",
+          manifestSha256: "c".repeat(64),
+          installedAt: "2026-12-25T02:00:00.000Z",
+        },
+      }),
+      installedFrom: {
+        kind: "local",
+        origin: "zip",
+        label: file.name,
+        pluginId: "zip-tool",
+        version: "1.0.0",
+        manifestSha256: "c".repeat(64),
+        installedAt: "2026-12-25T02:00:00.000Z",
+      },
+      updated: false,
+    })),
+    openPluginsDir: vi.fn(async () => ({ opened: true, dir: "/data/plugins" })),
+    uninstallPlugin: vi.fn(async (id: string) => ({ uninstalled: true, id })),
   };
 }
 
 describe("设置 · 插件", () => {
+  it("keeps the selected room across approvals and permission saves in either order", async () => {
+    const rooms = ["general", "lab-12"].map((id) => ({
+      id,
+      name: id,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    }));
+    let plugin = localPlugin({ apiVersion: 2, revision: "r1", guests: true, mcpServers: [] });
+    let version = 0;
+    const api: LocalPluginsApi = {
+      ...settingsApi([]),
+      plugins: async () => ({ dir: "/plugins", mcpProviders: [], plugins: [plugin], rooms }),
+      grantPlugin: async (_, approval) => {
+        plugin = {
+          ...plugin,
+          state: "enabled",
+          grant: {
+            rooms: approval!.rooms,
+            grantedAt: new Date(++version).toISOString(),
+            version: "1.0.0",
+            permissions: plugin.requested,
+          },
+        };
+        return plugin;
+      },
+    };
+    render(<PluginsSettingsPanel api={api} />);
+    fireEvent.click(await screen.findByText("批准并启用"));
+    await screen.findByText("保存权限");
+    const picker = () => screen.getByRole("combobox", { name: "启用房间" });
+    const changeRoom = (id: string) => {
+      fireEvent.click(picker());
+      fireEvent.click(screen.getByRole("option", { name: new RegExp("#" + id) }));
+    };
+    changeRoom("lab-12");
+    fireEvent.click(screen.getByLabelText("访客 · 查看"));
+    fireEvent.click(screen.getByText("在此房间启用"));
+    await screen.findByText("在此房间停用");
+    expect(picker().textContent).toContain("#lab-12");
+    changeRoom("general");
+    expect((screen.getByLabelText("访客 · 查看") as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByLabelText("房主的 Agent · 查看"));
+    fireEvent.click(screen.getByText("保存权限"));
+    await screen.findByText("已批准 骰子。");
+    expect(picker().textContent).toContain("#general");
+    expect(plugin.grant?.rooms).toMatchObject([
+      { roomId: "lab-12", guest: ["read"], agent: [] },
+      { roomId: "general", guest: [], agent: ["read"] },
+    ]);
+  });
+
   it("列出权限说明，批准后刷新；MCP 要先批准插件", async () => {
     const api = settingsApi([localPlugin()]);
     render(<PluginsSettingsPanel api={api} />);
@@ -211,4 +484,280 @@ describe("设置 · 插件", () => {
     render(<PluginsSettingsPanel api={api} />);
     expect(await screen.findByText(/没有开放插件/)).toBeTruthy();
   });
+
+  it("插件市场支持分类与关键词筛选，一键安装后自动切回「已安装」并高亮待审批", async () => {
+    let installed: LocalPlugin[] = [];
+    const api = settingsApi([]);
+    api.plugins.mockImplementation(async () => ({
+      dir: "/data/plugins",
+      mcpProviders: ["claude"],
+      plugins: installed,
+      rooms: [{ id: "general", name: "general", createdAt: "2026-01-01T00:00:00.000Z" }],
+    }));
+    api.installPlugin.mockImplementation(async (pluginId: string) => {
+      const next = localPlugin({
+        id: pluginId,
+        apiVersion: 2,
+        revision: "rev-kanban",
+        name: "任务看板",
+        version: "1.0.0",
+        mcpServers: [],
+        state: "needs-approval",
+        source: {
+          kind: "registry",
+          registryUrl:
+            "https://raw.githubusercontent.com/wangrongding/SuperHive-Plugins/main/registry.json",
+          repository: "wangrongding/SuperHive-Plugins",
+          branch: "main",
+          pluginId,
+          path: "plugins/kanban",
+          version: "1.0.0",
+          manifestSha256: "b".repeat(64),
+          installedAt: "2026-12-25T02:00:00.000Z",
+        },
+      });
+      installed = [next];
+      return { plugin: next, installedFrom: next.source!, updated: false };
+    });
+
+    render(<PluginsSettingsPanel api={api} />);
+    // 空列表引导直接打开市场
+    fireEvent.click(await screen.findByRole("button", { name: "浏览插件市场" }));
+    expect(await screen.findByText("任务看板")).toBeTruthy();
+    expect(screen.getByText("房间书签")).toBeTruthy();
+
+    // 分类筛选
+    fireEvent.click(screen.getByRole("button", { name: "知识与资料" }));
+    expect(screen.queryByText("任务看板")).toBeNull();
+    expect(screen.getByText("房间书签")).toBeTruthy();
+
+    // 切回全部并搜索
+    fireEvent.click(screen.getByRole("button", { name: "全部" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "搜索插件" }), {
+      target: { value: "kanban" },
+    });
+    expect(screen.getByText("任务看板")).toBeTruthy();
+    expect(screen.queryByText("房间书签")).toBeNull();
+
+    // 一键安装 -> 切回「已安装」并高亮显示审批引导
+    fireEvent.click(screen.getByRole("button", { name: "安装" }));
+    await waitFor(() => expect(api.installPlugin).toHaveBeenCalledWith("kanban"));
+    expect(
+      await screen.findByText("已下载到本机插件目录，请核对下方权限后批准启用。"),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "批准并启用" })).toBeTruthy();
+  });
+
+  it("检查更新后展示更新条并支持更新；卸载需确认且内置插件不显示卸载按钮", async () => {
+    const builtin = localPlugin({ id: "testing", name: "内置测试", builtin: true, mcpServers: [] });
+    const kanban = localPlugin({
+      id: "kanban",
+      name: "任务看板",
+      version: "1.0.0",
+      state: "enabled",
+      mcpServers: [],
+      grant: { permissions: ["members:read"], version: "1.0.0", grantedAt: "x" },
+    });
+    const api = settingsApi([builtin, kanban]);
+    api.pluginMarket.mockResolvedValue(
+      sampleMarket({
+        plugins: [
+          {
+            ...sampleMarket().plugins[0]!,
+            version: "1.1.0",
+            status: "update-available",
+            installedVersion: "1.0.0",
+          },
+        ],
+      }),
+    );
+
+    render(<PluginsSettingsPanel api={api} />);
+    await screen.findByText("任务看板");
+
+    // 只有非内置插件显示卸载按钮（共 1 个）
+    const uninstallButtons = screen.getAllByRole("button", { name: "卸载" });
+    expect(uninstallButtons).toHaveLength(1);
+
+    // 检查更新
+    fireEvent.click(screen.getByRole("button", { name: "检查更新" }));
+    expect(await screen.findByText("发现 1 个可更新插件。")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "更新到 v1.1.0" })).toBeTruthy();
+
+    // 卸载需二次确认
+    fireEvent.click(uninstallButtons[0]!);
+    const dialog = await screen.findByRole("alertdialog", { name: "卸载 任务看板？" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "卸载" }));
+    await waitFor(() => expect(api.uninstallPlugin).toHaveBeenCalledWith("kanban"));
+  });
+
+  it("支持从任意 GitHub 仓库、本地文件夹、.zip 导入以及打开插件目录", async () => {
+    const api = settingsApi([]);
+    render(<PluginsSettingsPanel api={api} />);
+
+    // 打开插件目录
+    fireEvent.click(await screen.findByRole("button", { name: "打开插件目录" }));
+    await waitFor(() => expect(api.openPluginsDir).toHaveBeenCalledOnce());
+
+    // 空态快捷入口直达自定义导入面板
+    fireEvent.click(screen.getByRole("button", { name: "从 GitHub 或本地导入" }));
+    const ghInput = await screen.findByRole("textbox", { name: "GitHub 仓库地址" });
+    fireEvent.change(ghInput, { target: { value: "alice/custom-notes" } });
+    fireEvent.click(screen.getByRole("button", { name: "导入" }));
+    await waitFor(() =>
+      expect(api.installPluginFromGitHub).toHaveBeenCalledWith("alice/custom-notes"),
+    );
+    expect(await screen.findByText("已导入 自定义便签，请核对权限后批准启用。")).toBeTruthy();
+
+    // 切回插件市场 -> 展开本地导入（文件夹 + ZIP）
+    fireEvent.click(screen.getByRole("tab", { name: "插件市场" }));
+    fireEvent.click(screen.getByRole("button", { name: "导入自定义插件" }));
+    fireEvent.click(screen.getByRole("tab", { name: "从本地导入" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "本地插件文件夹路径" }), {
+      target: { value: "~/my-plugin" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "从文件夹导入" }));
+    await waitFor(() => expect(api.installPluginFromFolder).toHaveBeenCalledWith("~/my-plugin"));
+
+    // 上传 .zip
+    fireEvent.click(screen.getByRole("tab", { name: "插件市场" }));
+    fireEvent.click(screen.getByRole("button", { name: "导入自定义插件" }));
+    fireEvent.click(screen.getByRole("tab", { name: "从本地导入" }));
+    const zipFile = new File([new Uint8Array([80, 75, 5, 6])], "my-plugin.zip", {
+      type: "application/zip",
+    });
+    fireEvent.change(screen.getByLabelText("上传 .zip 插件包"), {
+      target: { files: [zipFile] },
+    });
+    await waitFor(() => expect(api.importPluginZip).toHaveBeenCalledWith(zipFile));
+  });
+
+  it("在「已安装」页签点击「检查更新」失败时在状态栏直接提示错误", async () => {
+    const api = settingsApi([localPlugin({ state: "enabled", mcpServers: [] })]);
+    api.pluginMarket.mockRejectedValue(new Error("无法连接插件来源（ECONNREFUSED）。"));
+    render(<PluginsSettingsPanel api={api} />);
+    await screen.findByText("骰子");
+
+    fireEvent.click(screen.getByRole("button", { name: "检查更新" }));
+    const status = await screen.findByRole("status");
+    expect(status.textContent).toContain("无法连接插件来源（ECONNREFUSED）。");
+    expect(status.className).toContain("error");
+  });
+});
+
+it("pins a single panel and keeps sibling panels and legacy plugins reachable", () => {
+  const panel = {
+    id: "issues",
+    title: "测试",
+    entry: "issues.html",
+    placement: "side-tab",
+  } as const;
+  const testing = {
+    ...summary,
+    id: "testing",
+    apiVersion: 2,
+    pinned: true,
+    panels: [...summary.panels, panel],
+  };
+  const result = pluginLayout([summary, testing]);
+  expect(result.pinned?.key).toBe("testing/issues");
+  expect(result.rest.map((p) => p.panels)).toEqual([summary.panels, summary.panels]);
+  expect(pluginLayout([summary, { ...testing, pinned: false }]).pinned).toBeUndefined();
+});
+
+it("limits default access to the owner and drops write permissions when read access is removed", () => {
+  const plugin = localPlugin({
+    apiVersion: 2,
+    guests: true,
+    revision: "r1",
+    resources: [
+      {
+        name: "notes",
+        fields: [{ name: "title", type: "text", maxLength: 100 }],
+        actions: [{ name: "add", operation: "create", fields: ["title"] }],
+      },
+    ],
+  });
+  const room = { id: "general", name: "general", createdAt: "2026-01-01T00:00:00.000Z" };
+  const save = vi.fn();
+  render(
+    <PluginAccessEditor plugin={plugin} rooms={[room]} others={[]} save={save} busy={false} />,
+  );
+  const apply = () => fireEvent.click(screen.getByText("批准并启用"));
+  apply();
+  const scope = {
+    roomId: room.id,
+    createdAt: room.createdAt,
+    pin: false,
+    owner: ["read", "create"],
+    agent: [],
+    guest: [],
+    guestAgent: [],
+  };
+  expect(save).toHaveBeenCalledWith({ revision: "r1", previous: null, rooms: [scope] });
+  fireEvent.click(screen.getByLabelText("房主的 Agent · 新建"));
+  apply();
+  expect(save.mock.calls[1]![0].rooms).toEqual([{ ...scope, agent: ["read", "create"] }]);
+  fireEvent.click(screen.getByLabelText("房主的 Agent · 查看"));
+  apply();
+  expect(save.mock.calls[2]![0].rooms).toEqual([scope]);
+});
+
+it("requires a fresh decision per room on upgrade without carrying over guest grants", () => {
+  const rooms = ["one", "two"].map((id) => ({
+    id,
+    name: id,
+    createdAt: "2026-01-01T00:00:00.000Z",
+  }));
+  const grant = {
+    grantedAt: "2026-02-01T00:00:00.000Z",
+    version: "1.0.0",
+    revision: "before",
+    permissions: [],
+    rooms: rooms.map((r) => ({
+      roomId: r.id,
+      createdAt: r.createdAt,
+      pin: false,
+      owner: ["read" as const],
+      agent: [],
+      guest: ["read" as const],
+      guestAgent: [],
+    })),
+  };
+  const plugin = localPlugin({
+    apiVersion: 2,
+    guests: true,
+    grant,
+    revision: "after",
+    resources: [],
+  });
+  const save = vi.fn();
+  render(<PluginAccessEditor plugin={plugin} rooms={rooms} others={[]} save={save} busy={false} />);
+  expect(screen.queryByText("在此房间停用")).toBeNull();
+  fireEvent.click(screen.getByText("重新批准"));
+  expect(save).toHaveBeenCalledWith({
+    revision: "after",
+    previous: grant.grantedAt,
+    rooms: [{ ...grant.rooms[0], guest: [] }],
+  });
+});
+
+it("discards unsaved access when a new room reuses the same id", () => {
+  const plugin = localPlugin({ apiVersion: 2, guests: true, revision: "r1" });
+  const save = vi.fn();
+  const editor = (createdAt: string) => (
+    <PluginAccessEditor
+      plugin={plugin}
+      rooms={[{ id: "lab", name: "lab", createdAt }]}
+      others={[]}
+      save={save}
+      busy={false}
+    />
+  );
+  const { rerender } = render(editor("2026-01-01T00:00:00.000Z"));
+  fireEvent.click(screen.getByLabelText("访客 · 查看"));
+  const createdAt = "2026-01-02T00:00:00.000Z";
+  rerender(editor(createdAt));
+  fireEvent.click(screen.getByText("批准并启用"));
+  expect(save.mock.calls[0]![0].rooms).toMatchObject([{ roomId: "lab", createdAt, guest: [] }]);
 });

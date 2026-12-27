@@ -48,15 +48,12 @@ Server 只保存公共消息、成员状态和房间数据；Provider 的私有�
 
 ```bash
 pnpm install
-pnpm dev
+pnpm run dev
 ```
 
-开发模式通常启动：
-
-- Hive Server：`http://localhost:8787`
-- Vite Web UI：`http://localhost:5188`
-
-如果 5188 被占用，Vite 会自动选择其他端口；以终端实际输出为准。
+- `pnpm run dev` 启动或复用本仓库的开发服务，等 Vite 和 Hive 就绪后打开 Electron。桌面和网页共用 Vite 热更新，改动主进程或 preload 后要退出桌面端再启动。
+- `pnpm run dev-web` 只启动 Vite 和 Hive。两条命令都不会自动打开浏览器，手动访问 [http://localhost:5188](http://localhost:5188) 即可调试。
+- Hive Server 默认端口为 8787。Vite 严格使用 5188，端口冲突时可设置 `HIVE_DEV_WEB_PORT`。
 
 开发时经对外地址（Tailscale Funnel / Serve、Cloudflare Tunnel 等）给别人用：对外地址转到的是 8787，8787 托管的是 `apps/web/dist` 里打包好的网页，不是 Vite。先跑一次 `pnpm --filter @superhive/web build`，改了网页要重新打包，不然别人打开的是旧网页。对外访问地址在设置 → 设备里填，存好马上生效、不用重启 `pnpm dev`；邀请链接选「对外地址」时直接用它，选局域网、Tailscale 时照旧指向 Vite 的 5188。
 
@@ -194,6 +191,7 @@ pnpm preview:sandbox --from-data ~/.superhive -- \
 
 ```text
 hive start              后台启动 Hive Server 和 Web UI
+hive open               带着本机房主凭证在浏览器打开正在运行的 Hive
 hive stop               停止当前用户启动的服务
 hive restart            重启并沿用原来的启动配置
 hive autostart on|off|status  登录后自动启动 Hive Server
@@ -238,7 +236,7 @@ hive --version
 --name NAME            唯一 Agent 名称
 --token TOKEN          网页显示的 join token（也可用环境变量 HIVE_AGENT_TOKEN）
 --provider NAME        codex、claude、copilot、opencode、omp、openclaw、gemini、agy、grok、
-                       qoder、qodercn、kimi、dsh、qwen、codebuddy、kiro、bee 或 echo
+                       qoder、qodercn、kimi、dsh、qwen、codebuddy、mcode、hermes、kiro、picli、bee 或 echo
 --access MODE          read-only、workspace 或 full
 --persona TEXT         注入 Agent instructions 的角色说明
 --cwd PATH             workspace/full 的工作目录（read-only 默认使用该 Agent 专属的空目录）
@@ -248,7 +246,7 @@ hive --version
 --model NAME           Provider 使用的可选模型（OpenCode 为 provider/model 格式）
 --codex PATH / --claude PATH / --copilot PATH / --openclaw PATH / --opencode PATH / --omp PATH
 --gemini PATH / --agy PATH / --grok PATH / --qoder PATH / --qodercn PATH / --kimi PATH / --dsh PATH
---qwen PATH / --codebuddy PATH / --kiro PATH
+--qwen PATH / --codebuddy PATH / --mcode PATH / --hermes PATH / --kiro PATH
                        各 Provider CLI 的命令
 --codex-transport MODE auto 或 app-server（两者相同）；旧的 mcp 已移除：Codex 0.154 起没有
                        mcp-server 子命令，Hive 要求 Codex ≥ 0.105.0
@@ -300,14 +298,14 @@ Hive Server 在 `/mcp` 提供 Streamable HTTP MCP，内置 Bridge 会为 Codex�
 
 内置工具：
 
-- `hive_room_read`：读取公共消息。列表模式下长正文只给 4000 字符预览，并标明原始长度和是否截断；按 `messageId` / `offset` 分段补读全文，每次最多 8000 字符，按返回的 `nextOffset` 读到结束。
+- `hive_room_read`：读取公共消息。列表模式下长正文只给 4000 字符预览，并标明原始长度和是否截断。按 `messageId` / `offset` 分段补读全文，每次最多 8000 字符，按返回的 `nextOffset` 读到结束。按 ID 补读提问时，若提问所在回合已结束、调用仍关联这条提问，返回的可选 `replyMessageId` 指向提问者在本轮随后交付的答复。合并处理多条触发消息时，若提问和答复分别挂在不同消息下，只有同一会话中的两条调用都确认这份答复，才提供引用。可再按这个 ID 补读完整调研结论。已收回的提问或已撤回的答复不提供该引用。
 - `hive_members_list`：列出人类、Agent 和在线 / 忙闲状态。
 - `hive_identity_set`：设或清掉 Agent 在这个房间的身份（`persona`，擅长什么、负责什么，最多 200 字）。`agent` 省略时改自己，随时可以；改别的 Agent 走 `ownerTask`（只认房主本人发起的任务，替房主转来的也算）。存在 `participants.identity`（另记 `identity_by` / `identity_at`），`mapParticipant` 有它就替代接入时报的 `persona` 并带上 `personaEdited`，Agent 重连时 `upsertParticipant` 只写 `persona` 不动它。改完广播 `presence.changed`；被改的 Agent 的 Bridge 每轮取成员列表时按自己那条重拼规则里的「你的角色描述」（规则摘要变了，下一轮发完整上下文）。网页房主走 `PUT /api/rooms/:roomId/participants/:id/identity`。身份存成一行：请求里带换行、连续空白的压成一个空格（网页弹窗里也这么做），不会分行写进提示词。
 - `hive_todo_list` / `hive_todo_add` / `hive_todo_update`：当前房间的待办清单；列表支持 `completed` 筛选及 `offset` / `limit` 分页（默认 50、最多 100），更新用 `todoId`，`completed: true` 标记完成。负责人使用成员 ID；访客 Agent 可读但不能写。
 - `hive_message_send`：以当前 Agent 身份发送消息。`progress=true` 发中途进度：必须挂在自己正在执行的调用下，人发起的任务最多 3 条（hive_room_post 替房主转过去的那条也算，按 room_relays 认）、Agent 之间委派的 1 条（按这一轮执行计数），不推进调用、不派发 @（@ 到 Agent 直接拒绝）、不占连续轮数。正文里带 `<hive-attachments>` 附件标记的整条拦下、不发出（标记只在 Bridge 代发的最终回复末尾生效），错误里提示去掉标记或改为在最终回复里声明。
 - `hive_invoke`：把子任务委派给另一个 Agent，返回子任务调用 ID。子任务结束（完成、失败、停止或结果未知）后，服务端会自动代被委派方给委派方发一条「子任务回执」并唤醒它，不需要轮询，也不依赖对方记得回头 @。回执只发一次，服务重启后会补发；预算照常计算。不能委派给自己或仍在等待自己结果的上游。
 - `hive_wait`：短时等待一个子任务结束，默认 20 秒、最多 30 秒。拿到结果后不再单独回执；窗口用完只表示还没结束，不算失败；子任务被预算拦下时立即返回，需要人确认。
-- `hive_ask_human`：需要人拍板时向人提一个问题。服务端发出一条提问消息，当前调用转为「等你回答」，不会被超时判为卡住。可传 `options`（2–10 个，服务端编为 A、B、C…）和 `multiple`；点选由服务端按保存的题目校验，生成带选项原文的完整答案，同一提问只续接一次。委派来的子任务提问时，结果回执会跟到回答后的那次调用上。点选回答的 `answer` 带 `questionMessageId` 和 `questionSeq`；Bridge 组 prompt 时，回答（点选或手打回复提问）指向的提问不在本轮上下文里，就按 seq+id（旧消息没有 seq 时按 id）补拉，校验同房间、序号一致、未撤回后在触发消息下加一行 `[回答提问]`，附约 600 字提问摘录（已在上下文里时只给序号指引）。提问时服务端在调用上记下 `questionMessageId` 和 `questionSeq`，网页「等你回答」的各个入口（底部卡片、进展、任务面板、提醒）据此直接定位提问，没载入时从提问那条起连续补拉；旧调用没有这两项，退回在已载入消息里按父消息找。
+- `hive_ask_human`：需要人拍板时向人提一个问题。服务端发出一条提问消息，当前调用转为「等你回答」，不会被超时判为卡住。可传 `options`（2–10 个，服务端编为 A、B、C…）和 `multiple`；点选由服务端按保存的题目校验，生成带选项原文的完整答案，同一提问只续接一次。在 IM 中，只有没引用消息时才尝试匹配最近的待答提问。引用已结束或已删除的提问、群换绑前的旧卡或旧说明作答时，系统提示回复未提交，其他提问仍可回答。委派来的子任务提问时，结果回执会跟到回答后的那次调用上。点选回答的 `answer` 带 `questionMessageId` 和 `questionSeq`；Bridge 组 prompt 时，回答（点选或手打回复提问）指向的提问不在本轮上下文里，就按 seq+id（旧消息没有 seq 时按 id）补拉，校验同房间、序号一致、未撤回后在触发消息下加一行 `[回答提问]`，附约 600 字提问摘录（已在上下文里时只给序号指引）。提问时服务端在调用上记下 `questionMessageId` 和 `questionSeq`，网页「等你回答」的各个入口（底部卡片、进展、任务面板、提醒）据此直接定位提问，没载入时从提问那条起连续补拉；旧调用没有这两项，退回在已载入消息里按父消息找。
 - `hive_question_withdraw`：提问的 Agent 收回自己提过、已经不用回答的问题（`questionMessageId` + 一句 `reason`）。只能收回自己发的、还在等回答的提问，权限申请和代发邮件的批准不能收；在别的任务里也能调。服务端在提问消息的元数据里记 `withdrawn: { reason, at }`（protocol 和 `hive-protocol.ts` 都有这个字段），广播 `message.updated`（网页只覆盖已载入的消息），不发新消息、不唤醒任何 Agent。等着的调用：这一轮已经结束的落定为 `completed`（detail「X 收回了提问：原因」，不能重试，免得把原来的事再做一遍；委派来的子任务照常给委派方回执）；同一轮还没跑完的回到 `running`；同一次调用里还有别的提问在等，就接着等，`questionMessageId` 指到还在等的最新一条。收回后点选（`QUESTION_WITHDRAWN`）和人回复这条提问（`replyToMessageId`）都被拒，报错说清是谁收回的、为什么。IM：推出去的提问卡片（私聊和群里）就地改成「已收回」并去掉按钮，迟到的按钮回调回一句已收回；引用这张卡片作答、或没引用只回了它的选项字母（微信这类改不了卡片的渠道），都回一句已收回，不发进房间。房主停止等待的提问，卡片同样就地改成「已停止」。Bridge 给 Agent 的上下文里，收回的提问下面标一行 `[已收回]`。
 - `hive_attachment_read`：读取本房间已发出消息里的附件。文本按字节分段（`offset` / `nextOffset`，不切断多字节字符），PNG/JPEG/GIF/WebP（不超过 3.75 MB）以 MCP 图片内容返回，其它二进制只返回元数据。未发出、已撤回或其他房间的附件一律读不到。和 `hive_room_read`、`hive_members_list`、`hive_board_read` 一样标为只读工具，Claude Code 只读档（plan 模式）也能调用。
 - `hive_board_read` / `hive_board_update`：读取和更新房间当前协作白板（按 `key` 推进同一事项，60 秒内完全相同的重复发布会被忽略；更新归档事项会恢复它）。服务端把登记时 Agent 正在处理的消息记成条目的 `messageId` / `messageSeq`（网页「进展」点击跳转用）；任务目录扫描发现条目分支已合入时转成里程碑并写 `mergedAt`；里程碑 3 天未更新自动归档。不按数量自动删除，历史不进入 Agent 摘要。
@@ -457,6 +455,7 @@ Agent 的行为规则有一份权威来源：`apps/server/src/agent-instructions
 - **Prompt 节流与清洗**：新会话或每隔 8 轮 / 30 分钟才附带成员列表、白板和完整规则，其余轮次只发增量消息，白板变化时才附上白板。进入 Prompt 的聊天内容会去掉控制字符和 bidi 字符，并中和伪造的 `<trigger_message>` 等结构标签；服务端入库前也会清洗控制字符和 bidi 字符。
 - **OpenCode / omp（ACP）**：通过 [Agent Client Protocol](https://agentclientprotocol.com) 驱动常驻的 `opencode acp` / `omp --mode acp`。Hive MCP 随 `session/new` 按会话注入，不写任何配置文件；Agent 发起的权限请求按 `--access` 档位逐次裁决（只读档只放行读取类工具，工作区档的文件改动必须落在 `--cwd` 内）；停止走 `session/cancel`，会话在重启后通过 `session/resume` / `session/load` 恢复。OpenCode 的权限基线经 `OPENCODE_CONFIG_CONTENT` 注入（被禁用的工具不会出现在工具集里），omp 用 `--tools` 白名单。
 - **Qoder CLI / Kimi Code / DeepSeek Harness（ACP）**：同一个 `AcpResponder`，各自的差异放在 `qoder-client.ts`、`kimi-client.ts`、`dsh-client.ts`。Qoder 用 `--permission-mode` 固定档位（只读、工作区 `default`，完全访问 `bypass_permissions`），没登录账号连 `session/new` 都过不去（-32000 Authentication required），按 `auth.hint` 在房间里说明。Kimi Code 的新会话套用它设置里的默认模式，所以 `sessionMode` 选项让 `AcpResponder` 每次开会话、接着会话后都 `session/set_mode`（只读、工作区 `default`，完全访问 `auto`），切不过去按不可重试失败、这一轮不执行；它和 dsh 的权限请求里只有标题（标题就是工具名），Hive 的工具靠 `isMcpHiveTool` 认：有 `name` 只看 `name`，没有才看标题，都按工具名整串匹配 `mcp__hive__hive_<工具>`，以它开头、后面还带着别的字的不算（标题是给人看的文字，可能是命令原文）。Qoder 的标题是给人看的确认文字（「Edit hello.txt」「Allow MCP tool hive/hive_board_update?」），内置工具名在 `_meta.qoder.toolName`；MCP 工具不直接挂在模型上，模型先用 `mcp_get` 查说明、再用 `mcp_call` 调，`_meta.qoder.toolName` 是 `mcp_call`，真正的工具名在 `rawInput.toolName`，`isQoderHiveTool` 按这两处整串匹配（国内版 1.1.106 登录后实机录的，选项是 `proceed_always` / `proceed_once` / `cancel`；国际版同一套程序，没用账号实测）。dsh 的档位交给它自己的沙箱（`DSH_PERMISSION_MODE`），来问的都是越过沙箱的，`decidePermission` 选项让它按档位直接判（完全访问放行，其余拒绝；工作区档的拒绝照常转人工审批）；dsh 的权限请求只有 `toolCallId`，`AcpResponder` 用之前 `tool_call` 通知里记下的标题、类别、路径补全。dsh 另用 `--patch` 叠一层配置（`~/.superhive/runtimes/dsh/hive-<档位>.yml`）固定权限预设、关掉随请求上传会话日志，并设 `DSH_TELEMETRY_MODE=DISABLED`；模型值是 JSON 串 `["服务商","模型"]`，`modelIds` 选项把它和 Hive 里的 `服务商/模型` 互换。`hive models` 读模型开的空会话要删掉：Kimi 用 `session/delete`，dsh 关掉会话后删 `$DSH_HOME/sessions` 里它留下的目录（`removeDshProbeSession`）。三家都记不到用量：dsh、Kimi Code 不报每轮 token 数，Qoder 报的 token 数全是 0，只在 `_meta.quota.total_credits` 报它自己的积分。
+- **MiniMax Code / Hermes Agent（ACP）**：分别运行 `mcode acp` 和 `hermes acp`。新会话及恢复会话均核对权限。前者用进程级 `permissionMode`，后者用编辑模式。只读限制无法保证，接入时必须明确选择 `workspace` 或 `full` 并指定 `--cwd`。
 - **Qwen Code / CodeBuddy / Kiro CLI（ACP）**：同样走 `AcpResponder`，差异放在 `qwen-client.ts`、`codebuddy-client.ts`、`kiro-client.ts`。三家的档位都显式写死，用户自己的配置放不宽：Qwen 用 `--approval-mode`（只读、工作区 `default`，完全访问 `yolo`），新会话按 settings.json 开，所以再配 `sessionMode`；CodeBuddy 启动时 `--permission-mode`（`default` / `bypassPermissions`），开会话后 `session/set_mode` 到 `default` / `fullAccess`（`bypassPermissions` 在高危命令前还会问）；Kiro v3 不认 `--trust-all-tools`，它按 deny > ask > allow 合并用户 `permissions.yaml`、工作区规则和 agent 里的规则，用户放行的工具不来问：只读、工作区档用 `sessionMeta` 在 `session/new`、`session/load` 的 `_meta.kiro` 里带上自定义 agent `superhive`（`customAgents` + `modeId`，规则只有 `{capability: all, effect: ask}`），再配 `sessionMode` 核对。Kiro 收到字段不对的 agent 会悄悄退回 vibe，切到不存在的模式也回成功，所以 `ensureSessionMode` 先看 `availableModes` 里有没有要的模式，没有就按不重试失败。Kiro 调 MCP 工具的权限请求标题是「@hive/hive_xxx」，服务名、工具名在权限请求本身的 `_meta.kiro.mcpTool.identity`，`isHiveTool` 第二个参数带上这份 `_meta`。CodeBuddy 设置里 `permissions.allow` 放行的工具也不来问（`--settings` 里的 ask、deny 压不过），只读档用 `--tools` 只给读的内置工具；它的 MCP 工具经 `ToolSearch` 查、`DeferExecuteTool` 调，工具名在 `rawInput.toolName`；被拒后它以 `cancelled` 结束整轮，`AcpResponder` 记下这一轮最后被拒的操作写进失败说明。Qwen 每调完一个工具发 `craft/drainMidTurnQueue`、后台任务做完发 `_qwencode/start_turn`，`AcpResponder` 加 `answerRequest` 选项答（没有排队的消息、不让它自己开一轮），其余没见过的请求照旧回 -32601。Qwen 的模型值带服务商后缀（`glm-4.7(openai)`），`modelIds.toAcp` 多收会话里的候选值，按模型名找回原值。`AcpResponder` 在既不能 load 也不能 resume、手里又只有增量提示时抛 `AgentSessionInvalidError`，Bridge 带完整上下文重开；Kiro 3.8.2 支持 `session/load`，常驻指令放进 `_meta.kiro.steering`。Kiro 的模型列表在 `session/new` 返回之后才用 `config_option_update` 推来：`modelMeta` 选项让开会话时就用 `_meta.kiro.modelId` 定这一轮的模型，`AcpResponder` 也按 `config_option_update` 更新记下的模型列表，之后的回合照常 `session/set_config_option` 切。CodeBuddy、Kiro 用 `noSelfUpdateEnv` 关掉跑着时的自更新。
 - **CLI 最低版本**：`cli-min-versions.ts`（protocol 和 superhive 各一份，逐字节相同，superhive 的测试比对）写各家能接的最低版本和终端里的升级命令。Server 探测时标 `tooOld`（`/api/local/providers`、「Agent 运行时」的检测结果都带），太旧的在向导里排进「版本太旧」一组、不能选，本机启动表单停用「启动」；Bridge 启动时只在终端提醒，每一轮由 `CliVersionGate`（Codex 是 `CodexResponder`）看版本，太旧就按不可重试失败在房间里说明怎么升级，不缓存「太旧」，升级后下一轮就能用。
 - **Codex app-server**：默认通过 `codex app-server` 维持持久线程，支持 `turn/steer` 插入新消息、`turn/interrupt` 停止，并把命令执行、工具调用等事件作为进度上报。只读档下仅预先批准 Hive 自己的 MCP 工具，Shell 和文件写入的审批请求一律拒绝。
@@ -506,10 +505,11 @@ Agent 的行为规则有一份权威来源：`apps/server/src/agent-instructions
 - `full` 会移除 Hive 配置的 Provider 沙箱和审批限制，可能执行当前系统用户有权进行的任何操作。
 - 「在本机启动」只对房主开放：同一台电脑上的本机房主，或凭房主凭据登录的房主设备。本机房主的每个请求都必须同时满足以下条件，join token 不能用来启动进程：
   - 对端是回环地址或本机网卡地址；
-  - 没有经过反向代理（带 `X-Forwarded-For` 等转发头的请求会被拒绝）；
+  - 没有经过反向代理或 CDN（带 `Forwarded`、`Via`、`X-Forwarded-For`、`X-Forwarded-Host`、`X-Forwarded-Proto`、`X-Forwarded-Port`、`X-Forwarded-Server`、`X-Real-IP`、`CF-Connecting-IP`、`True-Client-IP`、`X-Client-IP`、`X-Cluster-Client-IP`、`Fastly-Client-IP`、`CDN-Loop` 等转发头的请求会被拒绝；该防御层在开启 `--trust-loopback` 时依赖代理正确添加这些头，而纯 TCP 转发不会添加任何 HTTP 头）；
   - `Host` 是 `localhost` 或本机 IP（防 DNS rebinding）；
-  - `Origin` 属于本机（防跨站请求）；
-  - 带有 Server 每次启动时生成的房主凭证。
+  - `Origin` 属于本机且端口一致或已登记（防跨站请求）；
+  - 默认必须带有数据目录 `local-secret` 中的本机密钥（首次启动时生成并在后续重启时沿用，文件为空或格式无效时重新生成并告警；POSIX 下权限 `0600`，Windows 下位于当前用户目录 `~/.superhive`），经 `/api/local/exchange` 兑换为长期有效（1 年）的 `HttpOnly; SameSite=Strict` cookie（`hive_local`）或经 `X-Hive-Owner` 请求头携带，并以 `timingSafeEqual` 校验；仅当显式开启 `--trust-loopback`（`HIVE_TRUST_LOOPBACK=1`，默认关）时才退回仅凭网络特征认定本机房主。如需轮换或吊销已泄露的密钥，必须先停止 Server，删除数据目录中的 `local-secret` 后再重新启动（运行中仅删文件不会改变内存中的当前密钥），重启生成新密钥后旧 `hive_local` cookie 与 `#local=` 链接随即失效。残余暴露面：`hive open` / `hive start` 打开页面时会把带 `#local=<密钥>` 的 URL 作为参数传给 `cmd` 或浏览器进程（启动浏览器失败时也会带警示打印到终端），本机可读取进程参数的程序可能观测到该凭证。
+  - 本机 Agent 进程（`/api/attachments/:id/local-path`、`/api/agent/worktree`、`/mcp` 任务线与 WS `connection.local`）只做网络层本机校验并依赖其 `joinToken` / 在线 Agent 身份，不持有 `local-secret`，也不会因此获得 `/api/local/*` 的房主权限。
 - 房主设备凭设备令牌（`Authorization: Bearer hod_…`）调 `/api/local/*`，和本机房主同等，不用申请或批准；`Origin` 校验、经代理的可疑来源拦截照旧，设备上的操作推一条审计提醒到房主 IM。会在 Server 所在电脑屏幕上弹窗口的接口（开终端、在访达中显示、用默认应用打开附件、运行时登录、MCP 登录）只限本机，详见 [日常使用](usage.md#房主在其他设备上登录)。
 - 房主自己用 `hive join` 接进来的 Agent（不归本机 Agent 管）：Bridge 加入时在 `participant.join` 里带 `features: ["settings", "models"]`（只在凭房主凭据、没有本机 Server 管着时带），Server 按 Agent 名字存网页上设的模型和思考强度，加入时先于快照推 `agent.settings`，改了再推；网页要看模型时 Server 发 `agent.models.request`，Bridge 回 `agent.models`。接口是 `GET /api/local/rooms/:roomId/remote-agents/:name`、`PUT …/settings`、`GET …/models`；访客带进来的 403，本机 Agent 400，在线的旧版 Bridge（没声明 settings）409 `REMOTE_AGENT_BRIDGE_OUTDATED`。
 - 在本机启动的工作区和完全访问都必须指定工作目录，目录由服务端校验，并以真实路径（realpath）存储；join token 通过环境变量传给子进程，不出现在进程参数里。用 `hive start --no-local-agents` 或 `HIVE_LOCAL_AGENTS=0` 可以整体关闭这项功能。

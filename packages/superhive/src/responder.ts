@@ -22,11 +22,25 @@ export type AgentProvider =
   | "dsh"
   | "qwen"
   | "codebuddy"
+  | "mcode"
+  | "hermes"
   | "kiro"
   | "picli"
   | "bee"
   | "echo";
 export type AgentAccessMode = "read-only" | "workspace" | "full";
+
+/**
+ * mcode 在 Ask 模式也能直接写工作目录，Hermes 的终端工具不一定请求审批。
+ * 和 protocol 的 supportsReadOnlyAccess 保持一致，绝不能把默认的只读自动提升到可写档。
+ */
+export function assertRuntimeAccess(provider: string, access: string): void {
+  if (access === "read-only" && (provider === "mcode" || provider === "hermes")) {
+    throw new AgentNonRetryableError(
+      `${provider === "mcode" ? "MiniMax Code" : "Hermes Agent"} 不支持只读限制，请明确指定 --access workspace 或 full 和 --cwd。`,
+    );
+  }
+}
 
 /** 执行中的权限申请：给人看的一行摘要和补充说明 */
 export type ApprovalRequest = {
@@ -102,6 +116,8 @@ export type AgentReplyInput = {
    * 据此避免每轮都把同一份长规则写进会话历史；新会话总是需要。
    */
   refreshInstructions?: boolean;
+  /** 续接线程存下的规则与本轮不同（含升级前没有摘要的线程）。定期补发全量上下文不算。 */
+  instructionsChanged?: boolean;
   /**
    * 这一轮用的模型（Agent 设置里的「模型」，或人点「换个模型重试」选的）。
    * 不给就用启动时的模型。各运行时能做到的程度不同：Codex、Claude Code、Copilot、OpenClaw 每轮生效，

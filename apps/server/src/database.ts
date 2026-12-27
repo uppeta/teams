@@ -1,4 +1,9 @@
 import {
+  type AgentRoomScope,
+  type RoomSession,
+  agentRoomScopeSchema,
+  agentJoinsRoom,
+  withAgentRoom,
   agentAvatarSchema,
   agentAvatarUrlSchema,
   type AgentAvatar,
@@ -33,13 +38,14 @@ import {
   type Todo,
   type TodoInput,
   type TodoUpdate,
+  gitHandoffSchema,
   todoHandoffSchema,
   mailNoticeSchema,
   messageQuoteSchema,
   DEFAULT_ROOM_LANG,
   type RoomLang,
 } from "@superhive/protocol";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { userFs } from "./user-fs.js";
@@ -96,10 +102,14 @@ type ParticipantRow = {
   last_seen_at: string;
   /** 最近活跃（发消息、开始干活）；迁移前的老库补数前可能是 NULL */
   last_active_at: string | null;
+  room_blocked?: number;
+  room_since_seq?: number;
+  managed_revision?: string | null;
   hidden: number;
 };
 
 type MessageRow = {
+  session_id?: string | null;
   id: string;
   room_id: string;
   seq: number;
@@ -134,12 +144,19 @@ type LocalAgentRow = {
   effort?: string | null;
   compact_window?: string | null;
   cache_ttl?: string | null;
+  hive_tools?: "compact" | "full" | null;
+  profile_id?: string | null;
+  launched_profile?: string | null;
   renamed_from?: string | null;
   avatar?: string | null;
   avatar_url?: string | null;
 };
 
 export type LocalAgentConfig = {
+  hiveTools?: "full" | "compact";
+  profileId?: string;
+  /** 实际运行的进程所用版本，用于 Server 交接后继续等待空闲切换。 */
+  launchedProfile?: string;
   id: string;
   provider: LocalAgentProvider;
   name: string;
@@ -223,6 +240,9 @@ function mapLocalAgent(row: LocalAgentRow): LocalAgentConfig {
     createdAt: row.created_at,
     pid: row.pid ?? null,
     pidStartedAt: row.pid_started_at ?? null,
+    ...(row.hive_tools ? { hiveTools: row.hive_tools } : {}),
+    ...(row.profile_id ? { profileId: row.profile_id } : {}),
+    ...(row.launched_profile ? { launchedProfile: row.launched_profile } : {}),
     mcpDisabled: parseNameList(row.mcp_disabled),
     effort: row.effort ?? null,
     compactWindow: parseCompactWindow(row.compact_window),
@@ -250,6 +270,7 @@ type RoomRow = {
 };
 
 type InvocationRow = {
+  session_id?: string | null;
   id: string;
   room_id: string;
   message_id: string;
@@ -270,7 +291,10 @@ type InvocationRow = {
   reply_message_id: string | null;
   parent_invocation_id: string | null;
   continuation: InvocationContinuation | null;
+  git_handoff?: string | null;
+  git_head?: string | null;
   lane_key?: string | null;
+  dispatched_as_lead?: number | null;
   question_message_id?: string | null;
   question_seq?: number | null;
   on_behalf_of_id?: string | null;
@@ -366,6 +390,8 @@ export const CONTINUATION_READY_STATUSES: readonly InvocationStatus[] = [
 ];
 
 export type InvocationPatch = {
+  gitHead?: string | null;
+  continuation?: "pending";
   status?: InvocationStatus;
   blockReason?: InvocationBlockReason | null;
   detail?: DetailInput;
@@ -440,6 +466,8 @@ function parseText(raw: string | null | undefined): WireServerText | undefined {
 export type MessageSearch = {
   query?: string;
   roomId?: string;
+  /** 限定在单个房间的某个会话里查（"main" 为主对话，其余为子会话 ID）；仅与 roomId 同用 */
+  sessionId?: string;
   /** 只在这几个房间里查（访客能进的房间） */
   roomIds?: string[];
   /** 发送人名字，不分大小写 */
@@ -450,6 +478,7 @@ export type MessageSearch = {
 };
 
 export type CreateMessageInput = {
+  sessionId?: string;
   content: string;
   clientMessageId: string;
   replyToMessageId?: string;
@@ -458,6 +487,8 @@ export type CreateMessageInput = {
   kind?: NonNullable<ChatMessage["kind"]>;
   /** 带选项的提问的题目定义 */
   question?: QuestionSpec;
+  /** 提问所属的执行轮次。只存入服务端元数据，不随消息下发 */
+  questionAttempt?: number;
   /** 权限申请（kind=question 时） */
   approval?: ApprovalRef;
   /** 点选提交的答案（由服务端校验后生成） */
@@ -468,6 +499,7 @@ export type CreateMessageInput = {
   attachments?: NonNullable<ChatMessage["attachments"]>;
   /** 服务端代发的系统消息的结构化正文（网页按语言渲染；content 是中文给 Agent 读） */
   text?: ServerText;
+  gitHandoff?: NonNullable<ChatMessage["gitHandoff"]>;
   todoHandoff?: NonNullable<ChatMessage["todoHandoff"]>;
   /** kind=mail 的结构化内容（网页画邮件卡片） */
   mail?: NonNullable<ChatMessage["mail"]>;
@@ -515,7 +547,10 @@ function mapParticipant(row: ParticipantRow): Participant {
     joinedAt: row.joined_at,
     lastSeenAt: row.last_seen_at,
     lastActiveAt: row.last_active_at ?? row.joined_at,
-    ...(row.hidden ? { hidden: true } : {}),
+    ...(row.hidden || row.room_blocked ? { hidden: true } : {}),
+    ...(row.room_since_seq ? { roomSinceSeq: row.room_since_seq } : {}),
+    ...(row.room_blocked ? { roomBlocked: true } : {}),
+    ...(row.managed_revision ? { managedRevision: row.managed_revision } : {}),
   };
 }
 
@@ -523,6 +558,7 @@ function mapMessage(row: MessageRow): ChatMessage {
   return {
     id: row.id,
     roomId: row.room_id,
+    ...(row.session_id ? { sessionId: row.session_id } : {}),
     seq: row.seq,
     senderId: row.sender_id,
     senderName: row.sender_name,
@@ -560,7 +596,9 @@ function parseMessageMeta(
   | "approval"
   | "via"
   | "attachments"
+  | "attachmentsCleared"
   | "text"
+  | "gitHandoff"
   | "todoHandoff"
   | "quote"
   | "mail"
@@ -574,13 +612,16 @@ function parseMessageMeta(
       approval?: unknown;
       via?: unknown;
       attachments?: unknown;
+      attachmentsCleared?: unknown;
       text?: unknown;
+      gitHandoff?: unknown;
       todoHandoff?: unknown;
       quote?: unknown;
       mail?: unknown;
       withdrawn?: unknown;
     };
     const text = serverTextSchema.safeParse(value.text);
+    const gitHandoff = gitHandoffSchema.safeParse(value.gitHandoff);
     const todoHandoff = todoHandoffSchema.safeParse(value.todoHandoff);
     const quote = messageQuoteSchema.safeParse(value.quote);
     const mail = mailNoticeSchema.safeParse(value.mail);
@@ -597,7 +638,9 @@ function parseMessageMeta(
       ...(withdrawn.success ? { withdrawn: withdrawn.data } : {}),
       ...(via.success ? { via: via.data } : {}),
       ...(attachments.success ? { attachments: attachments.data } : {}),
+      ...(value.attachmentsCleared === true ? { attachmentsCleared: true } : {}),
       ...(text.success ? { text: text.data } : {}),
+      ...(gitHandoff.success ? { gitHandoff: gitHandoff.data } : {}),
       ...(todoHandoff.success ? { todoHandoff: todoHandoff.data } : {}),
       ...(quote.success ? { quote: quote.data } : {}),
       ...(mail.success ? { mail: mail.data } : {}),
@@ -661,6 +704,7 @@ function mapInvocation(row: InvocationRow): Invocation {
     ...(usage ? { usage } : {}),
     id: row.id,
     roomId: row.room_id,
+    ...(row.session_id ? { sessionId: row.session_id } : {}),
     messageId: row.message_id,
     agentId: row.agent_id,
     agentName: row.agent_name,
@@ -672,7 +716,10 @@ function mapInvocation(row: InvocationRow): Invocation {
       : {}),
     ...(row.parent_invocation_id ? { parentInvocationId: row.parent_invocation_id } : {}),
     ...(row.continuation ? { continuation: row.continuation } : {}),
+    ...(row.git_handoff ? { gitHandoff: gitHandoffSchema.parse(JSON.parse(row.git_handoff)) } : {}),
+    ...(row.git_head ? { gitHead: row.git_head } : {}),
     ...(row.lane_key ? { laneKey: row.lane_key } : {}),
+    ...(row.dispatched_as_lead != null ? { lead: row.dispatched_as_lead === 1 } : {}),
     status: row.status,
     ...(row.block_reason ? { blockReason: row.block_reason } : {}),
     ...(row.detail ? { detail: row.detail } : {}),
@@ -1109,6 +1156,19 @@ export class HiveDatabase {
       CREATE INDEX IF NOT EXISTS room_relays_room ON room_relays(room_id);
     `);
     const localAgentColumns = this.db.pragma("table_info(local_agents)") as Array<{ name: string }>;
+    if (!localAgentColumns.some((column) => column.name === "launch_hash"))
+      this.db.exec("ALTER TABLE local_agents ADD COLUMN launch_hash TEXT");
+    if (!localAgentColumns.some((column) => column.name === "hive_tools")) {
+      this.db.exec("ALTER TABLE local_agents ADD COLUMN hive_tools TEXT");
+    }
+    if (!localAgentColumns.some((column) => column.name === "profile_id")) {
+      this.db.exec("ALTER TABLE local_agents ADD COLUMN profile_id TEXT");
+    }
+    if (!localAgentColumns.some((column) => column.name === "launched_profile")) {
+      this.db.exec("ALTER TABLE local_agents ADD COLUMN launched_profile TEXT");
+    }
+    if (!localAgentColumns.some((c) => c.name === "room_scope"))
+      this.db.exec("ALTER TABLE local_agents ADD COLUMN room_scope TEXT");
     if (!localAgentColumns.some((column) => column.name === "pid")) {
       this.db.exec("ALTER TABLE local_agents ADD COLUMN pid INTEGER");
       this.db.exec("ALTER TABLE local_agents ADD COLUMN pid_started_at TEXT");
@@ -1145,12 +1205,21 @@ export class HiveDatabase {
     const participantColumns = this.db.pragma("table_info(participants)") as Array<{
       name: string;
     }>;
+    // 老记录不能按名字推测归属，等本机 Bridge 下次接入时再绑定。
+    if (!participantColumns.some((c) => c.name === "managed_agent_id"))
+      this.db.exec("ALTER TABLE participants ADD COLUMN managed_agent_id TEXT");
+    if (!participantColumns.some((c) => c.name === "managed_revision"))
+      this.db.exec("ALTER TABLE participants ADD COLUMN managed_revision TEXT");
     if (!participantColumns.some((column) => column.name === "provider")) {
       this.db.exec("ALTER TABLE participants ADD COLUMN provider TEXT");
     }
     if (!participantColumns.some((column) => column.name === "avatar_url")) {
       this.db.exec("ALTER TABLE participants ADD COLUMN avatar_url TEXT");
     }
+    if (!participantColumns.some((c) => c.name === "room_since_seq"))
+      this.db.exec("ALTER TABLE participants ADD COLUMN room_since_seq INTEGER");
+    if (!participantColumns.some((c) => c.name === "room_blocked"))
+      this.db.exec("ALTER TABLE participants ADD COLUMN room_blocked INTEGER NOT NULL DEFAULT 0");
     if (!participantColumns.some((column) => column.name === "hidden")) {
       this.db.exec("ALTER TABLE participants ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0");
     }
@@ -1246,9 +1315,19 @@ export class HiveDatabase {
       this.db.exec("ALTER TABLE invocations ADD COLUMN parent_invocation_id TEXT");
       this.db.exec("ALTER TABLE invocations ADD COLUMN continuation TEXT");
     }
+    if (!invocationColumns.some((column) => column.name === "git_handoff")) {
+      this.db.exec("ALTER TABLE invocations ADD COLUMN git_handoff TEXT");
+    }
+    if (!invocationColumns.some((column) => column.name === "git_head")) {
+      this.db.exec("ALTER TABLE invocations ADD COLUMN git_head TEXT");
+    }
     if (!invocationColumns.some((column) => column.name === "lane_key")) {
       // 这次调用属于 Agent 的哪一道会话（见 Invocation.laneKey）；老数据为空，按主道处理
       this.db.exec("ALTER TABLE invocations ADD COLUMN lane_key TEXT");
+    }
+    if (!invocationColumns.some((column) => column.name === "dispatched_as_lead")) {
+      // NULL 表示旧调用没有记下派发原因。新调用写 0 或 1，重连、重试时不再根据当时的成员猜测。
+      this.db.exec("ALTER TABLE invocations ADD COLUMN dispatched_as_lead INTEGER");
     }
     if (!invocationColumns.some((column) => column.name === "question_message_id")) {
       // 等人回答时 Agent 发的那条提问（见 Invocation.questionMessageId）；老数据为空，网页按旧办法找
@@ -1272,6 +1351,23 @@ export class HiveDatabase {
       // 提问的题目定义 / 点选答案（JSON，见 ChatMessage.question / answer）
       this.db.exec("ALTER TABLE messages ADD COLUMN meta TEXT");
     }
+    if (!messageColumns.some((column) => column.name === "session_id"))
+      this.db.exec("ALTER TABLE messages ADD COLUMN session_id TEXT");
+    if (!invocationColumns.some((column) => column.name === "session_id"))
+      this.db.exec("ALTER TABLE invocations ADD COLUMN session_id TEXT");
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS room_sessions (
+        id TEXT PRIMARY KEY, room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+        title TEXT NOT NULL, source_message_id TEXT, archived INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS room_sessions_room ON room_sessions(room_id);
+      CREATE INDEX IF NOT EXISTS messages_session ON messages(room_id, session_id, seq);
+      CREATE TABLE IF NOT EXISTS session_inbox (
+        agent_id TEXT NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
+        session_id TEXT NOT NULL REFERENCES room_sessions(id) ON DELETE CASCADE,
+        seq INTEGER NOT NULL, PRIMARY KEY(agent_id, session_id)
+      );
+    `);
     this.backfillGroupChatter();
     // 当前话题从哪条开始（currentTopicSeq）：分隔线很少，部分索引很小，不用扫整个房间
     this.db.exec(
@@ -1313,6 +1409,9 @@ export class HiveDatabase {
       this.db.exec(
         "ALTER TABLE rooms ADD COLUMN workspace_files_guests INTEGER NOT NULL DEFAULT 0",
       );
+    }
+    if (!roomColumns.some((column) => column.name === "attachment_quota_bytes")) {
+      this.db.exec("ALTER TABLE rooms ADD COLUMN attachment_quota_bytes INTEGER");
     }
     if (!roomColumns.some((column) => column.name === "retention")) {
       // 消息保留（JSON：days、scope）；NULL 表示没手动改过，按默认值走（见 protocol 的 DEFAULT_ROOM_RETENTION）
@@ -1671,8 +1770,9 @@ export class HiveDatabase {
     this.db.transaction(() => {
       for (const [roomId, requested] of Object.entries(positions)) {
         if (!Number.isSafeInteger(requested) || requested <= 0) continue;
-        if (!roomExists.get(roomId)) continue;
-        const seq = Math.min(requested, this.latestSeq(roomId));
+        const [id, sessionId] = roomId.split("/");
+        if (!id || !roomExists.get(id) || (sessionId && !this.session(id, sessionId))) continue;
+        const seq = Math.min(requested, this.latestSeq(id, sessionId ?? "main"));
         const before = current.get(reader, roomId) as { seq: number } | undefined;
         if (seq <= (before?.seq ?? 0)) continue;
         upsert.run(reader, roomId, seq, at);
@@ -1826,7 +1926,9 @@ export class HiveDatabase {
     const todos = run("DELETE FROM room_todos WHERE room_id = ?");
     run("DELETE FROM agent_usage WHERE room_id = ?");
     run(
-      "DELETE FROM read_positions WHERE room_id = ? OR substr(reader, 1, ?) = ?",
+      "DELETE FROM read_positions WHERE room_id = ? OR substr(room_id,1,?) = ? OR substr(reader, 1, ?) = ?",
+      roomId.length + 1,
+      roomId + "/",
       guestPrefix.length,
       guestPrefix,
     );
@@ -1847,6 +1949,13 @@ export class HiveDatabase {
       } catch {
         // 置顶读不出来就不动它：只影响侧栏顺序
       }
+    }
+    // 同 ID 重建的房间不能继承旧房间的显式选中或排除。
+    for (const row of this.db
+      .prepare("SELECT name, room_scope FROM local_agents WHERE room_scope IS NOT NULL")
+      .all() as Array<{ name: string; room_scope: string }>) {
+      const scope = agentRoomScopeSchema.parse(JSON.parse(row.room_scope));
+      this.writeRoomScope(row.name, withAgentRoom(scope, roomId, scope.mode === "all"));
     }
     this.db.prepare("DELETE FROM rooms WHERE id = ?").run(roomId);
     return { messages, invocations, whiteboard, todos, schedules, members };
@@ -1981,10 +2090,15 @@ export class HiveDatabase {
     persona?: string;
     provider?: AgentProvider;
     avatarUrl?: string;
+    /** 只由服务端核实本机启动标记后传入，不能从客户端字段直接取。 */
+    managedAgentId?: string;
   }): Participant {
     const usernameKey = input.username.toLocaleLowerCase();
     // 内置 Agent 改名前（pi）起的 Bridge 重连时还报旧名：记成 bee，成员列表照样显示 Bee 和蜜蜂头像
     const provider = input.provider === "pi" ? "bee" : (input.provider ?? null);
+    // 重连复用成员 ID，但不能复用上一次连接的确认。手动接入同时清掉先前绑定。
+    const managedId = input.type === "agent" ? (input.managedAgentId ?? null) : null;
+    const revision = managedId ? randomUUID() : null;
     const existing = this.db
       .prepare("SELECT * FROM participants WHERE room_id = ? AND username_key = ?")
       .get(input.roomId, usernameKey) as ParticipantRow | undefined;
@@ -1996,13 +2110,15 @@ export class HiveDatabase {
       // 重连只算在线，不算活跃：last_active_at 不动
       this.db
         .prepare(
-          "UPDATE participants SET username = ?, persona = ?, provider = ?, avatar_url = ?, status = 'online', hidden = 0, last_seen_at = ? WHERE id = ?",
+          "UPDATE participants SET username = ?, persona = ?, provider = ?, avatar_url = ?, managed_agent_id = ?, managed_revision = ?, status = 'online', hidden = 0, last_seen_at = ? WHERE id = ?",
         )
         .run(
           input.username,
           input.persona ?? null,
           provider,
           input.avatarUrl ?? null,
+          managedId,
+          revision,
           now,
           existing.id,
         );
@@ -2012,7 +2128,7 @@ export class HiveDatabase {
     const id = randomUUID();
     this.db
       .prepare(
-        "INSERT INTO participants(id, room_id, username, username_key, type, status, persona, provider, avatar_url, joined_at, last_seen_at, last_active_at) VALUES(?, ?, ?, ?, ?, 'online', ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO participants(id, room_id, username, username_key, type, status, persona, provider, avatar_url, managed_agent_id, managed_revision, joined_at, last_seen_at, last_active_at) VALUES(?, ?, ?, ?, ?, 'online', ?, ?, ?, ?, ?, ?, ?, ?)",
       )
       .run(
         id,
@@ -2023,6 +2139,8 @@ export class HiveDatabase {
         input.persona ?? null,
         provider,
         input.avatarUrl ?? null,
+        managedId,
+        revision,
         now,
         now,
         now,
@@ -2031,14 +2149,28 @@ export class HiveDatabase {
   }
 
   /** Hive MCP 未读游标：未建立过时返回 undefined */
-  getInboxCursor(participantId: string): number | undefined {
+  getInboxCursor(participantId: string, sessionId?: string): number | undefined {
+    if (sessionId)
+      return (
+        this.db
+          .prepare("SELECT seq FROM session_inbox WHERE agent_id=? AND session_id=?")
+          .get(participantId, sessionId) as { seq: number } | undefined
+      )?.seq;
     const row = this.db
       .prepare("SELECT inbox_seq FROM participants WHERE id = ?")
       .get(participantId) as { inbox_seq: number | null } | undefined;
     return row?.inbox_seq ?? undefined;
   }
 
-  setInboxCursor(participantId: string, seq: number): void {
+  setInboxCursor(participantId: string, seq: number, sessionId?: string): void {
+    if (sessionId) {
+      this.db
+        .prepare(
+          "INSERT OR REPLACE INTO session_inbox(agent_id,session_id,seq) SELECT ?,id,? FROM room_sessions WHERE id=?",
+        )
+        .run(participantId, seq, sessionId);
+      return;
+    }
     this.db.prepare("UPDATE participants SET inbox_seq = ? WHERE id = ?").run(seq, participantId);
   }
 
@@ -2118,17 +2250,109 @@ export class HiveDatabase {
       .get(roomId) as { seq: number; created_at: string } | undefined;
   }
 
-  latestSeq(roomId: string): number {
+  session(roomId: string, id: string) {
+    return this.db
+      .prepare("SELECT archived,source_message_id FROM room_sessions WHERE room_id=? AND id=?")
+      .get(roomId, id) as { archived: number; source_message_id: string | null } | undefined;
+  }
+
+  private normalizeSessionTitle(title: string): string {
+    const name = stripUnsafeCharacters(title).replace(/\s+/g, " ").trim();
+    if (!name || name.length > 80)
+      throw new HiveError("INVALID_SESSION", serverText("error.session.titleInvalid"));
+    return name;
+  }
+
+  createSession(roomId: string, title: string, sourceMessageId?: string): string {
+    const name = this.normalizeSessionTitle(title);
+    const source = sourceMessageId ? this.getMessage(sourceMessageId) : undefined;
+    if (sourceMessageId && (!source || source.roomId !== roomId || source.deletedAt))
+      throw new HiveError("INVALID_SESSION", serverText("error.request.invalid"));
+    const id = randomUUID();
+    this.db
+      .prepare("INSERT INTO room_sessions(id,room_id,title,source_message_id) VALUES(?,?,?,?)")
+      .run(id, roomId, name, sourceMessageId ?? null);
+    return id;
+  }
+
+  renameSession(roomId: string, id: string, title: string): boolean {
+    const name = this.normalizeSessionTitle(title);
+    return (
+      this.db
+        .prepare("UPDATE room_sessions SET title=? WHERE room_id=? AND id=?")
+        .run(name, roomId, id).changes > 0
+    );
+  }
+
+  archiveSession(roomId: string, id: string, archived: boolean): boolean {
+    return (
+      this.db
+        .prepare("UPDATE room_sessions SET archived=? WHERE room_id=? AND id=?")
+        .run(archived ? 1 : 0, roomId, id).changes > 0
+    );
+  }
+
+  /** 列表只带定位信息。源消息撤回后，客户端与 Agent 都不再得到其内容。 */
+  sessions(roomId: string): RoomSession[] {
+    const rows = this.db
+      .prepare(
+        `SELECT s.id,s.title,s.archived,m.id AS source_id,m.seq,m.sender_name
+      FROM room_sessions s LEFT JOIN messages m ON m.id=s.source_message_id AND m.room_id=s.room_id AND m.deleted_at IS NULL
+      WHERE s.room_id=? ORDER BY s.rowid DESC`,
+      )
+      .all(roomId) as Array<{
+      id: string;
+      title: string;
+      archived: number;
+      source_id: string | null;
+      seq: number;
+      sender_name: string;
+    }>;
+    if (!rows.length) return [];
+    const edges = this.db.prepare(`SELECT
+      COALESCE((SELECT MIN(seq) FROM messages WHERE room_id=@room AND session_id IS @id),0) firstSeq,
+      COALESCE((SELECT MAX(seq) FROM messages WHERE room_id=@room AND session_id IS @id),0) latestSeq,
+      COALESCE((SELECT MAX(seq) FROM messages WHERE room_id=@room AND session_id IS @id AND ${COUNTS_AS_UNREAD}),0) unreadSeq`);
+    const bounds = (id: string | null) =>
+      edges.get({ room: roomId, id }) as Pick<RoomSession, "firstSeq" | "latestSeq" | "unreadSeq">;
+    return [
+      { id: "main", title: "", archived: false, ...bounds(null) },
+      ...rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        archived: !!row.archived,
+        ...bounds(row.id),
+        ...(row.source_id
+          ? { source: { messageId: row.source_id, seq: row.seq, senderName: row.sender_name } }
+          : {}),
+      })),
+    ];
+  }
+
+  /** 不传时用于全房间同步；传 main 时只看旧消息及主对话。 */
+  private sessionFilter(sessionId?: string) {
+    return sessionId === undefined
+      ? { sql: "", args: [] }
+      : { sql: " AND session_id IS ?", args: [sessionId === "main" ? null : sessionId] };
+  }
+
+  latestSeq(roomId: string, sessionId?: string): number {
+    const filter = this.sessionFilter(sessionId);
     const row = this.db
-      .prepare("SELECT COALESCE(MAX(seq), 0) AS latest FROM messages WHERE room_id = ?")
-      .get(roomId) as { latest: number };
+      .prepare(
+        `SELECT COALESCE(MAX(seq), 0) AS latest FROM messages WHERE room_id = ?${filter.sql}`,
+      )
+      .get(roomId, ...filter.args) as { latest: number };
     return row.latest;
   }
 
-  getMessages(roomId: string, afterSeq = 0, limit = 200): ChatMessage[] {
+  getMessages(roomId: string, afterSeq = 0, limit = 200, sessionId?: string): ChatMessage[] {
+    const filter = this.sessionFilter(sessionId);
     const rows = this.db
-      .prepare("SELECT * FROM messages WHERE room_id = ? AND seq > ? ORDER BY seq ASC LIMIT ?")
-      .all(roomId, afterSeq, limit) as MessageRow[];
+      .prepare(
+        `SELECT * FROM messages WHERE room_id = ?${filter.sql} AND seq > ? ORDER BY seq ASC LIMIT ?`,
+      )
+      .all(roomId, ...filter.args, afterSeq, limit) as MessageRow[];
     return rows.map(mapMessage);
   }
 
@@ -2136,39 +2360,48 @@ export class HiveDatabase {
    * 往前翻页：seq 小于 beforeSeq 的最近 limit 条，按 seq 升序返回。走 (room_id, seq) 索引，
    * 只扫要返回的这几行，几千条的房间翻到最早也不慢
    */
-  getMessagesBefore(roomId: string, beforeSeq: number, limit = 100): ChatMessage[] {
+  getMessagesBefore(
+    roomId: string,
+    beforeSeq: number,
+    limit = 100,
+    sessionId?: string,
+  ): ChatMessage[] {
+    const filter = this.sessionFilter(sessionId);
     const rows = this.db
       .prepare(
-        "SELECT * FROM (SELECT * FROM messages WHERE room_id = ? AND seq < ? ORDER BY seq DESC LIMIT ?) ORDER BY seq ASC",
+        `SELECT * FROM (SELECT * FROM messages WHERE room_id = ?${filter.sql} AND seq < ? ORDER BY seq DESC LIMIT ?) ORDER BY seq ASC`,
       )
-      .all(roomId, beforeSeq, limit) as MessageRow[];
+      .all(roomId, ...filter.args, beforeSeq, limit) as MessageRow[];
     return rows.map(mapMessage);
   }
 
   /** 房间现存最早一条消息的 seq，没有消息为 0；网页据此判断往上还有没有更早的 */
-  firstSeq(roomId: string): number {
+  firstSeq(roomId: string, sessionId?: string): number {
+    const filter = this.sessionFilter(sessionId);
     const row = this.db
-      .prepare("SELECT COALESCE(MIN(seq), 0) AS first FROM messages WHERE room_id = ?")
-      .get(roomId) as { first: number };
+      .prepare(`SELECT COALESCE(MIN(seq), 0) AS first FROM messages WHERE room_id = ?${filter.sql}`)
+      .get(roomId, ...filter.args) as { first: number };
     return row.first;
   }
 
-  getRecentMessages(roomId: string, limit = 100): ChatMessage[] {
+  getRecentMessages(roomId: string, limit = 100, sessionId?: string): ChatMessage[] {
+    const filter = this.sessionFilter(sessionId);
     const rows = this.db
       .prepare(
-        "SELECT * FROM (SELECT * FROM messages WHERE room_id = ? ORDER BY seq DESC LIMIT ?) ORDER BY seq ASC",
+        `SELECT * FROM (SELECT * FROM messages WHERE room_id = ?${filter.sql} ORDER BY seq DESC LIMIT ?) ORDER BY seq ASC`,
       )
-      .all(roomId, limit) as MessageRow[];
+      .all(roomId, ...filter.args, limit) as MessageRow[];
     return rows.map(mapMessage);
   }
 
   /** 当前话题的起点：最近一条话题分隔的 seq，没有则为 0 */
-  currentTopicSeq(roomId: string): number {
+  currentTopicSeq(roomId: string, sessionId?: string): number {
+    const filter = this.sessionFilter(sessionId);
     const row = this.db
       .prepare(
-        "SELECT COALESCE(MAX(seq), 0) AS seq FROM messages WHERE room_id = ? AND kind = 'topic'",
+        `SELECT COALESCE(MAX(seq), 0) AS seq FROM messages WHERE room_id = ?${filter.sql} AND kind = 'topic'`,
       )
-      .get(roomId) as { seq: number };
+      .get(roomId, ...filter.args) as { seq: number };
     return row.seq;
   }
 
@@ -2208,6 +2441,13 @@ export class HiveDatabase {
       }
       const invocations = this.db.prepare("DELETE FROM invocations WHERE room_id = ?").run(roomId);
       const messages = this.db.prepare("DELETE FROM messages WHERE room_id = ?").run(roomId);
+      this.db.prepare("DELETE FROM room_sessions WHERE room_id = ?").run(roomId);
+      if (this.tableExists("managed_worktree_session_focus")) {
+        this.db.prepare("DELETE FROM managed_worktree_session_focus WHERE room_id = ?").run(roomId);
+      }
+      this.db
+        .prepare("DELETE FROM read_positions WHERE substr(room_id,1,?) = ?")
+        .run(roomId.length + 1, roomId + "/");
       this.db.prepare("DELETE FROM room_relays WHERE room_id = ?").run(roomId);
       // 消息和调用都没了：待执行、暂停的定时任务一并取消，已发出的不再补发说明（界面上仍留着记录）
       const now = new Date().toISOString();
@@ -2251,6 +2491,60 @@ export class HiveDatabase {
     const row = this.db.prepare("SELECT * FROM messages WHERE id = ?").get(id) as
       MessageRow | undefined;
     return row ? mapMessage(row) : undefined;
+  }
+
+  /** 旧版本没有记录提问轮次。 */
+  questionAttempt(id: string): number | undefined {
+    const row = this.db
+      .prepare(
+        `SELECT CASE WHEN json_valid(meta) THEN json_extract(meta, '$.questionAttempt') END AS attempt
+           FROM messages WHERE id = ? AND kind = 'question'`,
+      )
+      .get(id) as { attempt: number | null } | undefined;
+    return row?.attempt ?? undefined;
+  }
+
+  /** 旧版在交付后仍会改写答复 ID。撤回只清正文，也要计入曾经存在的候选答复。 */
+  hasEarlierReply(question: ChatMessage, replySeq: number): boolean {
+    return Boolean(
+      this.db
+        .prepare(
+          `SELECT 1 FROM messages
+           WHERE room_id = ? AND seq > ? AND seq < ? AND sender_id = ? AND parent_message_id = ?
+             AND kind IS NULL LIMIT 1`,
+        )
+        .get(question.roomId, question.seq, replySeq, question.senderId, question.parentMessageId),
+    );
+  }
+
+  /** 看这次调用里最后一次提问的序号。收回不会抹掉提问的先后顺序，审批单独处理。 */
+  laterQuestionSeq(question: ChatMessage): number | undefined {
+    const row = this.db
+      .prepare(
+        `SELECT seq FROM messages
+         WHERE trace_id = ? AND sender_type = 'agent' AND seq > ?
+           AND sender_id = ? AND parent_message_id = ? AND kind = 'question'
+           AND (CASE WHEN json_valid(meta) THEN json_extract(meta, '$.approval') END) IS NULL
+         ORDER BY seq DESC LIMIT 1`,
+      )
+      .get(question.traceId, question.seq, question.senderId, question.parentMessageId) as
+      { seq: number } | undefined;
+    return row?.seq;
+  }
+
+  /** 同一任务的两个提问之间，是否已有回答唤醒了提问者。普通引用或别的任务的回答不算。 */
+  hasInterveningAnswer(question: ChatMessage, nextSeq: number): boolean {
+    return Boolean(
+      this.db
+        .prepare(
+          `SELECT 1 FROM messages a
+           JOIN messages q ON q.id = a.reply_to_message_id
+           JOIN invocations i ON i.message_id = a.id AND i.agent_id = q.sender_id
+           WHERE a.room_id = ? AND a.seq > ? AND a.seq < ? AND a.sender_type = 'human'
+             AND q.kind = 'question' AND q.sender_id = ? AND q.parent_message_id = ? LIMIT 1`,
+        )
+        .get(question.roomId, question.seq, nextSeq, question.senderId, question.parentMessageId),
+    );
   }
 
   /**
@@ -2336,6 +2630,27 @@ export class HiveDatabase {
       }
     }
 
+    // 回执、问题、答复、进度都沿原消息走。禁止跨会话指定父消息，以免回答误唤醒别的任务。
+    const reply = input.replyToMessageId ? this.getMessage(input.replyToMessageId) : undefined;
+    const origin = parent ?? (reply?.roomId === sender.roomId ? reply : undefined);
+    const sessionId = origin ? origin.sessionId : input.sessionId;
+    if (
+      (input.sessionId && input.sessionId !== sessionId) ||
+      (reply?.roomId === sender.roomId && reply.sessionId !== sessionId)
+    )
+      throw new HiveError("SESSION_MISMATCH", serverText("error.request.invalid"));
+    if (sessionId) {
+      const session = this.session(sender.roomId, sessionId);
+      if (
+        !session ||
+        (session.archived &&
+          sender.type === "human" &&
+          reply?.kind !== "question" &&
+          input.kind !== "schedule")
+      )
+        throw new HiveError("SESSION_UNAVAILABLE", serverText("error.request.invalid"));
+    }
+
     // 转交链不限深度、不限总条数（rd #6608）：hopCount 只用来记账和挑回复挂在哪条消息下，
     // 防失控靠每分钟条数和派发时的来回检测（见 app.ts budgetBlock）
     const traceId = parent?.traceId ?? randomUUID();
@@ -2376,8 +2691,8 @@ export class HiveDatabase {
           `INSERT INTO messages(
           id, room_id, sender_id, sender_name, sender_type, content, mentions,
           reply_to_message_id, trace_id, parent_message_id, hop_count, client_message_id, created_at,
-          kind, meta
-        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          kind, session_id, meta
+        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -2394,21 +2709,26 @@ export class HiveDatabase {
           input.clientMessageId,
           createdAt,
           input.kind ?? null,
+          sessionId ?? null,
           input.question ||
+            input.questionAttempt ||
             input.answer ||
             input.approval ||
             input.via ||
             attachments ||
             input.text ||
+            input.gitHandoff ||
             input.todoHandoff ||
             input.mail ||
             quote
             ? JSON.stringify({
                 ...(quote ? { quote } : {}),
                 ...(input.mail ? { mail: input.mail } : {}),
+                ...(input.gitHandoff ? { gitHandoff: input.gitHandoff } : {}),
                 ...(input.todoHandoff ? { todoHandoff: input.todoHandoff } : {}),
                 ...(input.text ? { text: input.text } : {}),
                 ...(input.question ? { question: input.question } : {}),
+                ...(input.questionAttempt ? { questionAttempt: input.questionAttempt } : {}),
                 ...(input.approval ? { approval: input.approval } : {}),
                 ...(input.answer ? { answer: input.answer } : {}),
                 ...(input.via ? { via: input.via } : {}),
@@ -2608,6 +2928,7 @@ export class HiveDatabase {
   createInvocation(input: {
     message: ChatMessage;
     agent: Participant;
+    lead?: boolean;
     status: "queued" | "blocked";
     blockReason?: InvocationBlockReason;
     detail?: DetailInput;
@@ -2625,8 +2946,8 @@ export class HiveDatabase {
           id, room_id, message_id, agent_id, agent_name, requester_id, requester_name,
           requester_type, status, block_reason, detail, detail_text, parent_invocation_id,
           continuation, lane_key, on_behalf_of_id, on_behalf_of_name, attempts, created_at,
-          updated_at
-        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+          updated_at, git_handoff, dispatched_as_lead, session_id
+        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -2647,6 +2968,9 @@ export class HiveDatabase {
         onBehalfOf?.name ?? null,
         now,
         now,
+        input.message.gitHandoff ? JSON.stringify(input.message.gitHandoff) : null,
+        input.lead ? 1 : 0,
+        input.message.sessionId ?? null,
       );
     return { invocation: this.getInvocation(id)!, created: true };
   }
@@ -3163,6 +3487,8 @@ export class HiveDatabase {
       blockReason: "block_reason",
       detail: "detail",
       progress: "progress",
+      gitHead: "git_head",
+      continuation: "continuation",
       runtime: "runtime",
       replyMessageId: "reply_message_id",
       questionMessageId: "question_message_id",
@@ -3517,7 +3843,7 @@ export class HiveDatabase {
     const rows = this.db
       .prepare(
         `SELECT c.*,
-           EXISTS (SELECT 1 FROM invocations d WHERE d.room_id = c.room_id AND d.agent_id = c.agent_id
+           EXISTS (SELECT 1 FROM invocations d WHERE d.room_id = c.room_id AND d.agent_id = c.agent_id AND d.session_id IS c.session_id
              AND d.status = 'completed' AND d.created_at > c.created_at) AS later_completed
          FROM invocations c
          WHERE c.resolved_at IS NULL
@@ -3525,9 +3851,9 @@ export class HiveDatabase {
            AND (c.status IN ('failed', 'timed_out')
              OR (c.status = 'blocked' AND COALESCE(c.block_reason, '') <> 'guest_approval'))
            AND (
-             EXISTS (SELECT 1 FROM invocations d WHERE d.room_id = c.room_id AND d.agent_id = c.agent_id
+             EXISTS (SELECT 1 FROM invocations d WHERE d.room_id = c.room_id AND d.agent_id = c.agent_id AND d.session_id IS c.session_id
                AND d.status = 'completed' AND d.created_at > c.created_at)
-             OR EXISTS (SELECT 1 FROM messages m WHERE m.room_id = c.room_id AND m.kind = 'topic'
+             OR EXISTS (SELECT 1 FROM messages m WHERE m.room_id = c.room_id AND m.session_id IS c.session_id AND m.kind = 'topic'
                AND m.created_at > c.created_at)
            )`,
       )
@@ -4237,6 +4563,68 @@ export class HiveDatabase {
     return [...removed.values()].filter((agent) => !current.has(agent.name.toLocaleLowerCase()));
   }
 
+  agentRoomScope(name: string): AgentRoomScope | undefined {
+    const row = this.db
+      .prepare("SELECT room_scope FROM local_agents WHERE name_key = ?")
+      .get(name.toLocaleLowerCase()) as { room_scope: string | null } | undefined;
+    if (!row?.room_scope) return undefined;
+    return agentRoomScopeSchema.parse(JSON.parse(row.room_scope));
+  }
+
+  agentAllowed(roomId: string, name: string, guest = false): boolean {
+    const scope = guest ? undefined : this.agentRoomScope(name);
+    if (scope) return agentJoinsRoom(scope, roomId);
+    return !this.findParticipant(roomId, name)?.roomBlocked;
+  }
+
+  private writeRoomScope(name: string, scope: AgentRoomScope) {
+    this.db
+      .prepare("UPDATE local_agents SET room_scope = ? WHERE name_key = ?")
+      .run(
+        scope.mode === "all" && !scope.except.length ? null : JSON.stringify(scope),
+        name.toLocaleLowerCase(),
+      );
+  }
+
+  setRoomBlocked(member: Participant, blocked: boolean) {
+    if (blocked === !!member.roomBlocked) return;
+    if (blocked && (member.status === "busy" || this.listOpenInvocationsForAgent(member.id).length))
+      throw new HiveError(
+        "AGENT_ROOM_BUSY",
+        serverText("error.room.busyAgent", { name: member.username, room: member.roomId }),
+      );
+    this.db
+      .prepare("UPDATE participants SET room_blocked = ?, room_since_seq = ? WHERE id = ?")
+      .run(blocked ? 1 : 0, blocked ? null : this.latestSeq(member.roomId), member.id);
+  }
+
+  setAgentRoomScope(name: string, scope: AgentRoomScope): string[] {
+    return this.db.transaction(() => {
+      const rooms = this.db.prepare("SELECT id FROM rooms").all() as Array<{ id: string }>;
+      const ids = scope.mode === "all" ? scope.except : scope.rooms;
+      const known = new Set(rooms.map((room) => room.id));
+      if (ids.some((id) => !known.has(id)))
+        throw new HiveError("ROOM_SCOPE_INVALID", serverText("error.room.invalidScope"));
+      const previous = this.agentRoomScope(name);
+      const changed = rooms
+        .filter((room) => agentJoinsRoom(previous, room.id) !== agentJoinsRoom(scope, room.id))
+        .map((room) => room.id);
+      const guest = this.tableExists("access_sessions")
+        ? this.db.prepare(
+            "SELECT 1 FROM access_sessions WHERE kind='agent' AND room_id=? AND username_key=?",
+          )
+        : undefined;
+      for (const member of this.participantsNamed(name)) {
+        if (member.type !== "agent" || guest?.get(member.roomId, name.toLocaleLowerCase()))
+          continue;
+        const blocked = !agentJoinsRoom(scope, member.roomId);
+        this.setRoomBlocked(member, blocked);
+      }
+      this.writeRoomScope(name, scope);
+      return changed;
+    })();
+  }
+
   hideParticipant(id: string): Participant {
     this.db.prepare("UPDATE participants SET hidden = 1 WHERE id = ?").run(id);
     return this.getParticipant(id)!;
@@ -4245,10 +4633,14 @@ export class HiveDatabase {
   createLocalAgent(
     input: Omit<LocalAgentConfig, "id" | "createdAt" | "autostart">,
     roomIdentity?: CreateLocalAgentRequest["roomIdentity"],
+    scope?: AgentRoomScope,
   ): LocalAgentConfig {
     // 配置和身份一起落库，再启动 Bridge。首次快照直接带上身份，重连仍走原来的覆盖规则。
     return this.db.transaction(() => {
+      if (roomIdentity && !agentJoinsRoom(scope, roomIdentity.roomId))
+        throw new HiveError("ROOM_SCOPE_INVALID", serverText("error.room.identityScope"));
       const config = this.insertLocalAgent(input);
+      this.setAgentRoomScope(config.name, scope ?? { mode: "all", except: [] });
       if (roomIdentity) {
         const { roomId, identity, ownerName } = roomIdentity;
         let member = this.findParticipant(roomId, input.name);
@@ -4300,8 +4692,8 @@ export class HiveDatabase {
     };
     this.db
       .prepare(
-        `INSERT INTO local_agents(id, provider, name, name_key, access, cwd, model, autostart, created_at, mcp_disabled, avatar_url)
-         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO local_agents(id, provider, name, name_key, access, cwd, model, autostart, created_at, mcp_disabled, avatar_url, profile_id, hive_tools)
+         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         config.id,
@@ -4315,8 +4707,22 @@ export class HiveDatabase {
         config.createdAt,
         JSON.stringify(config.mcpDisabled ?? []),
         config.avatarUrl ?? null,
+        config.profileId ?? null,
+        config.hiveTools ?? null,
       );
     return config;
+  }
+
+  setLocalAgentHiveTools(id: string, tools: "full" | "compact"): void {
+    this.db.prepare("UPDATE local_agents SET hive_tools = ? WHERE id = ?").run(tools, id);
+  }
+
+  setLocalAgentProfile(id: string, profile: string): void {
+    this.db.prepare("UPDATE local_agents SET profile_id = ? WHERE id = ?").run(profile, id);
+  }
+
+  setLaunchedProfile(id: string, stamp: string): void {
+    this.db.prepare("UPDATE local_agents SET launched_profile = ? WHERE id = ?").run(stamp, id);
   }
 
   /** 手动停止的 Agent 不随服务重启自动拉起，再次启动后恢复 */
@@ -4326,11 +4732,41 @@ export class HiveDatabase {
       .run(autostart ? 1 : 0, id);
   }
 
+  /** 每次启动使用独立标记。只存摘要，交接后仍能识别被接管的 Bridge。 */
+  beginLocalAgentLaunch(id: string): string {
+    const launchId = randomUUID();
+    this.db
+      .prepare("UPDATE local_agents SET launch_hash = ? WHERE id = ?")
+      .run(createHash("sha256").update(launchId).digest("hex"), id);
+    return launchId;
+  }
+
+  matchLocalLaunch(name: string, provider: string, launchId: string): string | undefined {
+    const row = this.db
+      .prepare(
+        "SELECT id FROM local_agents WHERE name_key = ? AND provider = ? AND launch_hash = ?",
+      )
+      .get(
+        name.toLocaleLowerCase(),
+        provider,
+        createHash("sha256").update(launchId).digest("hex"),
+      ) as { id: string } | undefined;
+    return row?.id;
+  }
+
+  isManagedMember(memberId: string, agentId: string): boolean {
+    return !!this.db
+      .prepare("SELECT 1 FROM participants WHERE id = ? AND managed_agent_id = ?")
+      .get(memberId, agentId);
+  }
+
   /** 记下本机 Agent 当前的进程；null 表示已退出 */
   setLocalAgentProcess(id: string, pid: number | null, startedAt: string | null): void {
     this.db
-      .prepare("UPDATE local_agents SET pid = ?, pid_started_at = ? WHERE id = ?")
-      .run(pid, startedAt, id);
+      .prepare(
+        "UPDATE local_agents SET pid = ?, pid_started_at = ?, launch_hash = CASE WHEN ? IS NULL THEN NULL ELSE launch_hash END WHERE id = ?",
+      )
+      .run(pid, startedAt, pid, id);
   }
 
   /** 工作目录用不了时由 Supervisor 改成主目录（见 local-agents.ts checkCwd） */
@@ -4358,7 +4794,7 @@ export class HiveDatabase {
       .run(names.length ? JSON.stringify(names) : null, id);
   }
 
-  private tableExists(name: string): boolean {
+  tableExists(name: string): boolean {
     return Boolean(
       this.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name),
     );
@@ -4531,6 +4967,7 @@ export class HiveDatabase {
           .run(name, oldKey);
       for (const table of [
         "managed_worktree_focus",
+        "managed_worktree_session_focus",
         "incident_dispatches",
         "incident_lessons",
         "rule_proposals",
@@ -4598,6 +5035,11 @@ export class HiveDatabase {
     return this.db.transaction(() => {
       this.db
         .prepare(
+          "UPDATE participants SET managed_agent_id = NULL, managed_revision = NULL WHERE managed_agent_id = ?",
+        )
+        .run(id);
+      this.db
+        .prepare(
           `INSERT INTO removed_local_agents(name_key, name, provider, cwd, avatar_url)
            SELECT name_key, name, provider, cwd, avatar_url FROM local_agents WHERE id = ?
            ON CONFLICT(name_key) DO UPDATE SET name = excluded.name, provider = excluded.provider,
@@ -4636,7 +5078,11 @@ export class HiveDatabase {
     // 全文索引那条路径上游标要落在 f.rowid 上，全文索引才能自己按 rowid 倒序边取边停
     if (search.beforeSeq !== undefined) add(fts ? "f.rowid < ?" : "m.seq < ?", search.beforeSeq);
     add("m.deleted_at IS NULL");
-    if (roomId) add("m.room_id = ?", roomId);
+    if (roomId) {
+      add("m.room_id = ?", roomId);
+      if (search.sessionId === "main") add("m.session_id IS NULL");
+      else if (search.sessionId) add("m.session_id = ?", search.sessionId);
+    }
     if (roomIds) {
       add(`m.room_id IN (${roomIds.map(() => "?").join(", ")})`);
       params.push(...roomIds);

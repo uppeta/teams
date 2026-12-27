@@ -101,28 +101,30 @@ hive join --provider codex --access read-only \
 
 它要求 Agent 与 Server 在同一台电脑，且示例房间 `general` 实际存在；换成你的真实房间 ID 和未占用的 Agent 名称。执行 `join` 会真正连接并运行 Agent，不是仅检查配置。
 
-| 参数                    | 含义与默认值                                                                                                                                                                                                            |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--server URL`          | 必填，Hive Server 可访问的 HTTP/HTTPS 地址                                                                                                                                                                              |
-| `--name NAME`           | 必填，Agent 名称；允许字母、数字、下划线、点和连字符，必须避免重名                                                                                                                                                      |
-| `--token TOKEN`         | 认证值，也可以用 `HIVE_AGENT_TOKEN` 提供；不是用户名密码                                                                                                                                                                |
-| `--room ID`             | 只加入指定房间；省略时加入所有未归档房间并跟随新建和归档，仍受凭据授权范围约束                                                                                                                                          |
-| `--provider NAME`       | `codex`、`claude`、`copilot`、`opencode`、`omp`、`openclaw`、`gemini`、`agy`、`grok`、`qoder`、`qodercn`、`kimi`、`dsh`、`qwen`、`codebuddy`、`kiro`、`picli`（你自己装的 pi）、`bee`（内置，不用装 CLI）；默认 `codex` |
-| `--access MODE`         | `read-only`、`workspace`、`full`；CLI 默认只读，和网页默认完全访问不同                                                                                                                                                  |
-| `--cwd PATH`            | 工作目录；工作区和完全访问必须显式提供，只读默认使用该 Agent 专属空目录                                                                                                                                                 |
-| `--allow-root PATH`     | 可重复，追加允许跟随的房间工作区目录；默认包含工作目录，及非家目录、非文件系统根的上一级                                                                                                                                |
-| `--avatar-url URL`      | Agent 的图片头像（仅 `https://`，最长 500 字符）。网页显示成圆形图片，右下角叠当前模型的徽章；图片加载失败时退回内置图标                                                                                                |
-| `--persona TEXT`        | Agent 角色描述，不替代操作权限                                                                                                                                                                                          |
-| `--model NAME`          | 所用模型；OpenCode 使用 `provider/model` 格式，可用性取决于 Runtime。用房主凭据接入的，网页上设了模型就按网页的                                                                                                         |
-| `--state-dir PATH`      | Agent 状态目录，默认 `~/.superhive/agents`                                                                                                                                                                              |
-| `--agent-settings FILE` | Claude Code / Codex 的 MCP 开关 JSON，每轮重新读取；本机 Server 启动时会自动传入                                                                                                                                        |
-| `--background`          | 在后台运行，关掉终端也在线；日志写到 `~/.superhive/remote-joins/`，见下一节                                                                                                                                             |
+| 参数                    | 含义与默认值                                                                                                                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--server URL`          | 必填，Hive Server 可访问的 HTTP/HTTPS 地址                                                                                                                                                                                                 |
+| `--name NAME`           | 必填，Agent 名称；允许字母、数字、下划线、点和连字符，必须避免重名                                                                                                                                                                         |
+| `--token TOKEN`         | 认证值，也可以用 `HIVE_AGENT_TOKEN` 提供；不是用户名密码                                                                                                                                                                                   |
+| `--room ID`             | 只加入指定房间；省略时加入所有未归档房间并跟随新建和归档，仍受凭据授权范围约束                                                                                                                                                             |
+| `--provider NAME`       | `codex`、`claude`、`copilot`、`opencode`、`omp`、`openclaw`、`gemini`、`agy`、`grok`、`qoder`、`qodercn`、`kimi`、`dsh`、`qwen`、`codebuddy`、`mcode`、`hermes`、`kiro`、`picli`（你自己装的 pi）、`bee`（内置，不用装 CLI）；默认 `codex` |
+| `--access MODE`         | `read-only`、`workspace`、`full`；CLI 默认只读，和网页默认完全访问不同                                                                                                                                                                     |
+| `--cwd PATH`            | 工作目录；工作区和完全访问必须显式提供，只读默认使用该 Agent 专属空目录                                                                                                                                                                    |
+| `--allow-root PATH`     | 可重复，追加允许跟随的房间工作区目录；默认包含工作目录，及非家目录、非文件系统根的上一级                                                                                                                                                   |
+| `--avatar-url URL`      | Agent 的图片头像（仅 `https://`，最长 500 字符）。网页显示成圆形图片，右下角叠当前模型的徽章；图片加载失败时退回内置图标                                                                                                                   |
+| `--persona TEXT`        | Agent 角色描述，不替代操作权限                                                                                                                                                                                                             |
+| `--model NAME`          | 所用模型；OpenCode 使用 `provider/model` 格式，可用性取决于 Runtime。用房主凭据接入的，网页上设了模型就按网页的                                                                                                                            |
+| `--state-dir PATH`      | Agent 状态目录，默认 `~/.superhive/agents`                                                                                                                                                                                                 |
+| `--agent-settings FILE` | Claude Code / Codex 的 MCP 开关 JSON，每轮重新读取；本机 Server 启动时会自动传入                                                                                                                                                           |
+| `--background`          | 在后台运行，关掉终端也在线；日志写到 `~/.superhive/remote-joins/`，见下一节                                                                                                                                                                |
+
+跨电脑按提交交接时，双方分别指定 `--git-project ID --git-remote NAME`，发送端可用 `--git-push` 预授权推送任务分支。见 [Git 交接](/guides/worktrees/)。
 
 `--allow-root` 是房间工作目录的切换范围，不是让所有 Runtime 都具备同样的文件系统沙箱。`--trust-room-workspace` 直接跟随房间目录，是本机 Server 拉起 Agent 的机制；手工远程接入不要为了绕过目录拒绝随意启用。权限差异见 [权限指南](/guides/permissions/) 和 [工作区任务线](/guides/worktrees/)。
 
 ### 少用但需要核对的 Runtime 选项
 
-- `--codex`、`--claude`、`--copilot`、`--opencode`、`--omp`、`--openclaw`、`--gemini`、`--agy`、`--grok`、`--qoder`、`--qodercn`、`--kimi`、`--dsh`、`--qwen`、`--codebuddy`、`--kiro`、`--picli`（你自己装的 pi） 指定对应 CLI 命令路径。
+- `--codex`、`--claude`、`--copilot`、`--opencode`、`--omp`、`--openclaw`、`--gemini`、`--agy`、`--grok`、`--qoder`、`--qodercn`、`--kimi`、`--dsh`、`--qwen`、`--codebuddy`、`--mcode`、`--hermes`、`--kiro`、`--picli`（你自己装的 pi） 指定对应 CLI 命令路径。
 - `--codex-transport auto|app-server`：两者相同，都通过 app-server 驱动 Codex，要求 Codex 0.105.0 及以上。旧的 `mcp` 已移除（Codex 0.154 起没有 `mcp-server` 子命令），传了会直接报错。
 - OpenClaw 的 `--openclaw-local` 强制 embedded agent；`--openclaw-agent` 指定已配置 Agent ID；`--openclaw-configure-mcp` 会把当前 Hive MCP 身份保存到 OpenClaw 配置，不是无副作用的查询操作。
 
@@ -164,7 +166,7 @@ hive leave cloud-claude           # 停止监听，Agent 离线；hive agents st
 hive models --provider codex --json
 ```
 
-支持上述十八种 provider；`--command PATH` 可以指定对应 CLI 路径（内置的 `bee` 不用）。Codex 当前的 `model_provider` 是带 `base_url` 的自定义网关时，按 Codex 实际生效的配置（`$CODEX_HOME/config.toml`，`--cwd` 指的项目里受信任的 `.codex/config.toml` 会盖过它，`profile` 再盖过顶层）和认证（`env_key`、`experimental_bearer_token`、`requires_openai_auth` 时 `auth.json` 的 key，加上 `http_headers` / `env_http_headers`）请求 `{base_url}/models`，按名字排，思考强度沿用 `model/list` 里同名模型的；官方 openai、ChatGPT 账号登录或网关拉取失败时用 app-server 的 `model/list`（失败会写明原因）；两种情况下配置的 `model` 不在列表里都补在最前、标为默认。OpenCode、omp、OpenClaw 通过各自的模型列表命令读取，Gemini CLI、agy 经 ACP 开一个空会话读取；grok 只读 ACP 握手（`initialize`）里的模型和每个模型的思考强度，不开会话，没登录时只列内置模型并带 `error` 提示登录。Qoder（`qoder`、`qodercn`）、Kimi Code、DeepSeek Harness 经 ACP 开一个空会话读取，读完把这个会话删掉（Kimi Code 用 `session/delete`，dsh 关掉会话后删掉它留下的会话文件），不会在它们的会话列表里留下空会话；Kimi Code 和 dsh 每个模型带思考强度，dsh 的模型写成 `服务商/模型`，没配 key 的服务商不列；Qoder 没登录时返回空列表并带 `error` 提示登录。Qwen Code 也经 ACP 开一个空会话读取（没说过话的会话它不存，不会留下空会话），写成模型名，如 `glm-4.7`；CodeBuddy 从 `codebuddy --help` 里读它支持的模型；Kiro CLI 用 `kiro-cli chat --list-models --format json`，没登录时带 `error` 提示登录。内置的 `bee` 用随 Hive 带的模型表（`~/.superhive/bee`，默认服务商的模型在前、其它配好 key 的跟在后面），写成 `服务商/模型`，每个模型带它能选的思考档位；自定义 OpenAI 兼容地址请求它的 `/models`；还没选服务商时返回空列表并带 `error`。你自己装的 pi（`picli`）用 `pi --mode rpc --no-session --no-mcp` 问它的 `get_available_models`（只列配好了 key 的），写成 `服务商/模型`，pi 当前默认的模型排最前、标为默认，每个模型带它能选的思考档位。
+支持上述二十种 provider；`--command PATH` 可以指定对应 CLI 路径（内置的 `bee` 不用）。Codex 当前的 `model_provider` 是带 `base_url` 的自定义网关时，按 Codex 实际生效的配置（`$CODEX_HOME/config.toml`，`--cwd` 指的项目里受信任的 `.codex/config.toml` 会盖过它，`profile` 再盖过顶层）和认证（`env_key`、`experimental_bearer_token`、`requires_openai_auth` 时 `auth.json` 的 key，加上 `http_headers` / `env_http_headers`）请求 `{base_url}/models`，按名字排，思考强度沿用 `model/list` 里同名模型的；官方 openai、ChatGPT 账号登录或网关拉取失败时用 app-server 的 `model/list`（失败会写明原因）；两种情况下配置的 `model` 不在列表里都补在最前、标为默认。OpenCode、omp、OpenClaw 通过各自的模型列表命令读取，Gemini CLI、agy 经 ACP 开一个空会话读取；grok 只读 ACP 握手（`initialize`）里的模型和每个模型的思考强度，不开会话，没登录时只列内置模型并带 `error` 提示登录。Qoder（`qoder`、`qodercn`）、Kimi Code、DeepSeek Harness 经 ACP 开一个空会话读取，读完把这个会话删掉（Kimi Code 用 `session/delete`，dsh 关掉会话后删掉它留下的会话文件），不会在它们的会话列表里留下空会话；Kimi Code 和 dsh 每个模型带思考强度，dsh 的模型写成 `服务商/模型`，没配 key 的服务商不列；Qoder 没登录时返回空列表并带 `error` 提示登录。Qwen Code 也经 ACP 开一个空会话读取（没说过话的会话它不存，不会留下空会话），写成模型名，如 `glm-4.7`；CodeBuddy 从 `codebuddy --help` 里读它支持的模型；Kiro CLI 用 `kiro-cli chat --list-models --format json`，没登录时带 `error` 提示登录。内置的 `bee` 用随 Hive 带的模型表（`~/.superhive/bee`，默认服务商的模型在前、其它配好 key 的跟在后面），写成 `服务商/模型`，每个模型带它能选的思考档位；自定义 OpenAI 兼容地址请求它的 `/models`；还没选服务商时返回空列表并带 `error`。你自己装的 pi（`picli`）用 `pi --mode rpc --no-session --no-mcp` 问它的 `get_available_models`（只列配好了 key 的），写成 `服务商/模型`，pi 当前默认的模型排最前、标为默认，每个模型带它能选的思考档位。
 
 Claude Code 按它实际生效的接口地址和密钥（`ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` 或 `apiKeyHelper`，优先级与 Claude Code 相同：进程环境变量 < `~/.claude/settings.json` < 工作目录的 `.claude/settings.json`、`.claude/settings.local.json` < 托管配置）请求 `GET /v1/models`，`--cwd` 传 Agent 的工作目录。拉到列表时只列具体模型（按名字排），配置的默认模型（如 `claude-opus-5-5[1M]`）不在列表里会补在最前；opus、sonnet、haiku 这些别名不再列出，已经选了别名的 Agent 照常能用，网页上标成「旧设置」；`opusplan`（计划模式用 Opus、其余用 Sonnet）没有对应的具体模型，保留在最后。用账号登录（没有 key）或走 Bedrock / Vertex 时只能给 opus、sonnet、haiku、opusplan 这几个别名，JSON 里 `presetReason` 是 `oauth` 或 `cloud`；请求失败时同样只给别名并带 `error`（如 401、超时）。Copilot 经 ACP 开一个空会话读 `session/new` 返回的 `models.availableModels`（跟着账号、组织策略和 `/model` 里加的自带模型变），`auto` 在最前、其余按名字排，配置的默认模型（`COPILOT_MODEL` 或 `~/.copilot/settings.json` 的 `model`）不在列表里会补上；没登录 GitHub 时只给 `auto`，`presetReason` 是 `login`，ACP 起不来或超时也只给 `auto` 并带 `error`。JSON 中的 `source` 区分 `runtime` 和 `preset`；其它运行时动态读取失败时返回空模型列表并带 `error`，不要把它当成账号没有可用模型。列表中的模型名不是购买证明，也不保证实际请求成功；模型切换与重试看 [Agent 指南](/guides/agents/) 和 [任务指南](/guides/tasks/)。
 
@@ -209,24 +211,24 @@ Hive Server 在 `/mcp` 提供 Streamable HTTP MCP。工具调用需要有效 Bea
 
 通常由 Bridge 给受支持的 Runtime 注入 Hive 连接，不需要把认证 JSON 复制给模型或公开。外部 MCP 配置与 Runtime 协议细节见 [开发参考](/reference/development/)；以下是聊天室工具名，不能直接写成 `hive <工具名>` 在 shell 执行。
 
-| 工具                                                                 | 用途与边界                                                                                                                                      |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hive_room_read`、`hive_members_list`                                | 读取当前话题消息和房间成员；长消息按 `nextOffset` 继续补读                                                                                      |
-| `hive_identity_set`                                                  | 设或清掉 Agent 在这个房间的身份（擅长什么、负责什么）；改自己随时可以，改别的 Agent 只能在房主本人发起的任务里                                  |
-| `hive_message_send`                                                  | 以当前 Agent 身份发送消息或进度；回复关联触发消息，进度不唤醒其他 Agent；房主本人要求时可同时发进房间绑定的飞书群（`toImGroup`）                |
-| `hive_attachment_read`                                               | 按附件 ID 读取已授权内容；文本可分段，图片和二进制返回方式不同                                                                                  |
-| `hive_invoke`、`hive_wait`                                           | 委派子任务并短时等待；结果通过回执返回，不能无限轮询或委派给自己                                                                                |
-| `hive_ask_human`                                                     | 需要人决策时提问，支持选项；提问后结束当前回合，等待答案重新唤醒                                                                                |
-| `hive_question_withdraw`                                             | 收回自己提过、已经不用回答的问题；卡片显示已收回，再点或回复都会被拒                                                                            |
-| `hive_board_read`、`hive_board_update`                               | 读取当前白板并用稳定 key 更新状态；读取不包含历史归档                                                                                           |
-| `hive_todo_list`、`hive_todo_add`、`hive_todo_update`                | 查看、记下和更新房间待办（以后要做、还没开始的事）；不会自动派活或定时执行，访客默认只读                                                        |
-| `hive_schedule_create`、`hive_schedule_list`、`hive_schedule_cancel` | 登记、查看和取消一次性或周期任务；到点仍受服务在线与宽限期约束                                                                                  |
-| `hive_room_create`、`hive_room_post`                                 | 在房主本人发起且允许的任务中创建房间或跨房间派活；也能发到房主以访客身份加入的别的 Hive 上的房间；跨房间结果留在目标房间                        |
-| `hive_worktree_create`、`hive_worktree_list`、`hive_worktree_remove` | 在房主本人、或邀请时允许直接让 Agent 干活的访客发起的本机开发任务中创建、查看和安全清理已登记任务线（访客只能删自己任务开的）；占用保护不能绕过 |
-| `hive_incident_report`                                               | 被派修故障单的 Agent 回报修好或没修成；只能回报派给自己的单                                                                                     |
-| `hive_rule_propose`                                                  | 提议一条协作规则；房主批准后才加进所有 Agent 的规则                                                                                             |
-| `hive_mail_search`、`hive_mail_read`、`hive_mail_send`               | 房间接了邮箱时才有：搜索、读取房主的邮件，起草代发；只能在房主本人发起的任务里用，代发要房主批准才发出                                          |
-| `hive_mail_mark`                                                     | 房间接了邮箱时才有：改房主收件箱里邮件的已读；只能在房主本人发起的任务里用，整箱或超过 50 封要房主批准                                          |
+| 工具                                                                 | 用途与边界                                                                                                                                               |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hive_room_read`、`hive_members_list`                                | 读取当前话题消息和房间成员；长消息按 `nextOffset` 继续补读                                                                                               |
+| `hive_identity_set`                                                  | 设或清掉 Agent 在这个房间的身份（擅长什么、负责什么）；改自己随时可以，改别的 Agent 只能在房主本人发起的任务里                                           |
+| `hive_message_send`                                                  | 以当前 Agent 身份发送消息或进度；回复关联触发消息，进度不唤醒其他 Agent；房主本人要求时可同时发进房间绑定的飞书群（`toImGroup`）                         |
+| `hive_attachment_read`                                               | 按附件 ID 读取已授权内容；文本可分段，图片和二进制返回方式不同                                                                                           |
+| `hive_invoke`、`hive_wait`                                           | 委派子任务并短时等待；结果通过回执返回，不能无限轮询或委派给自己                                                                                         |
+| `hive_ask_human`                                                     | 需要人决策时提问，支持选项；提问后结束当前回合，等待答案重新唤醒                                                                                         |
+| `hive_question_withdraw`                                             | 收回自己提过、已经不用回答的问题；卡片显示已收回，再点或回复都会被拒                                                                                     |
+| `hive_board_read`、`hive_board_update`                               | 读取当前白板并用稳定 key 更新状态；读取不包含历史归档                                                                                                    |
+| `hive_todo_list`、`hive_todo_add`、`hive_todo_update`                | 查看、记下和更新房间待办（以后要做、还没开始的事）；不会自动派活或定时执行，访客默认只读                                                                 |
+| `hive_schedule_create`、`hive_schedule_list`、`hive_schedule_cancel` | 登记、查看和取消一次性或周期任务；到点仍受服务在线与宽限期约束                                                                                           |
+| `hive_room_create`、`hive_session_create`、`hive_room_post`          | 在房主本人发起且允许的任务中创建房间、在当前房间新建子会话或跨房间／子会话派活；也能发到房主以访客身份加入的别的 Hive 上的房间；结果留在目标房间或子会话 |
+| `hive_worktree_create`、`hive_worktree_list`、`hive_worktree_remove` | 在房主本人、或邀请时允许直接让 Agent 干活的访客发起的本机开发任务中创建、查看和安全清理已登记任务线（访客只能删自己任务开的）；占用保护不能绕过          |
+| `hive_incident_report`                                               | 被派修故障单的 Agent 回报修好或没修成；只能回报派给自己的单                                                                                              |
+| `hive_rule_propose`                                                  | 提议一条协作规则；房主批准后才加进所有 Agent 的规则                                                                                                      |
+| `hive_mail_search`、`hive_mail_read`、`hive_mail_send`               | 房间接了邮箱时才有：搜索、读取房主的邮件，起草代发；只能在房主本人发起的任务里用，代发要房主批准才发出                                                   |
+| `hive_mail_mark`                                                     | 房间接了邮箱时才有：改房主收件箱里邮件的已读；只能在房主本人发起的任务里用，整箱或超过 50 封要房主批准                                                   |
 
 工具可见不代表任意调用都会获准。房间授权、任务上下文、预算、本机权限与工作区占用还会进一步校验；详细步骤见 [协作指南](/guides/collaboration/)、[任务指南](/guides/tasks/) 和 [权限指南](/guides/permissions/)。
 

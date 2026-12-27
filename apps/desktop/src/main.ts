@@ -89,16 +89,19 @@ import {
   embedUrl,
   parseEmbedFrame,
   parseRemoteJump,
+  parseRemoteSessionTarget,
   remoteJumpScript,
+  remoteSessionScript,
   sameRemotePage,
   type EmbedFrame,
   type Rect,
   type RemoteJump,
+  type RemoteSessionTarget,
 } from "./remote-embed.js";
 import { keychainSwitches } from "./keychain.js";
 import { createPickFilesHandler, createWorkspaceLookup, readPickedFiles } from "./file-picker.js";
 import { createPickFolderHandler } from "./folder-picker.js";
-import { createLocalHiveGet, createLocalHiveRequest } from "./local-hive.js";
+import { createLocalHiveGet, createLocalHiveRequest, localBrowserUrl } from "./local-hive.js";
 import { GuestRoomsSync } from "./guest-rooms-sync.js";
 import { busyAgentNames, RestartGate } from "./restart-gate.js";
 import {
@@ -123,6 +126,7 @@ import {
   currentQuitReason,
   needsQuitConfirm,
   quitPromptTexts,
+  readStopImpact,
   updateHiveBlockedText,
   updateHiveConfirmTexts,
   trayMenuItems,
@@ -131,6 +135,8 @@ import {
   type TrayHive,
 } from "./background.js";
 import { isLoopbackOrigin, isTrustedSender, originAnswer, originOf } from "./ipc-guard.js";
+import { devMarkerFor, devRenderer } from "./dev-marker.js";
+import { createDevViteGuard } from "./dev-vite-guard.js";
 import { loginShellEnv, mergePath, mergeProxyEnv } from "./shell-env.js";
 import {
   loadSplashTheme,
@@ -377,6 +383,9 @@ function runApp(): void {
   let readyFallback: NodeJS.Timeout | undefined;
   /** 当前允许拿到终端能力的页面来源（本机 Hive 的回环地址） */
   let allowedOrigin: string | undefined;
+  // 开发窗口的页面来自 Vite，文件、终端工作目录等请求仍然只发往 Hive。
+  let hiveOrigin: string | undefined;
+  const devLauncher = !app.isPackaged && process.env.SUPERHIVE_DESKTOP_DEV_PID;
   const trustedIds = new Set<number>();
   let owned: OwnedServer | undefined;
   /** 窗口里的 Hive 是自己起的还是连上已有的：状态栏写明 */
@@ -384,6 +393,28 @@ function runApp(): void {
   let quitting = false;
   let shutdownPhase: "idle" | "cleanup" | "quit" = "idle";
   const dataDir = superhiveHome();
+  let secretDataDir = dataDir;
+  const readConnectedLocalSecret = (): string | undefined => {
+    try {
+      const value = readFileSync(path.join(secretDataDir, "local-secret"), "utf8").trim();
+      return value || undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const setDevSecretDir = (repo: string | undefined) => {
+    if (repo) {
+      const legacyDir = path.join(repo, "apps", "server", "data");
+      if (
+        existsSync(path.join(legacyDir, "hive.sqlite")) &&
+        existsSync(path.join(legacyDir, "local-secret"))
+      ) {
+        secretDataDir = legacyDir;
+        return;
+      }
+    }
+    secretDataDir = dataDir;
+  };
 
   // ---------- 终端 ----------
   let ptySpawn: PtySpawn | undefined;
@@ -480,7 +511,11 @@ function runApp(): void {
 
   // ---------- 输入框「添加附件」：系统选文件窗口默认打开房间工作区 ----------
   // 网页只给房间 ID；起始目录由主进程自己向本机 Hive 查，选中的文件按上传上限读回去
-  const roomWorkspace = createWorkspaceLookup({ origin: () => allowedOrigin, fetch });
+  const roomWorkspace = createWorkspaceLookup({
+    origin: () => hiveOrigin,
+    fetch,
+    localSecret: readConnectedLocalSecret,
+  });
   ipcMain.handle(
     IPC.pickFiles,
     createPickFilesHandler<IpcMainInvokeEvent>({
@@ -556,9 +591,9 @@ function runApp(): void {
     if (owned?.state.shutdownToken)
       return { origin: owned.origin, token: owned.state.shutdownToken };
     const state = readState(statePathFor(dataDir));
-    if (!state?.shutdownToken || !allowedOrigin) return undefined;
-    return loopbackOrigin(state.healthUrl) === allowedOrigin
-      ? { origin: allowedOrigin, token: state.shutdownToken }
+    if (!state?.shutdownToken || !hiveOrigin) return undefined;
+    return loopbackOrigin(state.healthUrl) === hiveOrigin
+      ? { origin: hiveOrigin, token: state.shutdownToken }
       : undefined;
   };
   let network: UpdateNetwork | undefined;
@@ -649,12 +684,14 @@ function runApp(): void {
     });
     return installer;
   };
+
   // 「重启以更新」前先看本机 Agent 有没有在执行任务（口径和网页版更新一致，见 restart-gate.ts）；
   // 连着别人起的 Hive 时也问得到（换 Server 前数本机 Agent 用，见 version-skew.ts）
   const localHive = createLocalHiveGet({
     origin: () =>
       owned?.origin ?? (serverInfo?.kind === "connected" ? serverInfo.origin : undefined),
     fetch,
+    localSecret: readConnectedLocalSecret,
     timeoutMs: 5_000,
   });
   /** 往本机 Hive 写的（把访客身份同步过去，见 guest-rooms-sync.ts） */
@@ -662,6 +699,7 @@ function runApp(): void {
     origin: () =>
       owned?.origin ?? (serverInfo?.kind === "connected" ? serverInfo.origin : undefined),
     fetch,
+    localSecret: readConnectedLocalSecret,
     timeoutMs: 15_000,
   });
   /** 访客身份同步给本机 Hive（网页版侧栏也列出这些房间）；joinDeps 建好后才有（在下面 joinDeps 那里放进来） */
@@ -1434,6 +1472,17 @@ function runApp(): void {
   function jumpRemotePage(origin: string, jump: RemoteJump): void {
     const script = remoteJumpScript(jump);
     if (!script) return;
+    runRemotePageScript(origin, script);
+  }
+
+  /** 让开着的对方页面切到指定会话或打开全部/新建会话弹窗；同页切换不重载 */
+  function selectRemoteSession(origin: string, target: RemoteSessionTarget): void {
+    const script = remoteSessionScript(target);
+    if (!script) return;
+    runRemotePageScript(origin, script);
+  }
+
+  function runRemotePageScript(origin: string, script: string): void {
     const window = remoteWindows.get(origin);
     const contents =
       window && !window.isDestroyed() ? window.webContents : embeds.get(origin)?.view.webContents;
@@ -2191,17 +2240,23 @@ function runApp(): void {
     if (!trusted(event)) throw new Error("Forbidden");
     return remoteViews();
   });
-  ipcMain.handle(IPC.remoteOpen, (event, input: unknown, jumpInput?: unknown) => {
-    if (!trusted(event)) throw new Error("Forbidden");
-    const target = typeof input === "string" ? normalizeRemoteUrl(input) : undefined;
-    if (!target) return false;
-    openRemote(target);
-    // 点了别人房间里 @ 你的提示（本机页面弹的，本机 Hive 记着的房间先要了交接码）：打开以后让那一页跳到那一条
-    const jump = parseRemoteJump(jumpInput);
-    if (jump && !(allowedOrigin && target.origin === allowedOrigin))
-      jumpRemotePage(target.origin, jump);
-    return true;
-  });
+  ipcMain.handle(
+    IPC.remoteOpen,
+    (event, input: unknown, jumpInput?: unknown, sessionInput?: unknown) => {
+      if (!trusted(event)) throw new Error("Forbidden");
+      const target = typeof input === "string" ? normalizeRemoteUrl(input) : undefined;
+      if (!target) return false;
+      openRemote(target);
+      if (!(allowedOrigin && target.origin === allowedOrigin)) {
+        // 点了别人房间里 @ 你的提示（本机页面弹的，本机 Hive 记着的房间先要了交接码）：打开以后让那一页跳到那一条
+        const jump = parseRemoteJump(jumpInput);
+        if (jump) jumpRemotePage(target.origin, jump);
+        const session = parseRemoteSessionTarget(sessionInput);
+        if (session) selectRemoteSession(target.origin, session);
+      }
+      return true;
+    },
+  );
   // 侧栏点了别人的房间（{origin, roomId}）或本机的房间（null）：主窗口右边换成它。
   // 那个服务器开着单独的窗口时照旧切到那个窗口，回答 "window"；放在主窗口里回答 "embedded"
   ipcMain.handle(IPC.remoteShow, (event, input: unknown) => {
@@ -2212,11 +2267,13 @@ function runApp(): void {
       return "local";
     }
     if (!input || typeof input !== "object") return false;
-    const { origin, roomId, messageId, messageSeq } = input as {
+    const { origin, roomId, messageId, messageSeq, sessionId, sessionAction } = input as {
       origin?: unknown;
       roomId?: unknown;
       messageId?: unknown;
       messageSeq?: unknown;
+      sessionId?: unknown;
+      sessionAction?: unknown;
     };
     const server = remoteServers.find((item) => item.origin === origin);
     if (!server) return false;
@@ -2234,6 +2291,8 @@ function runApp(): void {
     // 点了别人房间里 @ 你的提示（本机页面弹的）：打开以后让那一页跳到那一条（老版本页面不认，停在房间里）
     const jump = parseRemoteJump({ roomId, messageId, messageSeq });
     if (jump) jumpRemotePage(server.origin, jump);
+    const session = parseRemoteSessionTarget({ roomId, sessionId, sessionAction });
+    if (session) selectRemoteSession(server.origin, session);
     return existing && !existing.isDestroyed() ? "window" : "embedded";
   });
   // 本机页面右边留给别人房间的那块挪了、被弹窗盖住了：照着摆（null：这块没了）
@@ -2589,6 +2648,7 @@ function runApp(): void {
   let startingOwned: Promise<OwnedServer> | undefined;
   async function launchOwned(port: number, host?: string): Promise<OwnedServer> {
     if (quitting) throw new Error("SuperHive is quitting");
+    secretDataDir = dataDir;
     const starting = startServer({
       fork,
       serverEntry: path.join(superhiveRoot, "dist", "server", "index.js"),
@@ -2701,6 +2761,11 @@ function runApp(): void {
       start: (port) => launchOwned(port),
     });
     if (found.kind === "existing") {
+      if (found.state?.dataDir) secretDataDir = found.state.dataDir;
+      else if (found.source === "dev") {
+        if (found.dev?.dataDir) secretDataDir = found.dev.dataDir;
+        else setDevSecretDir(found.dev?.repo);
+      } else secretDataDir = dataDir;
       onPhase("connecting");
       console.log(`[superhive-desktop] ${t("connectedExisting", { origin: found.origin })}`);
       serverInfo = {
@@ -2989,7 +3054,13 @@ function runApp(): void {
           pushLan();
           refreshTray();
           if (successor.state) watchExternal(successor.state);
-          if (successor.origin === allowedOrigin) return; // 同一个地址：网页自己会重连
+          secretDataDir = successor.state?.dataDir ?? dataDir;
+          if (successor.origin === hiveOrigin) {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              void syncLocalCookie(mainWindow, successor.origin);
+            }
+            return; // 同一个地址：网页自己会重连
+          }
           if (!mainWindow || mainWindow.isDestroyed()) mainWindow = createMainWindow();
           showSplash(mainWindow, "connecting");
           openHive(mainWindow, successor.origin);
@@ -3008,14 +3079,68 @@ function runApp(): void {
       });
   }
 
+  async function syncLocalCookie(window: BrowserWindow, origin: string): Promise<boolean> {
+    const secret = readConnectedLocalSecret();
+    if (!secret) return true;
+    try {
+      await window.webContents.session.cookies.set({
+        url: origin,
+        name: "hive_local",
+        value: secret,
+        path: "/",
+        httpOnly: true,
+        sameSite: "strict",
+        expirationDate: Math.floor(Date.now() / 1000) + 365 * 24 * 60 * 60,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** 在主窗口里载入本机 Hive 的网页（加载层还盖着，网页画好了再退场） */
   function openHive(window: BrowserWindow, origin: string): void {
     if (!isLoopbackOrigin(origin)) throw new Error(`Refusing non-loopback origin ${origin}`);
-    allowedOrigin = origin;
+    let page = origin;
+    if (devLauncher) {
+      const expected = {
+        launcher: devLauncher,
+        repo: path.resolve(appRoot, "../../../.."),
+        server: origin,
+        alive: processExists,
+      };
+      const readRenderer = () => devRenderer(devMarkerFor(PREFERRED_PORT), expected);
+      const renderer = readRenderer();
+      if (!renderer || serverInfo?.kind !== "connected" || serverInfo.via !== "dev")
+        throw new Error("没有找到当前仓库的 Vite 开发服务，请重新运行 pnpm run dev。");
+      page = renderer.origin;
+      const guard = createDevViteGuard({
+        page,
+        mainWebContentsId: window.webContents.id,
+        initialRenderer: renderer,
+        readRenderer,
+      });
+      const filter = { urls: [`${page}/*`] };
+      // 开发模式下 Vite 预构建依赖带 immutable 缓存，绕开磁盘缓存避免换代后命中旧 viteId 响应头被拦。
+      window.webContents.session.webRequest.onBeforeSendHeaders(filter, (details, done) => {
+        done(guard.beforeSendHeaders(details));
+      });
+      // 只允许本次 Vite 的页面和资源。换代后重新核对标记，防止端口被别的服务接管。
+      window.webContents.session.webRequest.onHeadersReceived(filter, (details, done) => {
+        done(guard.headersReceived(details));
+      });
+      console.log(`[superhive-desktop] Vite HMR ${page}, Hive ${origin}`);
+    }
+    hiveOrigin = origin;
+    allowedOrigin = page;
     splash?.controller.setPhase("loading");
     buildMenu();
-    // 网页在加载层下面载入；preload 载入时向主进程要地址，换了地址也不用重建窗口
-    void window.loadURL(origin).catch(() => undefined);
+    // 网页在加载层下面载入；先种好本机 HttpOnly cookie（写失败则回退到 #local= fragment），换了地址也不用重建窗口
+    void syncLocalCookie(window, origin).then((cookieReady) => {
+      if (window.isDestroyed()) return;
+      const secret = !cookieReady ? readConnectedLocalSecret() : undefined;
+      void window.loadURL(localBrowserUrl(page, secret)).catch(() => undefined);
+    });
   }
 
   let booting = false;
@@ -3110,7 +3235,9 @@ function runApp(): void {
           {
             label: t("openInBrowser"),
             enabled: Boolean(allowedOrigin),
-            click: () => allowedOrigin && void shell.openExternal(allowedOrigin),
+            click: () =>
+              allowedOrigin &&
+              void shell.openExternal(localBrowserUrl(allowedOrigin, readConnectedLocalSecret())),
           },
           { type: "separator" },
           isMac ? { role: "close" } : { role: "quit" },
@@ -3191,7 +3318,12 @@ function runApp(): void {
   let startHidden = false;
   let tray: Tray | undefined;
   /** 退出前查会断掉什么：等不了太久，查不到就按「不知道」说 */
-  const quickHive = createLocalHiveGet({ origin: () => owned?.origin, fetch, timeoutMs: 2_000 });
+  const quickHive = createLocalHiveGet({
+    origin: () => owned?.origin,
+    fetch,
+    localSecret: readConnectedLocalSecret,
+    timeoutMs: 2_000,
+  });
 
   const readTextFile = (file: string): string | undefined => {
     try {
@@ -3567,17 +3699,7 @@ function runApp(): void {
 
   /** 停掉自带的 Hive 会断掉什么（查不到的项是 undefined） */
   async function stopImpact(): Promise<QuitImpact> {
-    const body = (await quickHive("/api/local/stop-impact")) as
-      Record<keyof QuitImpact, unknown> | undefined;
-    const count = (key: keyof QuitImpact) =>
-      typeof body?.[key] === "number" ? (body[key] as number) : undefined;
-    return {
-      localAgents: count("localAgents"),
-      imConnections: count("imConnections"),
-      otherAgents: count("otherAgents"),
-      remoteDevices: count("remoteDevices"),
-      schedules: count("schedules"),
-    };
+    return readStopImpact(quickHive);
   }
 
   /** 人主动退出、Hive 归桌面端管时：先说清退出会断掉什么，可以选「只关窗口，留在后台」 */
