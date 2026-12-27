@@ -12,8 +12,9 @@ permissions:
   contents: read
 
 env:
-  # 成品检查要拿「上一个正式版」做升级测试；上游的正式版仍然可用（仓库公开）
-  SUPERHIVE_RELEASE_REPO: uppeta/teams
+  # 成品检查要拿「上一个正式版」做升级测试，用上游的正式版（仓库公开）：桌面端版本号跟上游走、不带 -uppeta.<n>，
+  # 而 uppeta/teams 的标签都带这个后缀，previousAsset 只认 vX.Y.Z，在自己仓库里永远找不到上一版
+  SUPERHIVE_RELEASE_REPO: wangrongding/SuperHive
 
 jobs:
   windows:
