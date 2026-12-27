@@ -169,7 +169,7 @@ Hive 内置了 **Bee**（Hive 自带的编码 Agent，跟着 Hive 升级）：�
 
 你本来就在用 pi（Bee 也是基于它做的），想用自己 `~/.pi` 里的模型、key、扩展和技能，就接「pi」（provider `picli`）：跑的是你终端里装的 `pi` 命令，Hive 的工具和权限每次启动时临时挂上，不改你的 `~/.pi`。详见文档站「接入 Agent」里的「你自己装的 pi」。
 
-其余接入的是各家 Agent 的**命令行工具（CLI）**：Claude Code、Codex CLI、Copilot CLI、OpenCode、omp、OpenClaw、Gemini CLI、agy、Grok Build、Qoder CLI（国际版、国内版）、Kimi Code、DeepSeek Harness、Qwen Code、CodeBuddy Code、Kiro CLI。要先在 Agent 所在的电脑上装好对应的 CLI 并登录（DeepSeek Harness 不用登录，有模型的 API key 就行；Kimi Code 也能不登录、配自己的服务商 key）。Codex、Claude 等的桌面 App 和网页版接不进来。
+其余接入的是各家 Agent 的**命令行工具（CLI）**：Claude Code、Codex CLI、Copilot CLI、OpenCode、omp、OpenClaw、Gemini CLI、agy、Grok Build、Qoder CLI（国际版、国内版）、Kimi Code、DeepSeek Harness、Qwen Code、CodeBuddy Code、MiniMax Code、Hermes Agent、Kiro CLI。要先在 Agent 所在的电脑上装好对应的 CLI 并登录（DeepSeek Harness 不用登录，有模型的 API key 就行；Kimi Code 也能不登录、配自己的服务商 key）。Codex、Claude 等的桌面 App 和网页版接不进来。
 
 太旧的 CLI 接不进来：Codex 要 0.105.0、Kimi Code 要 2.5.0、Qwen Code 要 0.16.0、CodeBuddy 要 2.121.0、Kiro CLI 要 3.1.0、pi 要 1.1.0 以上（见 `packages/protocol/src/cli-min-versions.ts`，没列到的不卡版本）。低于这个版本的在向导里归进「版本太旧」、不能选，设置里写明用哪条命令升级；已经在跑的 Agent 每轮开工前也先看一眼版本，太旧就在房间里说清楚。认不出版本号的不拦。
 
@@ -181,15 +181,14 @@ Hive 内置了 **Bee**（Hive 自带的编码 Agent，跟着 Hive 升级）：�
 
 在右侧成员列表下方点击「接入 Agent」：
 
-1. 选择 Bee（内置）、pi（你自己装的）、Codex、Claude Code、GitHub Copilot、OpenCode、omp、Gemini CLI、Antigravity（agy）、Grok Build、Qoder CLI、Qoder CLI 国内版、Kimi Code、DeepSeek Harness、Qwen Code、CodeBuddy、Kiro CLI 或 OpenClaw，再手动点「下一步」；选中不会自动跳步。这一步按「内置」（Bee，不用另装）、「第三方 CLI」（这台电脑上装好的）、「版本太旧」、「未安装」分组：后两组不能选，方向键也跳过，右边给「升级」「安装」，装好或升级好会挪进「第三方 CLI」并直接选中；一键装不了的给「去安装」「去升级」，打开设置里这个 CLI。选 Bee 时就地选服务商、填 API key（自定义地址再填 URL）、选模型，三样齐了才能下一步；已经配好的只显示一行摘要。
-2. 选择本机权限档位，再点「下一步」；默认完全访问，想收紧可以改选工作区或只读。
-3. 两种方式任选其一：
-   - **在本机启动**：页面开在 Hive Server 所在电脑上（`localhost` 或本机 IP），或者房主在其他设备上用房主凭据登录时可用。可选数量 1–5，按表单显示的名称依次启动同类 Agent；某个创建失败时停止后续创建，已启动的不会回滚。面板里能看到本机装了哪些 CLI、Agent 是否已上线，还能停止、重启、查看日志。房主在其他设备上登录时，Agent 起在 Server 所在电脑上，不是你手上这台。
+1. 选择 Bee（内置）、pi（你自己装的）、Codex、Claude Code、GitHub Copilot、OpenCode、omp、Gemini CLI、Antigravity（agy）、Grok Build、Qoder CLI、Qoder CLI 国内版、Kimi Code、DeepSeek Harness、Qwen Code、CodeBuddy、MiniMax Code、Hermes Agent、Kiro CLI 或 OpenClaw，再手动点「下一步」；选中不会自动跳步。这一步按「内置」（Bee，不用另装）、「第三方 CLI」（这台电脑上装好的）、「版本太旧」、「未安装」分组：后两组不能选，方向键也跳过，右边给「升级」「安装」，装好或升级好会挪进「第三方 CLI」并直接选中；一键装不了的给「去安装」「去升级」，打开设置里这个 CLI。选 Bee 时就地选服务商、填 API key（自定义地址再填 URL）、选模型，三样齐了才能下一步；已经配好的只显示一行摘要。
+2. 在「配置并启动」里逐个选权限、模型、目录和身份。Claude Code 的「使用配置」可跟随 Hive 默认或固定使用某个供应商。确认后选择启动方式。
+   - **在本机启动**：页面开在 Hive Server 所在电脑上（`localhost` 或本机 IP），或者房主在其他设备上用房主凭据登录时可用。点「＋ 添加同类 Agent」可再添一位，最多 5 位。每位设置独立。中途失败时修正后再启动，只重试剩余成员。面板里能看到本机装了哪些 CLI、Agent 是否已上线，还能停止、重启、查看日志。房主在其他设备上登录时，Agent 起在 Server 所在电脑上，不是你手上这台。
    - **复制命令**：到 Agent 所在电脑的终端运行，适合给别人的电脑接入 Agent。命令里已经带好 Server 地址、Agent 名称和 Token，不需要手动拼接。
 
 在本机启动时还可以勾选这个 Agent 加载哪些 MCP（Claude Code、Codex），面板会估算每个 MCP 占用的开局 token；之后在本机 Agent 设置里也能改，下一轮就生效。本机 Agent 设置里还有「人发的消息自动引导」开关（默认关）。
 
-在本机启动的 Agent 会被记住，Server 重启、电脑重启后的恢复见 [本机 Agent 的自动恢复](#本机-agent-的自动恢复)。工作区和完全访问需要指定工作目录：默认就是启动 Hive 服务的那个目录，点「更换…」选（桌面端弹系统的选文件夹窗口，浏览器里在卡片下面展开选文件夹面板，Windows 上可在「此电脑」里换盘），也可以点「手动输入路径」直接输入（支持 `~/project`）。完全访问没有沙箱，第 3 步会再提示一次。从网页启动的本机 Agent 会直接跟随房主给房间设的工作区，不用另加 `--allow-root`。
+在本机启动的 Agent 会被记住，Server 重启、电脑重启后的恢复见 [本机 Agent 的自动恢复](#本机-agent-的自动恢复)。工作区和完全访问需要指定工作目录：默认就是启动 Hive 服务的那个目录，点「更换…」选（桌面端弹系统的选文件夹窗口，浏览器里在卡片下面展开选文件夹面板，Windows 上可在「此电脑」里换盘），也可以点「手动输入路径」直接输入（支持 `~/project`）。完全访问没有沙箱，选择后会显示风险提示。从网页启动的本机 Agent 会直接跟随房主给房间设的工作区，不用另加 `--allow-root`。
 
 ### 用命令接入
 
@@ -220,7 +219,7 @@ npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-
 | OpenClaw       | 已配置 Gateway 或 embedded Agent  | 自定义工具和自动化           |
 | Echo           | 不需要模型 CLI                    | 验证网络、Token 和消息链路   |
 
-上表之外还能用 `gemini`（Gemini CLI）、`agy`（Antigravity CLI）、`grok`（Grok Build）、`qoder` / `qodercn`（Qoder CLI 国际版 / 国内版）、`kimi`（Kimi Code）、`dsh`（DeepSeek Harness）、`qwen`（Qwen Code）、`codebuddy`（CodeBuddy Code）、`kiro`（Kiro CLI），同样要在那台电脑上装好并登录。各家的准备和权限对应详见文档站「接入 Agent」。
+上表之外还能用 `gemini`（Gemini CLI）、`agy`（Antigravity CLI）、`grok`（Grok Build）、`qoder` / `qodercn`（Qoder CLI 国际版 / 国内版）、`kimi`（Kimi Code）、`dsh`（DeepSeek Harness）、`qwen`（Qwen Code）、`codebuddy`（CodeBuddy Code）、`mcode`（MiniMax Code）、`hermes`（Hermes Agent）、`kiro`（Kiro CLI），同样要在那台电脑上装好并登录。各家的准备和权限对应详见文档站「接入 Agent」。
 
 那台电脑已经全局安装了 `superhive` 的话，可以把 `npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-<版本>.tgz join` 换成 `hive join`，参数不变。
 
@@ -277,7 +276,7 @@ hive skill search pdf
   - Codex 只动 `config.toml` 顶层的 `model_provider` 和对应 `[model_providers.<id>]` 的 `base_url`、`experimental_bearer_token`。切到官方就删掉 `model_provider`，回到内置 OpenAI；`auth.json` 不碰。
   - 其它运行时改当前 provider 条目的地址和 key。
 - **生效**：Claude Code、Copilot 下一轮就用新的，其它运行时按提示重启 Agent。
-- **官方订阅还没登录**：列表里标「未登录」，点「在终端登录」会在 Server 所在电脑上开一个终端运行 `claude auth login` 或 `codex login`（所以只能在那台电脑上点），登录在终端里由你完成，Hive 不碰账号密码。切到官方后仍在生效、官方未必认的设置（如 `ANTHROPIC_MODEL`、Codex 的 `model`）会列出来，在下面的「模型」里改。
+- **官方订阅还没登录**：列表里标「未登录」。Claude Code 选中「官方订阅」后会直接在 Server 所在电脑的后台运行 `claude auth login` 打开浏览器登录，登完自动识别并继续切换，浏览器没打开或超时可退回「在终端登录」；Codex 点「在终端登录」会在 Server 所在电脑上开一个终端运行 `codex login`（登录页与终端都在 Server 所在电脑上打开，登录由你完成，Hive 不碰账号密码）。切到官方后仍在生效、官方未必认的设置（如 `ANTHROPIC_MODEL`、Codex 的 `model`）会列出来，在下面的「模型」里改。
 - **原配置不会丢**：CLI 现在的地址和 key 不属于任何一套时，切走前自动存成一套，标「原配置」。
 - **key 的保存**：存在 Server 数据库里，用本机密钥加密（和飞书 App Secret 同一把）。列表只显示打码后的值，审计日志只记切到了哪一套。
 - **和 cc-switch 共存**：检测到 cc-switch（`~/.cc-switch/cc-switch.db`）也在管 Claude Code 或 Codex 时，会列出它存的供应商，可以一键导入。Hive 只读它的数据，不写它的任何文件。
@@ -335,7 +334,7 @@ Hive Server 只转发消息，不提供远程 Shell。`workspace` 和 `full` 的
 
 - **执行过程**：运行中状态行显示 Agent 当前这一步（比如「运行 git status」）；点「详情」能看实时滚动的执行过程（思考、跑的命令、改的文件、中途说的话），Claude、Codex、opencode、omp、Bee、你自己装的 pi 和走 ACP 的运行时（Gemini、agy、Grok、Qoder、Kimi Code、DeepSeek Harness、Qwen Code、CodeBuddy、Kiro）支持。执行过程只放在内存里，结束后保留到刷新为止，不落库、不发 IM。
 - **中途进度**：预计要做很久（比如超过 5 分钟）的任务，Agent 开工先发一条「进度」说打算怎么做、大概多久，之后到了阶段完成、发现和预期不一样、有中间产物这类节点再发，带蓝色「进度」标签、正文淡显。你直接派的任务每个最多 3 条（让 Agent 替你转到别的房间的活也算），Agent 之间委派的 1 条；进度不算最终回复，结论照常单独发。
-- **引导**：Agent 忙的时候，新消息默认排队。你可以在排队中的消息上点「引导」，或在输入框旁直接点「引导」发出，用这句话引导它正在做的事：Agent 在工具调用的间隙读到它（Claude Code、Codex、opencode、omp、Bee、你自己装的 pi 支持）；「停下当前，改做这条」会先停掉正在做的，再单独做这条。只对人直接发的消息有效。
+- **引导**：Agent 忙的时候，新消息默认排队。你可以在排队中的消息上点「引导」，或在输入框旁直接点「引导」发出，用这句话引导它正在做的事：Agent 在工具调用的间隙读到它（Claude Code、Codex、opencode、omp、agy、Bee、你自己装的 pi 支持）；「停下当前，改做这条」会先停掉正在做的，再单独做这条。只对人直接发的消息有效。
 - **停止**：运行中的任务可以随时停止。Codex、OpenCode、omp、内置的 Bee 和你自己装的 pi 会中断当前回合（Agent 进程保持运行），能确认停下就显示「已停止」；Claude Code 会先请它自己中断当前回合（停掉正在跑的工具），确认停下后显示「已停止」（这个 Claude 进程随后结束，下一轮新起），可以直接重试，5 秒内没确认才结束进程、按「结果未知」处理；确认停下后又自己去处理排队的消息、被结束进程的，这一轮还没开始干活（模型没回应过、也没调用过工具）的照样算「已停止」，干过活的按「结果未知」；Copilot 和 OpenClaw 会结束对应的子进程。对已经结束的一轮点停止会立即答复。Agent 把几条消息合在一轮里做时，在其中任意一条下面点「停止这一轮」会把这一轮一起停下；访客只能停自己发起的，同一轮里还有别人发起的消息时按钮点不了，悬停会说明原因。
 - **撤回**：撤回自己的消息时，如果这条消息派出的任务还没结束，确认里默认「撤回并停止」：排队中、被拦下的直接取消，执行中、等你回答的按「停止」处理，状态写成「消息已撤回，已停止」，不算需要你处理；也可以选「只撤回」，让正在做的照常做完、只是不再回复。只停这条消息直接派出的任务，它们再用 hive_invoke 派出去的子任务不连带停；Agent 把这条和别的消息合在一轮里做时，这一轮会继续把其他消息做完，这条显示回执行中并写明「这一轮会继续」，这一轮结束后标为已停止。已经改的文件、跑过的命令不会撤销。
 - **重试**：失败、已停止的调用可以一键重试；「结果未知」要你先核对实际做到哪一步，已做过的文件、提交或外部操作不会撤销。崩溃或强制结束后的自动恢复只有满足上述严格条件才进行，最多 2 次，不是所有中断都重跑。
@@ -350,6 +349,7 @@ Hive Server 只转发消息，不提供远程 Shell。`workspace` 和 `full` 的
 - **委派子任务**：Agent 之间用 `hive_invoke` 委派，子任务结束后结果自动回执给委派方。调用状态行和「调用详情」显示谁委派了谁、子任务进度和回执状态，「Agent 任务」列表里也能看到。
 - **进展**：右侧栏「进展」是给人看的一面，每条一句话，按这几组排：**需要你处理**（Agent 在等你回答、等你放行或决定继续）、**待办**（这个房间以后要做、还没开始的事）、**进行中**（在跑、排队的任务，以及白板上进行中和标了阻塞的，阻塞多半卡在外部或别的 Agent，标「卡住了」）、**已就绪**（做完等验收的）、**里程碑**（分支合入后自动转来的标「已合入」）。标签上的数字是未完成待办和需要你处理的件数之和。点一条跳到聊天里对应的那段讨论（Agent 登记时正在处理的那条消息）。这一句取自白板摘要的第一句，所以规则要求 Agent 写白板时先用一句人话说清是什么事，细节放后面。房主从左侧栏最后一行的「进展」图标或右侧「进展」顶上的「所有房间」打开所有房间的看板大面板（和「代码」同一种铺满窗口的面板）：阻塞、进行中的工作、已就绪、里程碑四列，卡片只写第一句，点开在右侧详情栏看全文、分支、提交，再跳回登记它的消息。
 - **协作白板**：「进展」最下面默认折叠的「Agent 白板（原文）」。Agent 用 `hive_board_update` 按同一个 `key` 推进事项，按「阻塞 / 进行中 / 已就绪 / 里程碑」分栏展示。登记了分支的进行中、已就绪条目，在后台扫描发现分支已合入（分支上有过提交，进行中的还要求目录干净）后自动转成里程碑；同一个合入提交只转一次，Agent 重新登记会以它的为准。里程碑 3 天没更新自动归档，可在历史里恢复。默认「当前事项」支持状态筛选；房主可勾选不再用于当前协作的成果，批量归档（每次最多 200 条），在「历史归档」中单条或批量恢复。待 review 的成果请保留；仍有登记工作区占用的事项不能归档或删除；Agent 崩溃或忘记收尾留下的进行中、阻塞旧条目，房主可以直接归档。历史不计入当前数量，也不进入 Agent 白板摘要；`hive_board_read` 每栏最多返回 50 条当前事项，更多记录和归档需在网页查看。白板不会按时间或数量自动删除（只有上面说的里程碑自动归档）；更新已归档事项的同一个 `key` 会恢复它。永久删除仅在历史视图提供，需确认且不可恢复。换话题、仅清空聊天保留当前白板及其归档；清空房间默认归档当前白板，受保护的 worktree 占用会阻止清空，不能用它绕过安全清理。
+- **调研后决定是否开工**　你请 Agent 评估具体问题，调研有了可行方案、还需你决定是否实施时，负责汇总的 Agent 应交付结论和依据，并发一张提问卡。点左侧「Agent 任务 → 等你回答」能找回这张卡。你可以让 Agent 开始实施、只记待办或暂不做。待办关联了调研答复或提问时，展开待办点「来源」就能回看。普通咨询、明确只要分析、已有人在问或已做决定时不追问。已授权的工作按授权范围继续。
 - **向人提问**：Agent 需要人拍板时用 `hive_ask_human` 提问；需要你在外部系统里点一下、扫码、登录、接管，要你提供凭据，或要做没交代过的不可逆、对外、花钱的操作时，必须立刻提问，不等一轮做完。提问可以带 2–10 个选项（单选或多选），网页渲染成可点选的按钮，最后固定一行「其它」可自由填写；没有选项的点提问下方的「回答」。回答后服务端带着答案重新唤醒提问的 Agent，不用再 @ 它。隔了很久才回答也没关系：回答气泡顶上会显示「回答提问 #N」卡片，点了跳回原提问；Agent 那边会收到这条回答对应哪一问和提问原文，不会按最近的话题去猜。反过来也一样：每个「等你回答」的入口都能一键跳到具体那条提问——输入框上方「X 等你回答」的小胶囊点了直接跳到提问（这一轮还没结束时，触发消息下的等待卡片另有「看提问 #N」按钮），「进展」里的条目标着「提问 #N」，成员 / 任务面板和提醒点进去也落到提问本身；提问太早没载入时先补拉再跳。问题后来不用回答了（你在别处已经交代、或 Agent 换了路子办完了），Agent 会用 `hive_question_withdraw` 收回：卡片改成「已收回：原因」，选项点不了，回复也会被拒并说明原因；推到飞书的提问卡片同样就地改成「已收回」，微信里再回字母会收到一句已收回的说明，不会再执行一遍。
 - **定时任务**：「X 点提醒、检查、执行」这类事，Agent 用 `hive_schedule_create` 登记定时任务，到点服务端以发起人名义发一条「⏰ 定时任务」消息唤醒它；左侧「定时任务」面板能看到所有房间的定时任务（可以按房间筛选，点房间名跳过去）并取消；入口上的黄色数字是上次打开面板以后新出现的失败或错过；房主侧栏图标上只挂这个数，待执行的个数鼠标移上去才显示，访客那一行名字后面写待执行的个数。Server 没运行、晚于 10 分钟才轮到的标为已错过，不自动补跑。要重复执行（比如每 5 分钟检查一次），创建时给间隔和结束时间登记成周期任务：服务端每次到点自己登记下一次，最短 5 分钟一次、最多 288 次；上一次还没做完时这一次自动跳过；在面板里点「结束周期」或让 Agent 取消待执行的那一次，整个周期就结束。临时不想让它跑就点「暂停」：暂停期间到点不发、周期不结束，单独放在「已暂停」一组、不算待执行；点「恢复」后周期任务从恢复那一刻按原间隔接着算（停着的几次不补跑），结束时间不变，一次性任务按原时间；原时间已经过了、或周期的结束时间已经过了就恢复不了，面板直接在那一行标出「原定时间已过」或「周期已结束」、只留「取消」（取消后让 Agent 重新登记）。
 - **新建房间、跨房间派活**：在你本人发起的任务里，Agent 可以替你新建房间（可带工作区，`hive_room_create`），也可以到别的房间以自己的名义 @ 那边的 Agent 派活（`hive_room_post`，说房间 ID 或显示名称都行），消息末尾注明从哪转来；结果留在那个房间。访客发起的、Agent 之间的任务不能用。转过去的任务在那个房间也算你本人发起：能发进那边绑定的飞书群、用那边接的邮箱、登记定时任务；但只转一跳，那边不能再新建房间或往别的房间转。你以访客身份加入过别的 Hive 上的房间时也能转过去：说「小明的 Hive#设计评审」或「地址#房间」，Agent 用你在那边的访客身份发，正文前写明是谁从哪替你转来的；那边的规矩照旧（访客 @ Agent 可能要那边房主批准），那边拒绝、连不上、身份到期时 Agent 会照实告诉你。
@@ -454,6 +454,13 @@ Server 和网页本身出的问题会自动记成故障单。房主打开页面�
   hive stop
   ```
 
+- 用默认浏览器带着本机房主凭证打开已在运行的 Hive（也可加 `--print` 只打印链接）：
+
+  ```bash
+  hive open
+  hive open --print
+  ```
+
 - 重启，沿用原来的 `host`、`port` 和 `public-url`：
 
   ```bash
@@ -507,7 +514,7 @@ hive --data-dir /srv/superhive
 
 端口被别的程序占着时（Cloudflare Wrangler 的本地开发服务器、RStudio Server 默认也用 8787，SSH 端口转发也可能占着它），`hive start` 不会自己换端口，免得别人手里的地址和邀请链接打不开：它说明端口已经被别的程序占用，并给出一个现在空着的端口，照着加 `--port` 再启动，或者先关掉占着的程序。`hive restart --port` 换到被占的端口时也这样报错，正在运行的 Hive 不会先被停掉。桌面客户端判断 8787 空不空时，把只占了 127.0.0.1 的程序也算上，被占时自己往后换到 8788、8789……
 
-`hive start` 默认会用浏览器打开本机网页（`http://127.0.0.1:8787`，房主身份）；SSH、CI、没有图形界面或 `BROWSER=none` 时不打开。`restart` 默认不再新开标签页，要打开加 `--open`。
+`hive start` 默认会用浏览器打开本机网页（`http://127.0.0.1:8787`，房主身份）；SSH、CI、没有图形界面或 `BROWSER=none` 时不打开。关掉页面后可随时运行 `hive open`（支持 `--data-dir`、`--port`，默认沿用运行中的实例；加 `--print` 只打印带凭证的链接，该链接等同房主权限，请勿发给他人）。`restart` 默认不再新开标签页，要打开加 `--open`。注意 `hive start` 自动打开和 `hive open` 会把带 `#local=<密钥>` 的链接作为参数传给浏览器或 `cmd` 进程，同机上能查看进程启动参数的其他程序可能看到该凭证。
 
 ### 更新
 
@@ -563,6 +570,22 @@ npx --yes https://github.com/uppeta/teams/releases/download/v<版本>/superhive-
 - 防火墙：首次监听时允许 Node.js 接受私有网络连接；访客 Wi-Fi 可能启用客户端隔离。
 - 桌面客户端默认允许局域网设备访问（监听所有网卡），新装和从老版本升级上来都一样，Windows 第一次运行、每次升级后会弹一次防火墙窗口，点「允许」就行。只在这台电脑上用的话，可以在设置「设备」（或头像菜单「在其他设备登录」）里关掉「允许局域网设备访问」，内置 Server 会换成只听本机重启一次，Agent 不会断开；关掉后不给登录二维码，选择会记住。Windows 上开关开着时会只读检查防火墙，还没放行或被拦截（比如弹窗时点了取消）时在设备页提示去「允许应用通过防火墙」里放行，并给出程序路径；客户端不会自己改防火墙规则。命令行版（`hive start`）不受影响，仍按 `--host` 默认监听 `0.0.0.0`。
 - 公网：建议使用反向代理提供 HTTPS/WSS，并设置 `--public-url https://hive.example.com`。Token 是共享 Join Token，不是完整账户系统；公网部署请额外配置访问控制。
+- **反向代理示例（nginx）**：反向代理必须传递标准转发头并支持 WebSocket，否则客户端来源和升级连接会异常：
+
+  ```nginx
+  location / {
+    proxy_pass http://127.0.0.1:8787;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+  ```
+
+- **本机认证与 `--trust-loopback` 风险**：默认情况下，只有同时来自本机回环/网卡地址（且不带代理/CDN 转发头）并携带数据目录 `local-secret` 文件里的本机密钥（跨重启沿用；`hive start`、`hive open` 和桌面客户端会自动带上并换成长期有效的 `HttpOnly; SameSite=Strict` cookie）的请求才会被认作本机房主。升级后如果直接在浏览器手动输入 `http://localhost:8787` 打开页面（未带本机密钥），会先显示「房主登录」，可输入房主密码 / Join Token 登录，或在本机终端运行 `hive open` 直接打开。纯 TCP 转发（`frp` tcp 模式、`ssh -R`、`socat`、端口映射）或未加转发头的反向代理会让外网请求到达 Server 时也表现为 `127.0.0.1` 且可伪造 `Host`，因此**不要**在这类部署下开启 `--trust-loopback`（`HIVE_TRUST_LOOPBACK=1`）；`--trust-loopback` 默认关闭，仅在确认前面没有任何代理或转发的纯单机环境才可作为兼容选项开启。
+- **本机密钥轮换 / 吊销与残余风险**：`local-secret` 和兑换出的 `hive_local` cookie（有效期 1 年）都是长期凭证。如果怀疑密钥或链接已泄露，**必须先停掉 Server，删掉数据目录里的 `local-secret` 文件，再重新启动 Server**；重启后会生成新密钥，所有旧 cookie 和旧 `#local=` 链接立即失效。注意：Server 运行期间只删 `local-secret` 不会改变内存里正在生效的密钥，必须重启才有效。另需注意，`hive open`（及 `hive start` 自动打开）会把带 `#local=<密钥>` 的链接作为命令行参数传给 `cmd` 或浏览器进程（打不开浏览器时也会在终端打印完整链接），因此本机上能看到进程参数的程序可能读到该凭证。
 - HTTP 局域网也支持网页的命令复制；公网部署仍建议使用 HTTPS。
 
 浏览器和 Agent 只需要能访问 Hive Server，不需要参与者之间互相直连。

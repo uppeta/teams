@@ -1310,6 +1310,16 @@ export const imTexts = {
     zhTw: "{agent} 收回了這條提問：{reason}",
     en: "{agent} withdrew this question: {reason}",
   },
+  "im.inbound.questionClosed": {
+    zh: "这条提问已结束，回复未提交。如需回答新问题，请直接回复新卡片。",
+    zhTw: "這條提問已結束，回覆未提交。如需回答新問題，請直接回覆新卡片。",
+    en: "This question is closed. Your reply wasn’t submitted. To answer a new question, reply to its card.",
+  },
+  "im.inbound.quoteOtherRoom": {
+    zh: "引用的消息不在当前房间，回复未提交。请回复当前房间的提问或另发消息。",
+    zhTw: "引用的訊息不在目前房間，回覆未提交。請回覆目前房間的提問或另發訊息。",
+    en: "The quoted message belongs to another room. Your reply wasn’t sent. Reply to a question in this room or send a new message.",
+  },
   "im.inbound.questionWithdrawn": {
     zh: "{agent} 已经收回 #{seq} 这条提问：{reason}。不用再回答了；还要它做事就直接发一条新消息。",
     zhTw: "{agent} 已經收回 #{seq} 這條提問：{reason}。不用再回答了；還要它做事就直接發一條新訊息。",
@@ -1406,6 +1416,11 @@ export const imTexts = {
     zhTw: "修改了熄屏後保持線上的設定",
     en: "changed the stay-online-when-asleep setting",
   },
+  "im.audit.agentRooms": {
+    zh: "更改了本机 Agent {name} 加入的房间",
+    zhTw: "更改了本機 Agent {name} 加入的房間",
+    en: "changed room membership for local agent {name}",
+  },
   "im.audit.agentCreated": {
     zh: "启动了本机 Agent {name}（{provider}，{access}）",
     zhTw: "啟動了本機 Agent {name}（{provider}，{access}）",
@@ -1465,6 +1480,20 @@ export const imTexts = {
     zh: "彻底删除了房间 {room}",
     zhTw: "徹底刪除了房間 {room}",
     en: "deleted the room {room}",
+  },
+  "im.audit.roomAttachmentsPruned": {
+    zh: "清理了房间 {room} 里 {age}前的 {count} 个附件，保留消息正文",
+    zhTw: "清理了房間 {room} 裡 {age}前的 {count} 個附件，保留訊息正文",
+    en: {
+      one: "cleared {count} attachment older than {age} in the room {room}, keeping the messages",
+      other:
+        "cleared {count} attachments older than {age} in the room {room}, keeping the messages",
+    },
+  },
+  "im.audit.roomAttachmentQuota": {
+    zh: "把房间 {room} 的附件上限改为 {mb} MB",
+    zhTw: "把房間 {room} 的附件上限改為 {mb} MB",
+    en: "set the attachment limit in the room {room} to {mb} MB",
   },
   "im.audit.roomPruned": {
     zh: "删掉了房间 {room} 里 {age}前的 {count} 条消息",

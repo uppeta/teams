@@ -1,19 +1,31 @@
-import { registerPluginLocalRoutes, type PluginRegistry } from "./plugins.js";
+import {
+  registerPluginLocalRoutes,
+  type PluginMarketService,
+  type PluginRegistry,
+} from "./plugins.js";
 import {
   CLAUDE_COMPACT_WINDOW_DEFAULT,
   canOpenWithDefaultApp,
+  isGoogleAgent,
   serverText,
   zhText,
   type ServerText,
 } from "@superhive/protocol";
 import { errorText, hiveErrorBody } from "./texts.js";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { hostname } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
+  agentRoomScopeSchema,
+  type AgentRoomScope,
+  type LocalAgent,
+  removeAgentMemberRequestSchema,
+  type RemoveAgentMemberRequest,
+  withAgentRoom,
   createLocalAgentRequestSchema,
+  launchModelsRequestSchema,
   localAgentAutoUpdateSchema,
   localAgentProviderSchema,
   repairWorktreeRequestSchema,
@@ -36,6 +48,11 @@ import {
   resumeCommand,
   roomClearRequestSchema,
   roomDeleteRequestSchema,
+  roomAttachmentQuotaRequestSchema,
+  roomAttachmentPreviewRequestSchema,
+  roomAttachmentPruneRequestSchema,
+  type RoomAttachmentPreview,
+  type RoomAttachmentPruneRequest,
   roomPruneRequestSchema,
   updateRoomRetentionRequestSchema,
   type DataUsage,
@@ -63,19 +80,30 @@ import {
   type UpdateIncidentSettingsRequest,
   updateRuntimeCredentialsRequestSchema,
   newSessionLocalAgentRequestSchema,
+  roomSessionScopeSchema,
 } from "@superhive/protocol";
 import QRCode from "qrcode";
 import { HiveError } from "./database.js";
 import { registerIncidentSecret } from "./incidents.js";
 import { ProxySettingsError } from "./network-proxy.js";
 import { PublicUrlError } from "./public-url-setting.js";
+import { registerMobileAdmin, type MobileAdmin } from "./mobile-devices.js";
 import type { OwnerDevice } from "./owner-devices.js";
-import { checkLocalRequest, type LocalCheck } from "./local-access.js";
+import {
+  LOCAL_COOKIE_NAME,
+  OWNER_HEADER,
+  checkLocalOwnerRequest,
+  checkLocalRequest,
+  constantTimeEqual,
+  cookieValue,
+  type LocalCheck,
+} from "./local-access.js";
 import { registerAgentTunnelRoutes } from "./agent-tunnel-routes.js";
 import type { AgentTunnelManager } from "./agent-tunnels.js";
 import { listDirectories, listDrives } from "./local-directories.js";
 import { renderImMessage, type ImMessage } from "./im/im-texts.js";
 import { openTerminal, openWithDefaultApp, revealInFolder } from "./open-terminal.js";
+import type { RuntimeLoginSpawner } from "./runtime-login.js";
 import { placeNamedCopy } from "./attachment-open.js";
 import type { LocalAgentSupervisor } from "./local-agents.js";
 import type { RuntimeCredentialStore } from "./runtime-credentials.js";
@@ -98,8 +126,8 @@ import type { Telemetry } from "./telemetry.js";
 
 /**
  * 本机 Agent 的 HTTP 接口（管理 Hive Server 所在电脑）。请求方必须是下面两种之一：
- * 1. 本机房主：来自 Server 所在电脑（checkLocalRequest：不经代理转发、Host 是本机、不是跨站请求），
- *    且携带本次进程启动时生成的房主 token（X-Hive-Owner），它只经 /api/local/session 交给本机页面；
+ * 1. 本机房主：来自 Server 所在电脑（网络层校验 + 启动时生成并写入 local-secret 的本机密钥，
+ *    经 HttpOnly/SameSite=Strict 的 cookie 或 X-Hive-Owner 请求头传入；--trust-loopback 时可仅靠网络层）；
  * 2. 房主设备：凭房主凭据（房主密码、接入令牌、本机扫码、飞书卡片）登录的其他设备，
  *    Authorization 携带有效的设备令牌（hod_）。令牌放在请求头里，跨站页面带不上；可以单独退出。
  * 房主凭据登录的设备就是房主，和本机同等：启动 Agent、改设置、完全权限、运行时配置都直接可用，
@@ -111,8 +139,6 @@ import type { Telemetry } from "./telemetry.js";
  * 在别的设备上点了也看不到。
  */
 
-const OWNER_HEADER = "x-hive-owner";
-
 const ERROR_STATUS: Record<string, number> = {
   LOCAL_AGENT_NOT_FOUND: 404,
   LOCAL_AGENT_NAME_TAKEN: 409,
@@ -121,10 +147,14 @@ const ERROR_STATUS: Record<string, number> = {
   LOCAL_DIRECTORY_INVALID: 400,
   LOCAL_DIRECTORY_NOT_FOUND: 404,
   ROOM_NOT_FOUND: 404,
+  AGENT_ROOM_BUSY: 409,
+  ROOM_SCOPE_INVALID: 400,
   ROOM_PROTECTED: 409,
   ROOM_LAST: 409,
   ROOM_DELETE_CONFIRM: 400,
   ROOM_PRUNE_BUSY: 409,
+  ATTACHMENT_QUOTA_BELOW_USAGE: 409,
+  ATTACHMENT_PREVIEW_CHANGED: 409,
   STORAGE_COMPACT_SPACE: 409,
   STORAGE_COMPACT_FAILED: 500,
   NOT_A_MEMBER: 403,
@@ -133,6 +163,10 @@ const ERROR_STATUS: Record<string, number> = {
   LOCAL_AGENT_MCP_UNSUPPORTED: 400,
   LOCAL_AGENT_EFFORT_UNSUPPORTED: 400,
   LOCAL_AGENT_CONTEXT_UNSUPPORTED: 400,
+  RUNTIME_PROFILE_NOT_FOUND: 404,
+  RUNTIME_PROFILE_UNAVAILABLE: 400,
+  RUNTIME_PROFILE_CONFLICT: 409,
+  RUNTIME_PROFILE_INVALID: 400,
   LOCAL_AGENT_MCP_LIST_FAILED: 502,
   LOCAL_AGENT_BUSY: 409,
   LOCAL_AGENT_CONFIG_CHANGED: 409,
@@ -163,6 +197,8 @@ type Level = "owner" | "here";
 
 export type LocalRoomActions = {
   members?: {
+    canRemove?(agent: LocalAgent, expected: RemoveAgentMemberRequest): boolean;
+    changeScope?(name: string, scope: AgentRoomScope): void;
     removedAgents(): import("@superhive/protocol").RemovedLocalAgent[];
     requireRemoved(id: string, name?: string, roomId?: string): void;
     identityOwner(roomId: string, name: string): string;
@@ -173,7 +209,8 @@ export type LocalRoomActions = {
     agentAppearanceChanged?(name: string): void;
   };
   worktrees?: {
-    list: (roomId: string) => Promise<unknown>;
+    list: (roomId: string, options?: { fresh?: boolean }) => Promise<unknown>;
+    notice?: (roomId: string) => unknown;
     cleanup: (
       roomId: string,
       input: { items: Array<{ id: string; headCommit: string }>; deleteBranch: boolean },
@@ -192,8 +229,14 @@ export type LocalRoomActions = {
       by: string,
     ) => Promise<{ branch: string; discarded: string[] }>;
   };
-  /** 请求是否来自 Server 所在电脑；默认 checkLocalRequest（不放行别的端口上的网页） */
+  /** 本机房主校验（含本机密钥校验，或 --trust-loopback）；默认 checkLocalOwnerRequest */
   isLocal?: (request: FastifyRequest) => LocalCheck;
+  /** 仅网络层本机校验（回环/本机网卡、无代理头、本机 Host、非跨站 Origin） */
+  isLocalNetwork?: (request: FastifyRequest) => LocalCheck;
+  /** 持久化本机密钥（<dataDir>/local-secret），只用于校验本机凭证与 /api/local/exchange，不通过 /api/local/session 下发给前端 JS */
+  localSecret?: string;
+  /** 时钟（测试限流用） */
+  now?: () => number;
   clearRoom: (
     roomId: string,
     username: string,
@@ -208,6 +251,12 @@ export type LocalRoomActions = {
   /** 消息保留、手动删除旧消息、占用多大（见 room-retention.ts） */
   storage?: {
     room(roomId: string): RoomStorage;
+    setAttachmentQuota(roomId: string, quotaBytes: number | null): RoomStorage;
+    previewAttachments(roomId: string, days: RoomAttachmentPreview["days"]): RoomAttachmentPreview;
+    pruneAttachments(
+      roomId: string,
+      input: RoomAttachmentPruneRequest,
+    ): { count: number; storage: RoomStorage };
     /** null 回到默认；改短了马上按新设置删一次 */
     setRetention(roomId: string, retention: RoomRetention | null): RoomStorage;
     prunePreview(
@@ -228,6 +277,7 @@ export type LocalRoomActions = {
     /** 老库手动整理（VACUUM），返回整理后的用量 */
     compact(): Promise<DataUsage>;
   };
+  mobile?: MobileAdmin;
   /** 房主在其他设备上的登录 */
   ownerDevices?: {
     list(): OwnerDevice[];
@@ -257,15 +307,23 @@ export type LocalRoomActions = {
   agentSession?: (
     roomId: string,
     agentName: string,
+    sessionScope?: string,
   ) => { sessionId: string; cwd: string; busy: boolean } | undefined;
   /**
    * 房主给本机 Agent 在这个房间里换新会话：丢掉它当前的会话，下一轮带完整上下文从新会话开始，聊天记录不动。
    * 不下线、不重启进程；queued 表示它手上有任务、做完再换。它不在线、还在用不认这条消息的旧版程序、
    * 没回应时抛 HiveError（AGENT_NEW_SESSION_*）
    */
-  newAgentSession?: (roomId: string, agentName: string) => Promise<{ queued: boolean }>;
+  newAgentSession?: (
+    roomId: string,
+    agentName: string,
+    sessionScope?: string,
+  ) => Promise<{ queued: boolean; scoped?: boolean }>;
   /** 在这台电脑上开终端执行命令；测试里替换掉 */
   openTerminal?: (command: string) => Promise<void>;
+  spawnRuntimeLogin?: RuntimeLoginSpawner;
+  runtimeLoginTimeoutMs?: number;
+  runtimeLoginGraceMs?: number;
   /** 房间工作区（或它的 worktree）里一个文件的真实路径；路径校验与只读浏览接口相同 */
   workspaceFile?: (roomId: string, source: string, path: string) => Promise<string>;
   /** 房间绑定的工作区目录（桌面端选附件时用作对话框起始目录）；房间不存在时抛 HiveError，没绑定时为 undefined */
@@ -294,8 +352,9 @@ export type LocalRoomActions = {
   npmUpdates?: NpmUpdates;
   /** 最近的慢操作（锁、git、重查询、HTTP 请求）；只给房主 */
   slowOps?: () => SlowOperationsResponse;
-  /** 插件原型：本机房主管理插件（列出、批准、撤销） */
+  /** 插件原型：本机房主管理插件（列出、批准、撤销、市场安装与卸载） */
   plugins?: PluginRegistry;
+  pluginMarket?: PluginMarketService;
   /** 故障单、经验库、规则提议；只给房主（现场里有调用栈和仓库路径） */
   incidents?: {
     snapshot(): IncidentsResponse;
@@ -360,14 +419,29 @@ export function registerLocalAgentRoutes(
   app: FastifyInstance,
   supervisor: LocalAgentSupervisor | undefined,
   rooms: LocalRoomActions,
-): void {
+) {
+  // 每次启动生成的临时房主令牌：通过 /api/local/session 下发给前端 JS，不暴露磁盘持久化密钥 localSecret
   const ownerToken = randomBytes(32).toString("hex");
-  // 房主令牌：故障现场里出现原值就抹掉
+  const localSecret = rooms.localSecret;
+  // 房主令牌与本机密钥：故障现场里出现原值就抹掉
   registerIncidentSecret(ownerToken);
-  const ownerBuffer = Buffer.from(ownerToken);
+  if (localSecret) registerIncidentSecret(localSecret);
+  const exchangeSecret = localSecret ?? ownerToken;
+  const clock = rooms.now ?? Date.now;
 
   const hostLabel = hostname().replace(/\.local$/, "");
-  const isLocal = rooms.isLocal ?? ((request: FastifyRequest) => checkLocalRequest(request));
+  const isLocal =
+    rooms.isLocal ?? ((request: FastifyRequest) => checkLocalOwnerRequest(request, exchangeSecret));
+  const isLocalNetwork =
+    rooms.isLocalNetwork ??
+    rooms.isLocal ??
+    ((request: FastifyRequest) => checkLocalRequest(request));
+  const matchesLocalCredential = (candidate: string): boolean =>
+    constantTimeEqual(candidate, ownerToken) ||
+    Boolean(localSecret && constantTimeEqual(candidate, localSecret));
+  const exchangeFailures = new Map<string, number[]>();
+  const EXCHANGE_FAILURE_WINDOW_MS = 10 * 60_000;
+  const EXCHANGE_FAILURE_LIMIT = 10;
   /** 带了设备令牌但无效（退出、超期）：直接拒绝，不能退回去按本机身份放行 */
   const staleDevice = (request: FastifyRequest, device: OwnerDevice | undefined) =>
     !device && Boolean(request.headers.authorization?.startsWith("Bearer hod_"));
@@ -421,26 +495,80 @@ export function registerLocalAgentRoutes(
   }
   /**
    * 本机 Agent 关着（--no-local-agents、HIVE_LOCAL_AGENTS=0、找不到 CLI）时：请求方是房主就照样给凭证，
-   * 不用本机 Agent 的房主操作（消息保留、手动清理、数据占用，见 authorize 的 withoutAgents）还能用——
-   * 自动删照样在跑，「改成永久」的入口不能跟着没了
+   * 不用本机 Agent 的房主操作（在其他设备登录、房主密码、对外访问地址、消息保留、手动清理、数据占用，
+   * 见 authorize 的 withoutAgents）还能用
    */
   function ownerOnly(
     request: FastifyRequest,
   ): Partial<Pick<Extract<LocalSessionResponse, { enabled: false }>, "owner">> {
-    if (!rooms.storage) return {};
+    if (
+      !rooms.storage &&
+      !rooms.plugins &&
+      !rooms.ownerDevices &&
+      !rooms.ownerPassword &&
+      !rooms.publicUrl
+    )
+      return {};
     const device = deviceOf(request);
     if (staleDevice(request, device)) return {};
-    if (device) return { owner: { mode: "device", hostLabel } };
+    if (device) return { owner: { mode: "device", deviceId: device.id, hostLabel } };
     if (!isLocal(request).local) return {};
     return { owner: { mode: "local", ownerToken, hostLabel } };
   }
-  app.get("/api/local/session", async (request) => localSession(request));
+  app.get("/api/local/session", async (request, reply) => {
+    void reply.header("Cache-Control", "no-store");
+    return localSession(request);
+  });
   if (rooms.npmUpdates)
-    app.get("/api/local/update/session", async (request) => localSession(request, true));
+    app.get("/api/local/update/session", async (request, reply) => {
+      void reply.header("Cache-Control", "no-store");
+      return localSession(request, true);
+    });
+
+  /**
+   * 网页带 #local=<密钥> 打开时，POST 到这里换成 HttpOnly、SameSite=Strict 的 cookie；
+   * 要求网络上是本机且密钥匹配，失败按来源地址限流。
+   */
+  app.post("/api/local/exchange", async (request, reply) => {
+    void reply.header("Cache-Control", "no-store");
+    const network = isLocalNetwork(request);
+    if (!network.local) {
+      return reply.code(403).send(errorText(notLocalReason(request, network)));
+    }
+    const source = request.socket.remoteAddress ?? "";
+    const now = clock();
+    const recent = (exchangeFailures.get(source) ?? []).filter(
+      (at) => now - at < EXCHANGE_FAILURE_WINDOW_MS,
+    );
+    if (recent.length >= EXCHANGE_FAILURE_LIMIT) {
+      return reply.code(429).send({
+        ...errorText(serverText("error.login.rateLimited")),
+        code: "LOCAL_EXCHANGE_RATE_LIMITED",
+      });
+    }
+    const body = request.body as { secret?: unknown } | undefined;
+    const given = typeof body?.secret === "string" ? body.secret.trim() : "";
+    if (!given || !constantTimeEqual(given, exchangeSecret)) {
+      recent.push(now);
+      exchangeFailures.set(source, recent);
+      return reply.code(401).send({
+        ...errorText(serverText("error.device.ownerCredential")),
+        code: "LOCAL_SECRET_INVALID",
+      });
+    }
+    const secure = request.protocol === "https" ? "; Secure" : "";
+    const maxAgeSeconds = 365 * 24 * 60 * 60;
+    void reply.header(
+      "Set-Cookie",
+      `${LOCAL_COOKIE_NAME}=${exchangeSecret}; Path=/; Max-Age=${maxAgeSeconds}; HttpOnly; SameSite=Strict${secure}`,
+    );
+    return { ok: true };
+  });
 
   /**
    * 校验请求方是不是房主（本机或房主设备）；不是时发出响应并返回 undefined。
-   * withoutAgents：这个操作不用本机 Agent（检查更新、消息保留和数据占用），本机 Agent 关着时也照样校验放行
+   * withoutAgents：这个操作不用本机 Agent（检查更新、在其他设备登录、房主密码、对外访问地址、消息保留和数据占用），
+   * 本机 Agent 关着时也照样校验放行
    */
   function authorize(
     request: FastifyRequest,
@@ -474,13 +602,22 @@ export function registerLocalAgentRoutes(
         return { kind: "device", id: device.id, name: device.name };
       }
     }
-    const check = isLocal(request);
+    const check = isLocalNetwork(request);
     if (!check.local) {
       void reply.code(403).send(errorText(notLocalReason(request, check)));
       return undefined;
     }
-    const buffer = Buffer.from(typeof provided === "string" ? provided : "");
-    if (buffer.length !== ownerBuffer.length || !timingSafeEqual(buffer, ownerBuffer)) {
+    const credential =
+      provided !== undefined
+        ? typeof provided === "string"
+          ? provided
+          : ""
+        : (cookieValue(request.headers.cookie, LOCAL_COOKIE_NAME) ?? "");
+    const validCredential =
+      provided !== undefined
+        ? matchesLocalCredential(credential)
+        : constantTimeEqual(credential, exchangeSecret);
+    if (!credential || !validCredential) {
       void reply.code(401).send({ ...errorText(serverText("error.device.ownerCredential")) });
       return undefined;
     }
@@ -488,30 +625,32 @@ export function registerLocalAgentRoutes(
   }
 
   /**
-   * /remote/…（别人的房间）只认房主凭据：本机来的本次房主令牌（x-hive-owner，或者放在 Authorization: Bearer 里，
-   * 网页现有的 fetch 不用改），或者有效的房主设备令牌 hod_。不认 joinToken（本机 Agent 起的时候拿的就是它），
-   * 也不认访客令牌。token 给了就只核对它（WebSocket 的 participant.join 里带的）
+   * /remote/…（别人的房间）只认房主凭据：本机来的本次房主令牌或本机密钥（x-hive-owner、hive_local cookie，
+   * 或者放在 Authorization: Bearer 里，网页现有的 fetch 不用改），或者有效的房主设备令牌 hod_。
+   * 不认 joinToken（本机 Agent 起的时候拿的就是它），也不认访客令牌。token 给了就只核对它（WebSocket 的 participant.join 里带的）
    */
   function isRemoteOwner(request: FastifyRequest, token?: string): boolean {
     let candidate = token;
+    let fromCookie = false;
     if (candidate === undefined) {
       const header = request.headers[OWNER_HEADER];
       const authorization = request.headers.authorization;
-      candidate =
-        typeof header === "string"
-          ? header
-          : authorization?.startsWith("Bearer ")
-            ? authorization.slice(7)
-            : undefined;
+      const cookie = cookieValue(request.headers.cookie, LOCAL_COOKIE_NAME);
+      if (typeof header === "string") {
+        candidate = header;
+      } else if (authorization?.startsWith("Bearer ")) {
+        candidate = authorization.slice(7);
+      } else if (cookie) {
+        candidate = cookie;
+        fromCookie = true;
+      }
     }
     if (!candidate) return false;
     if (candidate.startsWith("hod_")) return Boolean(rooms.ownerDevices?.resolve(candidate));
-    const buffer = Buffer.from(candidate);
-    return (
-      buffer.length === ownerBuffer.length &&
-      timingSafeEqual(buffer, ownerBuffer) &&
-      isLocal(request).local
-    );
+    const matched = fromCookie
+      ? constantTimeEqual(candidate, exchangeSecret)
+      : matchesLocalCredential(candidate);
+    return matched && isLocalNetwork(request).local;
   }
 
   /**
@@ -552,13 +691,17 @@ export function registerLocalAgentRoutes(
     throw error;
   }
 
-  app.get<{ Params: { roomId: string } }>(
+  app.get<{ Params: { roomId: string }; Querystring: { notice?: string; fresh?: string } }>(
     "/api/local/worktrees/:roomId",
     async (request, reply) => {
       if (!authorize(request, reply)) return reply;
       if (!rooms.worktrees) return reply.code(404).send({ error: "Worktrees unavailable" });
       try {
-        return await rooms.worktrees.list(request.params.roomId);
+        if (request.query.notice === "1" && rooms.worktrees.notice)
+          return rooms.worktrees.notice(request.params.roomId);
+        return await rooms.worktrees.list(request.params.roomId, {
+          fresh: request.query.fresh === "1",
+        });
       } catch (error) {
         return reply
           .code(409)
@@ -703,8 +846,13 @@ export function registerLocalAgentRoutes(
     },
   );
 
+  if (rooms.mobile)
+    registerMobileAdmin(app, rooms.mobile, (request, reply) =>
+      Boolean(authorize(request, reply, "here")),
+    );
+
   app.get("/api/local/owner-devices", async (request, reply) => {
-    if (!authorize(request, reply)) return reply;
+    if (!authorize(request, reply, "owner", true)) return reply;
     if (!rooms.ownerDevices)
       return reply.code(404).send({ ...errorText(serverText("error.feature.disabled")) });
     return { devices: rooms.ownerDevices.list() };
@@ -713,7 +861,7 @@ export function registerLocalAgentRoutes(
   /** 退出一台设备（自己或别的设备） */
   app.delete<{ Params: { id: string } }>("/api/local/owner-devices/:id", async (request, reply) => {
     const self = deviceOf(request)?.id === request.params.id;
-    const caller = authorize(request, reply);
+    const caller = authorize(request, reply, "owner", true);
     if (!caller) return reply;
     if (!rooms.ownerDevices?.revoke(request.params.id)) {
       return reply.code(404).send({ ...errorText(serverText("error.device.notFound")) });
@@ -724,24 +872,20 @@ export function registerLocalAgentRoutes(
 
   /** 全部退出：丢了设备时用。在设备上操作时保留它自己 */
   app.post("/api/local/owner-devices/revoke-all", async (request, reply) => {
-    const caller = authorize(request, reply);
+    const caller = authorize(request, reply, "owner", true);
     if (!caller) return reply;
     const owner = rooms.ownerDevices;
     if (!owner) return reply.code(404).send({ ...errorText(serverText("error.feature.disabled")) });
     const revoked = owner.revokeAll(caller.kind === "device" ? caller.id : undefined);
-    audit(
-      request,
-      caller,
-      { key: "im.audit.revokeOthers", params: { count: revoked.length } },
-      true,
-    );
-    return { revoked: revoked.length };
+    const count = revoked.length + (rooms.mobile?.devices.revokeAll() ?? 0);
+    audit(request, caller, { key: "im.audit.revokeOthers", params: { count } }, true);
+    return { revoked: count };
   });
 
   /* ---------- 房主密码：本机直接改；设备上改已有的密码要先输对当前密码 ---------- */
 
   app.get("/api/local/owner-password", async (request, reply) => {
-    if (!authorize(request, reply)) return reply;
+    if (!authorize(request, reply, "owner", true)) return reply;
     if (!rooms.ownerPassword)
       return reply.code(404).send({ ...errorText(serverText("error.feature.disabled")) });
     return rooms.ownerPassword.status();
@@ -752,7 +896,7 @@ export function registerLocalAgentRoutes(
     request: FastifyRequest<{ Body: { current?: unknown } }>,
     reply: FastifyReply,
   ): Promise<LocalCaller | undefined> {
-    const caller = authorize(request, reply);
+    const caller = authorize(request, reply, "owner", true);
     if (!caller) return undefined;
     const password = rooms.ownerPassword;
     if (!password) {
@@ -815,7 +959,7 @@ export function registerLocalAgentRoutes(
   app.post<{ Body: { origin?: string } }>(
     "/api/local/owner-devices/pair",
     async (request, reply) => {
-      if (!authorize(request, reply)) return reply;
+      if (!authorize(request, reply, "owner", true)) return reply;
       const owner = rooms.ownerDevices;
       if (!owner)
         return reply.code(404).send({ ...errorText(serverText("error.feature.disabled")) });
@@ -836,7 +980,7 @@ export function registerLocalAgentRoutes(
    * 拿到它就能再换出一台房主设备，设备上取了要推提醒（不带令牌本身）
    */
   app.get("/api/local/owner-token", async (request, reply) => {
-    const caller = authorize(request, reply);
+    const caller = authorize(request, reply, "owner", true);
     if (!caller) return reply;
     if (!rooms.ownerDevices)
       return reply.code(404).send({ ...errorText(serverText("error.feature.disabled")) });
@@ -1012,6 +1156,13 @@ export function registerLocalAgentRoutes(
       ...(rooms.skillMarket ? { skillMarket: rooms.skillMarket } : {}),
       ...(rooms.runtimeProfiles ? { profiles: rooms.runtimeProfiles } : {}),
       ...(rooms.openTerminal ? { openTerminal: rooms.openTerminal } : {}),
+      ...(rooms.spawnRuntimeLogin ? { spawnRuntimeLogin: rooms.spawnRuntimeLogin } : {}),
+      ...(rooms.runtimeLoginTimeoutMs !== undefined
+        ? { runtimeLoginTimeoutMs: rooms.runtimeLoginTimeoutMs }
+        : {}),
+      ...(rooms.runtimeLoginGraceMs !== undefined
+        ? { runtimeLoginGraceMs: rooms.runtimeLoginGraceMs }
+        : {}),
       ...(rooms.mcpHealth ? { mcpHealth: rooms.mcpHealth } : {}),
       ...(rooms.telemetry ? { onMcpInstalled: () => rooms.telemetry!.feature("mcp_install") } : {}),
     });
@@ -1047,6 +1198,7 @@ export function registerLocalAgentRoutes(
     rooms.plugins.setMcpWriter(
       runtimeConfig
         ? {
+            canInstall: Boolean(supervisor),
             put: (provider, entry, server) =>
               runtimeConfig.putMcp(provider, entry, { transport: "stdio", ...server }),
             remove: (provider, entry) => runtimeConfig.deleteMcp(provider, entry),
@@ -1055,9 +1207,12 @@ export function registerLocalAgentRoutes(
     );
     registerPluginLocalRoutes(app, {
       registry: rooms.plugins,
-      authorizeLocal: (request, reply) => Boolean(authorize(request, reply)),
+      ...(rooms.pluginMarket ? { market: rooms.pluginMarket } : {}),
+      authorizeLocal: (request, reply) => Boolean(authorize(request, reply, "owner", true)),
+      authorizeHere: (request, reply) => Boolean(authorize(request, reply, "here", true)),
+      openDir: (dir) => (rooms.openWithDefaultApp ?? openWithDefaultApp)(dir),
       audit: (action, id, detail) =>
-        app.log.info({ plugin: id, action, detail }, "plugin grant changed"),
+        app.log.info({ plugin: id, action, detail }, "plugin local action"),
     });
   }
 
@@ -1186,14 +1341,14 @@ export function registerLocalAgentRoutes(
    * 存好马上生效：邀请链接、接入命令、登录二维码、飞书卡片外链下一次生成时就用新地址
    */
   app.get("/api/local/public-url", async (request, reply) => {
-    if (!authorize(request, reply)) return reply;
+    if (!authorize(request, reply, "owner", true)) return reply;
     if (!rooms.publicUrl)
       return reply.code(404).send({ ...errorText(serverText("error.feature.disabled")) });
     return rooms.publicUrl.state();
   });
 
   app.put("/api/local/public-url", async (request, reply) => {
-    if (!authorize(request, reply)) return reply;
+    if (!authorize(request, reply, "owner", true)) return reply;
     if (!rooms.publicUrl)
       return reply.code(404).send({ ...errorText(serverText("error.feature.disabled")) });
     const parsed = updatePublicUrlRequestSchema.safeParse(request.body);
@@ -1285,6 +1440,30 @@ export function registerLocalAgentRoutes(
     return { autoUpdate: supervisor!.autoUpdateEnabled() };
   });
 
+  app.post("/api/local/launch-models", async (request, reply) => {
+    if (!authorize(request, reply)) return reply;
+    const input = launchModelsRequestSchema.safeParse(request.body);
+    if (!input.success)
+      return reply.code(400).send({ ...errorText(serverText("error.request.invalid")) });
+    try {
+      return await supervisor!.launchModels(
+        input.data.provider,
+        input.data.profileId,
+        input.data.refresh,
+        input.data.cwd,
+      );
+    } catch (error) {
+      return fail(reply, error);
+    }
+  });
+
+  function requiresClaudeLogin(selection: string) {
+    return (
+      selection === "official" ||
+      (selection === "default" && rooms.runtimeProfiles?.hiveDefault() === "official")
+    );
+  }
+
   app.post("/api/local/agents", async (request, reply) => {
     const caller = authorize(request, reply);
     if (!caller) return reply;
@@ -1292,6 +1471,11 @@ export function registerLocalAgentRoutes(
     if (!parsed.success)
       return reply.code(400).send({ ...errorText(serverText("error.request.invalid")) });
     try {
+      if (
+        parsed.data.provider === "claude" &&
+        requiresClaudeLogin(parsed.data.profileId ?? "default")
+      )
+        await rooms.runtimeProfiles?.requireClaudeLogin();
       const { rejoinParticipantId, roomIdentity, name } = parsed.data;
       if (rejoinParticipantId || roomIdentity) {
         if (!rooms.members)
@@ -1395,14 +1579,18 @@ export function registerLocalAgentRoutes(
       try {
         if (!rooms.newAgentSession) throw new Error("newAgentSession unavailable");
         const agent = supervisor!.get(request.params.id);
-        const { queued } = await rooms.newAgentSession(parsed.data.roomId, agent.name);
+        const { queued, scoped } = await rooms.newAgentSession(
+          parsed.data.roomId,
+          agent.name,
+          parsed.data.sessionId,
+        );
         audit(
           request,
           caller,
           { key: "im.audit.agentNewSession", params: { name: agent.name } },
           true,
         );
-        return { agent, queued };
+        return { agent, queued, ...(scoped !== undefined ? { scoped } : {}) };
       } catch (error) {
         return fail(reply, error);
       }
@@ -1556,26 +1744,39 @@ export function registerLocalAgentRoutes(
   }
 
   /** 这个 Agent 在房间里的会话：能不能在终端里接着它、用什么命令 */
-  function sessionFor(id: string, roomId: string | undefined) {
+  function sessionFor(id: string, roomId: string | undefined, sessionScope?: string) {
     const agent = supervisor!.get(id);
-    const session = roomId ? rooms.agentSession?.(roomId, agent.name) : undefined;
-    const command = session
-      ? resumeCommand({
-          provider: agent.provider,
-          sessionId: session.sessionId,
-          cwd: session.cwd,
-          platform: process.platform,
-        })
-      : undefined;
+    const session = roomId ? rooms.agentSession?.(roomId, agent.name, sessionScope) : undefined;
+    // 终端只知道 CLI 全局配置，不能在那里把独立会话交给另一个供应商。
+    const command =
+      session &&
+      !agent.profilePendingRestart &&
+      (!agent.resolvedProfileId || agent.resolvedProfileId === "cli")
+        ? resumeCommand({
+            provider: agent.provider,
+            sessionId: session.sessionId,
+            cwd: session.cwd,
+            platform: process.platform,
+          })
+        : undefined;
     return { agent, session, command };
   }
 
-  app.get<{ Params: { id: string }; Querystring: { roomId?: string } }>(
+  app.get<{ Params: { id: string }; Querystring: { roomId?: string; sessionId?: string } }>(
     "/api/local/agents/:id/session",
     async (request, reply) => {
       if (!authorize(request, reply)) return reply;
       try {
-        const { session, command } = sessionFor(request.params.id, request.query.roomId);
+        const sessionScope =
+          typeof request.query.sessionId === "string" &&
+          roomSessionScopeSchema.safeParse(request.query.sessionId).success
+            ? request.query.sessionId
+            : undefined;
+        const { session, command } = sessionFor(
+          request.params.id,
+          request.query.roomId,
+          sessionScope,
+        );
         return session && command
           ? {
               available: true,
@@ -1595,39 +1796,44 @@ export function registerLocalAgentRoutes(
    * 在这台电脑上开终端，接着 Agent 在这个房间的同一个会话（只限本机）。
    * 它正在执行时不开：两边同时写一个会话会把上下文搅乱。
    */
-  app.post<{ Params: { id: string }; Body: { roomId?: unknown; force?: unknown } }>(
-    "/api/local/agents/:id/terminal",
-    async (request, reply) => {
-      const caller = authorize(request, reply, "here");
-      if (!caller) return reply;
-      const roomId = typeof request.body?.roomId === "string" ? request.body.roomId : undefined;
-      try {
-        const { agent, session, command } = sessionFor(request.params.id, roomId);
-        if (!session || !command) {
-          return reply.code(409).send({
-            ...errorText(serverText("error.terminal.noSession", { agent: agent.name })),
-            code: "SESSION_UNAVAILABLE",
-          });
-        }
-        // 执行中也能打开（人想看它做到哪了），只是先提醒一次，确认后带 force 再来
-        if (session.busy && request.body?.force !== true) {
-          return reply.code(409).send({
-            ...errorText(serverText("error.terminal.agentBusy", { agent: agent.name })),
-            code: "AGENT_BUSY",
-            command,
-          });
-        }
-        await (rooms.openTerminal ?? openTerminal)(command);
-        audit(request, caller, { key: "im.audit.terminalOpened", params: { name: agent.name } });
-        return { opened: true, command };
-      } catch (error) {
-        if (error instanceof Error && !(error instanceof HiveError)) {
-          return reply.code(500).send({ error: error.message, code: "TERMINAL_FAILED" });
-        }
-        return fail(reply, error);
+  app.post<{
+    Params: { id: string };
+    Body: { roomId?: unknown; force?: unknown; sessionId?: unknown };
+  }>("/api/local/agents/:id/terminal", async (request, reply) => {
+    const caller = authorize(request, reply, "here");
+    if (!caller) return reply;
+    const roomId = typeof request.body?.roomId === "string" ? request.body.roomId : undefined;
+    const sessionScope =
+      typeof request.body?.sessionId === "string" &&
+      roomSessionScopeSchema.safeParse(request.body.sessionId).success
+        ? request.body.sessionId
+        : undefined;
+    try {
+      const { agent, session, command } = sessionFor(request.params.id, roomId, sessionScope);
+      if (!session || !command) {
+        return reply.code(409).send({
+          ...errorText(serverText("error.terminal.noSession", { agent: agent.name })),
+          code: "SESSION_UNAVAILABLE",
+        });
       }
-    },
-  );
+      // 执行中也能打开（人想看它做到哪了），只是先提醒一次，确认后带 force 再来
+      if (session.busy && request.body?.force !== true) {
+        return reply.code(409).send({
+          ...errorText(serverText("error.terminal.agentBusy", { agent: agent.name })),
+          code: "AGENT_BUSY",
+          command,
+        });
+      }
+      await (rooms.openTerminal ?? openTerminal)(command);
+      audit(request, caller, { key: "im.audit.terminalOpened", params: { name: agent.name } });
+      return { opened: true, command };
+    } catch (error) {
+      if (error instanceof Error && !(error instanceof HiveError)) {
+        return reply.code(500).send({ error: error.message, code: "TERMINAL_FAILED" });
+      }
+      return fail(reply, error);
+    }
+  });
 
   /**
    * 产物和聊天里的附件：用本机应用打开，或在访达 / 资源管理器里选中（只限本机房主）。
@@ -1768,6 +1974,22 @@ export function registerLocalAgentRoutes(
     },
   );
 
+  app.put<{ Params: { id: string } }>("/api/local/agents/:id/rooms", async (request, reply) => {
+    const caller = authorize(request, reply);
+    if (!caller) return reply;
+    const scope = agentRoomScopeSchema.safeParse(request.body);
+    if (!scope.success || !rooms.members?.changeScope)
+      return reply.code(400).send(errorText(serverText("error.request.invalid")));
+    try {
+      const agent = supervisor!.get(request.params.id);
+      rooms.members.changeScope(agent.name, scope.data);
+      audit(request, caller, { key: "im.audit.agentRooms", params: { name: agent.name } }, true);
+      return { agent: supervisor!.get(agent.id) };
+    } catch (error) {
+      return fail(reply, error);
+    }
+  });
+
   app.put<{ Params: { id: string } }>("/api/local/agents/:id/settings", async (request, reply) => {
     const caller = authorize(request, reply);
     if (!caller) return reply;
@@ -1776,7 +1998,28 @@ export function registerLocalAgentRoutes(
       return reply.code(400).send({ ...errorText(serverText("error.request.invalid")) });
     try {
       const before = supervisor!.get(request.params.id);
+      // 老网页不带版本，只允许为沿用 CLI 的成员写模型。检查与实际写入之间不能 await。
+      if (
+        isGoogleAgent(before.provider) &&
+        parsed.data.model !== undefined &&
+        (parsed.data.profileRevision ?? "cli") !== (before.profileRevision ?? "cli")
+      )
+        return reply.code(409).send({
+          ...errorText(serverText("error.runtimeProfiles.changed")),
+          code: "RUNTIME_PROFILE_CHANGED",
+        });
+      if (
+        before.provider === "claude" &&
+        parsed.data.profileId &&
+        requiresClaudeLogin(parsed.data.profileId)
+      )
+        await rooms.runtimeProfiles?.requireClaudeLogin();
       const agent = supervisor!.updateSettings(request.params.id, parsed.data);
+      if (parsed.data.profileId !== undefined && before.profileId !== agent.profileId)
+        request.log.info(
+          { agentId: agent.id, profileId: agent.profileId },
+          "local agent profile changed",
+        );
       // 头像或模型变了（「自动」头像按模型认厂商）：各房间成员列表里的头像跟着换
       if (
         (parsed.data.avatar !== undefined && before.avatar !== agent.avatar) ||
@@ -1905,20 +2148,65 @@ export function registerLocalAgentRoutes(
     }
   });
 
+  async function deleteAgent(request: FastifyRequest, caller: LocalCaller, agent: LocalAgent) {
+    await supervisor!.remove(agent.id);
+    const disconnected = rooms.members?.agentRemoved?.(agent.name);
+    audit(request, caller, { key: "im.audit.agentDeleted", params: { name: agent.name } }, true);
+    await disconnected;
+  }
+
+  // 成员菜单必须带原连接的确认。独立路径使旧 Server 无法忽略校验而执行普通删除。
+  app.post<{ Params: { id: string } }>(
+    "/api/local/agents/:id/remove-member",
+    async (request, reply) => {
+      const caller = authorize(request, reply);
+      if (!caller) return reply;
+      const input = removeAgentMemberRequestSchema.safeParse(request.body);
+      if (!input.success)
+        return reply.code(400).send(errorText(serverText("error.request.invalid")));
+      try {
+        const agent = supervisor!.get(request.params.id);
+        const expected = input.data;
+        if (
+          agent.status !== expected.status ||
+          agent.pid !== expected.pid ||
+          agent.startedAt !== expected.startedAt ||
+          !rooms.members?.canRemove?.(agent, expected)
+        ) {
+          return reply.code(409).send({
+            code: "AGENT_MEMBER_CHANGED",
+            ...errorText(serverText("error.localAgent.memberChanged")),
+          });
+        }
+        // 归属核实和修改范围或开始停止进程之间不能等待异步操作。
+        if (expected.scope === "room") {
+          if (!rooms.members.changeScope)
+            return reply.code(400).send(errorText(serverText("error.request.invalid")));
+          rooms.members.changeScope(
+            agent.name,
+            withAgentRoom(agent.roomScope, expected.roomId, false),
+          );
+          audit(
+            request,
+            caller,
+            { key: "im.audit.agentRooms", params: { name: agent.name } },
+            true,
+          );
+        } else {
+          await deleteAgent(request, caller, agent);
+        }
+        return reply.code(204).send();
+      } catch (error) {
+        return fail(reply, error);
+      }
+    },
+  );
+
   app.delete<{ Params: { id: string } }>("/api/local/agents/:id", async (request, reply) => {
     const caller = authorize(request, reply);
     if (!caller) return reply;
     try {
-      const name = supervisor!.list().find((agent) => agent.id === request.params.id)?.name;
-      await supervisor!.remove(request.params.id);
-      const disconnected = name ? rooms.members?.agentRemoved?.(name) : undefined;
-      audit(
-        request,
-        caller,
-        { key: "im.audit.agentDeleted", params: { name: name ?? request.params.id } },
-        true,
-      );
-      await disconnected;
+      await deleteAgent(request, caller, supervisor!.get(request.params.id));
       return reply.code(204).send();
     } catch (error) {
       return fail(reply, error);
@@ -2004,6 +2292,82 @@ export function registerLocalAgentRoutes(
       if (!rooms.storage) return reply.code(404).send({ error: "Unavailable" });
       try {
         return rooms.storage.room(request.params.roomId);
+      } catch (error) {
+        return fail(reply, error);
+      }
+    },
+  );
+
+  app.put<{ Params: { roomId: string }; Body: unknown }>(
+    "/api/local/rooms/:roomId/attachment-quota",
+    async (request, reply) => {
+      const caller = authorize(request, reply, "owner", true);
+      if (!caller) return reply;
+      if (!rooms.storage) return reply.code(404).send({ error: "Unavailable" });
+      const body = roomAttachmentQuotaRequestSchema.safeParse(request.body);
+      if (!body.success)
+        return reply.code(400).send(errorText(serverText("error.request.invalid")));
+      try {
+        const room = request.params.roomId;
+        const storage = rooms.storage.setAttachmentQuota(room, body.data.quotaBytes);
+        audit(
+          request,
+          caller,
+          {
+            key: "im.audit.roomAttachmentQuota",
+            params: { room, mb: storage.attachmentQuotaBytes / (1024 * 1024) },
+          },
+          false,
+        );
+        return storage;
+      } catch (error) {
+        return fail(reply, error);
+      }
+    },
+  );
+
+  app.post<{ Params: { roomId: string }; Body: unknown }>(
+    "/api/local/rooms/:roomId/attachments-preview",
+    async (request, reply) => {
+      if (!authorize(request, reply, "owner", true)) return reply;
+      if (!rooms.storage) return reply.code(404).send({ error: "Unavailable" });
+      const body = roomAttachmentPreviewRequestSchema.safeParse(request.body);
+      if (!body.success)
+        return reply.code(400).send(errorText(serverText("error.request.invalid")));
+      try {
+        return rooms.storage.previewAttachments(request.params.roomId, body.data.days);
+      } catch (error) {
+        return fail(reply, error);
+      }
+    },
+  );
+
+  app.post<{ Params: { roomId: string }; Body: unknown }>(
+    "/api/local/rooms/:roomId/attachments-prune",
+    async (request, reply) => {
+      const caller = authorize(request, reply, "owner", true);
+      if (!caller) return reply;
+      if (!rooms.storage) return reply.code(404).send({ error: "Unavailable" });
+      const body = roomAttachmentPruneRequestSchema.safeParse(request.body);
+      if (!body.success)
+        return reply.code(400).send(errorText(serverText("error.request.invalid")));
+      try {
+        const room = request.params.roomId;
+        const { storage, count } = rooms.storage.pruneAttachments(room, body.data);
+        audit(
+          request,
+          caller,
+          {
+            key: "im.audit.roomAttachmentsPruned",
+            params: {
+              room,
+              age: { key: "im.audit.days", params: { days: body.data.days } },
+              count,
+            },
+          },
+          true,
+        );
+        return storage;
       } catch (error) {
         return fail(reply, error);
       }
@@ -2135,4 +2499,6 @@ export function registerLocalAgentRoutes(
       return fail(reply, error);
     }
   });
+  return (request: FastifyRequest, reply: FastifyReply) =>
+    !!authorize(request, reply, "owner", true);
 }

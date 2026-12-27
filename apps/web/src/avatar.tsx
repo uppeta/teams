@@ -62,6 +62,7 @@ export function AvatarGlyph({
   avatar,
   avatarUrl,
   currentModel,
+  decorative = false,
 }: {
   type: string;
   name: string;
@@ -71,14 +72,18 @@ export function AvatarGlyph({
   avatarUrl?: string | undefined;
   /** 目前用的模型（右下角徽章按它算）；省略时按名字取成员信息里的 */
   currentModel?: string | undefined;
+  /** 行内头像的字母用 CSS 绘制，选中复制时只带走正文。 */
+  decorative?: boolean;
 }) {
   const known = useContext(AgentAppearanceContext).get(name.toLocaleLowerCase());
   const url = avatarUrl ?? known?.avatarUrl;
   // 加载失败的网址记下来：换了网址重新试
   const [failedUrl, setFailedUrl] = useState<string>();
-  if (type !== "agent") return <>{name.slice(0, 1).toUpperCase()}</>;
+  const label = type === "agent" ? "AI" : name.slice(0, 1).toUpperCase();
+  const text = decorative ? <span aria-hidden="true" data-avatar-label={label} /> : <>{label}</>;
+  if (type !== "agent") return text;
   const logo = providerLogoName(avatar) ?? providerLogoName(provider);
-  const icon = logo ? <ProviderLogo provider={logo} /> : <>AI</>;
+  const icon = logo ? <ProviderLogo provider={logo} /> : text;
   if (!url || failedUrl === url) return icon;
   const model = currentModel ?? known?.currentModel;
   return (

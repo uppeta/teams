@@ -1,6 +1,8 @@
+import { AgentRoomSettings, waitingForRoom } from "./agent-room-scope";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   runtimeReasoningEfforts,
+  type RoomSummary,
   type AgentLastModel,
   type LocalAgent,
   type LocalAgentMcpResponse,
@@ -12,7 +14,11 @@ import { LogViewer, localAgentStatusLabels, type LocalAgentsState } from "./loca
 import { RestartNowButton, agentUpdateNotes } from "./local-agent-updates";
 import { ClaudeContextSettings } from "./claude-context-settings";
 import { Button, IconButton } from "./button";
+import { Input } from "./input";
+import { Icon } from "./app-icons";
+import { SELECT_FILTER_THRESHOLD } from "./select";
 import { Tooltip } from "./tooltip";
+import { AgentProfileSettings, independentSession } from "./agent-profile";
 import { EffortPicker, ModelPicker, effortLabel, fitEffort } from "./model-picker";
 import { modelDisplayName } from "./agent-models";
 import { SaveStatus, useAutoSave } from "./auto-save";
@@ -95,6 +101,15 @@ export function McpChecklist({
   onToggle: (name: string) => void;
 }) {
   const estimate = data ? estimateStartTokens(data, disabled) : undefined;
+  const [filter, setFilter] = useState("");
+  const filterable = !!data?.supported && data.servers.length > SELECT_FILTER_THRESHOLD;
+  const servers =
+    filterable && filter.trim()
+      ? data.servers.filter((s) =>
+          s.name.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()),
+        )
+      : data?.servers;
+
   return (
     <>
       {!data && !failed && <p className="agent-mcp-hint">{t("正在读取 MCP 列表…")}</p>}
@@ -104,9 +119,26 @@ export function McpChecklist({
       {data?.supported && data.servers.length === 0 && (
         <p className="agent-mcp-hint">{t("这台电脑上没有配置额外的 MCP，只加载 hive。")}</p>
       )}
-      {data?.supported && data.servers.length > 0 && (
+      {filterable && (
+        <Input
+          type="search"
+          size="sm"
+          prefix={<Icon name="search" size={14} />}
+          aria-label={t("过滤 MCP")}
+          placeholder={t("过滤 MCP")}
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          onClear={() => setFilter("")}
+        />
+      )}
+      {filterable && !servers?.length && (
+        <p className="agent-mcp-hint" role="status">
+          {t("没有匹配结果")}
+        </p>
+      )}
+      {data?.supported && servers && servers.length > 0 && (
         <ul className="agent-mcp-list" aria-label={t("本机 MCP")}>
-          {data.servers.map((server) => {
+          {servers.map((server) => {
             const on = server.configurable ? !disabled.has(server.name) : server.enabled;
             const size = server.measurement
               ? server.measurement.ok
@@ -246,6 +278,8 @@ export function AgentSettingsDialog({
   local,
   onClose,
   onOpenTerminal,
+  rooms,
+  currentRoomId,
   roomWorkspace,
   takenNames,
   initialLogsOpen = false,
@@ -262,6 +296,8 @@ export function AgentSettingsDialog({
   /** 已经有人用的名字（小写）：改名时先在这里提示重名 */
   takenNames?: ReadonlySet<string> | undefined;
   /** 当前房间的工作区：把只读改成可写的档位时预填成工作目录 */
+  rooms?: RoomSummary[];
+  currentRoomId?: string;
   roomWorkspace?: string | undefined;
   /** 它是当前房间的主 Agent：缓存时长跟随 Claude Code 时实际按 1 小时 */
   lead?: boolean;
@@ -280,7 +316,21 @@ export function AgentSettingsDialog({
     LocalAgentsState,
     "mcpServers" | "updateSettings" | "act" | "canManage" | "logs" | "remove" | "models" | "rename"
   > &
-    Partial<Pick<LocalAgentsState, "directories" | "hostPlatform" | "mode">>;
+    Partial<
+      Pick<
+        LocalAgentsState,
+        | "directories"
+        | "hostPlatform"
+        | "hostLabel"
+        | "mode"
+        | "runtimeProfiles"
+        | "updateRoomScope"
+        | "openRuntimeLogin"
+        | "startRuntimeLogin"
+        | "runtimeLoginStatus"
+        | "cancelRuntimeLogin"
+      >
+    >;
   onClose: () => void;
 }) {
   const [data, setData] = useState<LocalAgentMcpResponse | undefined>();
@@ -354,12 +404,16 @@ export function AgentSettingsDialog({
   localRef.current = local;
   const canManage = local.canManage;
 
+  const modelRequest = useRef(0);
   const loadModels = useCallback(
     async (refresh: boolean) => {
-      if (refresh) setModels(undefined);
+      const request = ++modelRequest.current;
+      setModels(undefined);
       try {
-        setModels(await localRef.current.models(agent.id, refresh));
+        const result = await localRef.current.models(agent.id, refresh);
+        if (request === modelRequest.current) setModels(result);
       } catch (cause) {
+        if (request !== modelRequest.current) return;
         setModels({
           source: "preset",
           models: [],
@@ -371,9 +425,18 @@ export function AgentSettingsDialog({
     [agent.id],
   );
 
+  const profileSource = agent.profileRevision ?? agent.resolvedProfileId;
+  const modelProfile = useRef(profileSource);
+  useEffect(() => {
+    if (modelProfile.current === profileSource) return;
+    modelProfile.current = profileSource;
+    confirmed.current.model = agent.model;
+    setModel(agent.model ?? "");
+  }, [profileSource, agent.model]);
+
   useEffect(() => {
     void loadModels(false);
-  }, [loadModels]);
+  }, [loadModels, profileSource, agent.cwd]);
 
   // 运行时能切思考强度才显示、才保存（不支持的运行时 Server 也会拒绝）。列表没读到前按运行时判断，读完不跳版
   const effortSupported = models
@@ -395,13 +458,18 @@ export function AgentSettingsDialog({
     if (!local.canManage) return;
     const withEffort = effortSupported;
     modelSave.save(async () => {
+      if (modelProfile.current !== profileSource) return false;
       const current = confirmed.current;
-      const patch: { model?: string | null; effort?: string | null } = {};
+      const patch: { model?: string | null; effort?: string | null; profileRevision?: string } = {};
       const modelValue = nextModel.trim() || null;
-      if (modelValue !== current.model) patch.model = modelValue;
+      if (modelValue !== current.model) {
+        patch.model = modelValue;
+        if (agent.profileRevision) patch.profileRevision = agent.profileRevision;
+      }
       if (withEffort && (nextEffort || null) !== current.effort) patch.effort = nextEffort || null;
       if (Object.keys(patch).length === 0) return false;
       const updated = await local.updateSettings(agent.id, patch);
+      if (modelProfile.current !== profileSource) return false;
       confirmed.current = {
         ...confirmed.current,
         model: updated.model ?? null,
@@ -467,6 +535,7 @@ export function AgentSettingsDialog({
   }
 
   const needsRestart = agent.settingsPendingRestart === true;
+  const separateSession = independentSession(agent);
 
   return (
     <div className="room-dialog-layer">
@@ -487,7 +556,12 @@ export function AgentSettingsDialog({
               <span className="local-agent-dot" aria-hidden="true" />
               <span className="agent-run-status">
                 <strong>
-                  {[localAgentStatusLabels[agent.status], ...agentUpdateNotes(agent)].join(" · ")}
+                  {[
+                    waitingForRoom(agent, rooms)
+                      ? t("等待加入房间")
+                      : localAgentStatusLabels[agent.status],
+                    ...agentUpdateNotes(agent),
+                  ].join(" · ")}
                   {agent.outdated && <span className="agent-update-badge">{t("旧版本")}</span>}
                 </strong>
               </span>
@@ -495,9 +569,17 @@ export function AgentSettingsDialog({
                 {live ? (
                   <>
                     {onOpenTerminal && (
-                      <Button size="sm" onClick={onOpenTerminal}>
-                        {t("在终端打开会话")}
-                      </Button>
+                      <Tooltip
+                        content={
+                          separateSession
+                            ? t("终端使用本机配置，无法接续独立配置的会话。")
+                            : undefined
+                        }
+                      >
+                        <Button size="sm" disabled={separateSession} onClick={onOpenTerminal}>
+                          {t("在终端打开会话")}
+                        </Button>
+                      </Tooltip>
                     )}
                     {onNewSession && (
                       <Tooltip
@@ -639,7 +721,16 @@ export function AgentSettingsDialog({
               onSave: (avatar) => local.updateSettings(agent.id, { avatar }),
             }}
           />
+          {rooms && currentRoomId && local.canManage && local.updateRoomScope && (
+            <AgentRoomSettings
+              agent={agent}
+              rooms={rooms}
+              current={currentRoomId}
+              save={local.updateRoomScope}
+            />
+          )}
           <AgentAccessSettings agent={agent} local={local} roomWorkspace={roomWorkspace} />
+          {agent.profileId && <AgentProfileSettings agent={agent} local={local} />}
           <section className="agent-model" aria-labelledby="agent-model-title">
             <h3 id="agent-model-title">{effortSupported ? t("模型与思考强度") : t("模型")}</h3>
             <div className={effortSupported ? "agent-settings-fields" : "agent-settings-field"}>

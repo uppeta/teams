@@ -2,7 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  CreateRemoteJoinRequest,
+  LocalAgentAccess,
+  LocalAgentProvider,
+} from "@superhive/protocol";
 import { buildApp } from "./app.js";
+import { HiveDatabase } from "./database.js";
 import type { RunJoinCli } from "./remote-join-routes.js";
 import { readRecord, remoteJoinId, writeRecord, type RemoteJoinRecord } from "./remote-joins.js";
 
@@ -45,9 +51,9 @@ describe("/api/local/remote-joins", () => {
     };
   }
 
-  async function setup(runJoinCli?: RunJoinCli) {
+  async function setup(runJoinCli?: RunJoinCli, databasePath = ":memory:") {
     const app = await buildApp({
-      databasePath: ":memory:",
+      databasePath,
       token: "join-token",
       staticDir: "/definitely-not-present",
       remoteJoins: { dir, ...(runJoinCli ? { runJoinCli } : {}) },
@@ -59,12 +65,77 @@ describe("/api/local/remote-joins", () => {
       },
     });
     closeApp = () => app.close();
-    const session = (await app.inject({ method: "GET", url: "/api/local/session" })).json() as {
+    const session = (
+      await app.inject({
+        method: "GET",
+        url: "/api/local/session",
+        headers: { "x-hive-owner": (app as unknown as { localSecret: string }).localSecret },
+      })
+    ).json() as {
       ownerToken?: string;
     };
     return { app, owner: { "x-hive-owner": session.ownerToken ?? "" } };
   }
 
+  async function joinFromAgent(
+    provider: LocalAgentProvider,
+    access: LocalAgentAccess,
+    overrides: Pick<CreateRemoteJoinRequest, "runtime" | "access">,
+    source?: { profileId: string; hiveTools: "full" | "compact"; launchedProfile?: string },
+  ) {
+    const databasePath = path.join(dir, "hive.sqlite");
+    const db = new HiveDatabase(databasePath);
+    const { id } = db.createLocalAgent({ provider, name: "local", access, cwd: dir, model: null });
+    db.setLocalAgentAutostart(id, false);
+    if (source) {
+      db.setLocalAgentProfile(id, source.profileId);
+      db.setLocalAgentHiveTools(id, source.hiveTools);
+      if (source.launchedProfile) db.setLaunchedProfile(id, source.launchedProfile);
+    }
+    db.close();
+    const runJoinCli = vi.fn<RunJoinCli>(async (_, args) => {
+      const option = (name: string) => args.find((arg) => arg.startsWith(name))!.slice(name.length);
+      writeRecord(
+        dir,
+        record({ runtime: option("--provider="), access: option("--access="), cwd: dir }),
+      );
+      return { ok: true };
+    });
+    const { app, owner } = await setup(runJoinCli, databasePath);
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/local/remote-joins",
+      headers: owner,
+      payload: {
+        server: SERVER,
+        roomId: "kx001",
+        name: "win-claude",
+        token: "t",
+        agentId: id,
+        ...overrides,
+      },
+    });
+    return { response, launches: runJoinCli.mock.calls.length };
+  }
+
+  describe.each(["agy", "gemini"] as const)("%s remote join", (provider) => {
+    it.each([
+      { profileId: "official", hiveTools: "full" },
+      { profileId: "00000000-0000-4000-8000-000000000001", hiveTools: "full" },
+      { profileId: "cli", hiveTools: "compact" },
+      { profileId: "cli", hiveTools: "full", launchedProfile: provider + ":official" },
+    ] as const)("blocks a lossy clone of %j before invoking the CLI", async (source) => {
+      const { response, launches } = await joinFromAgent(provider, "workspace", {}, source);
+      expect(response.statusCode).toBe(409);
+      expect(response.json().code).toBe("RUNTIME_PROFILE_LOCAL_ONLY");
+      expect(launches).toBe(0);
+    });
+    it("keeps legacy CLI joins", async () => {
+      const { response, launches } = await joinFromAgent(provider, "workspace", {});
+      expect(response.statusCode).toBe(201);
+      expect(launches).toBe(1);
+    });
+  });
   it("lists the shared registry and needs the owner", async () => {
     const { app, owner } = await setup();
     expect((await app.inject({ method: "GET", url: "/api/local/remote-joins" })).statusCode).toBe(
@@ -84,6 +155,53 @@ describe("/api/local/remote-joins", () => {
       { name: "win-claude", status: "online", server: SERVER, roomId: "kx001", canRestart: false },
     ]);
     expect(listed.body).not.toContain("secret-token");
+  });
+
+  it.each(["mcode", "hermes"])(
+    "rejects an implicit read-only %s remote join before spawning",
+    async (runtime) => {
+      const runJoinCli = vi.fn<RunJoinCli>();
+      const { app, owner } = await setup(runJoinCli);
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/local/remote-joins",
+        headers: owner,
+        payload: { server: SERVER, name: "agent", token: "t", runtime },
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json().code).toBe("LOCAL_AGENT_ACCESS_UNSUPPORTED");
+      expect(runJoinCli).not.toHaveBeenCalled();
+    },
+  );
+
+  describe.each(["workspace", "full"] as const)("saved %s access", (access) => {
+    it.each([
+      ["codex", "mcode"],
+      ["codex", "hermes"],
+      ["mcode", "hermes"],
+      ["hermes", "mcode"],
+    ] as const)("does not carry permissions from %s to %s", async (provider, runtime) => {
+      const { response, launches } = await joinFromAgent(provider, access, { runtime });
+      expect(launches).toBe(0);
+      expect(response.statusCode).toBe(400);
+      expect(response.json().code).toBe("LOCAL_AGENT_ACCESS_UNSUPPORTED");
+    });
+
+    it.each(["hermes", "mcode"] as const)("can reuse the same %s runtime", async (provider) => {
+      const { response } = await joinFromAgent(provider, access, { runtime: provider });
+      expect(response.statusCode).toBe(201);
+      expect(response.json().join).toMatchObject({ runtime: provider, access });
+    });
+  });
+
+  it.each([
+    [{}, "hermes", "full"],
+    [{ runtime: "codex" }, "codex", "read-only"],
+    [{ runtime: "mcode", access: "workspace" }, "mcode", "workspace"],
+  ] as const)("resolves remote join overrides %j", async (overrides, runtime, access) => {
+    const { response } = await joinFromAgent("hermes", "full", overrides);
+    expect(response.statusCode).toBe(201);
+    expect(response.json().join).toMatchObject({ runtime, access });
   });
 
   it("brings an agent in through hive join --background, token in the environment only", async () => {

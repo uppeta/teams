@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { commandFor } from "./windows-command.js";
+import { googleProfile as resolveGoogleProfile } from "./google-profile.js";
 import {
   existsSync,
   mkdirSync,
@@ -41,12 +42,15 @@ import {
 } from "./pi-runtime.js";
 import { createGeminiResponder } from "./gemini-client.js";
 import { createAgyResponder } from "./agy-client.js";
+import { agyProbeFailure } from "./agy-diagnostics.js";
 import { createGrokResponder } from "./grok-client.js";
 import { createDshResponder } from "./dsh-client.js";
 import { createKimiResponder } from "./kimi-client.js";
 import { createQoderResponder } from "./qoder-client.js";
 import { createQwenResponder } from "./qwen-client.js";
 import { createCodebuddyResponder } from "./codebuddy-client.js";
+import { createMcodeResponder } from "./mcode-client.js";
+import { createHermesResponder } from "./hermes-client.js";
 import { createKiroResponder } from "./kiro-client.js";
 import { createPiCliResponder } from "./pi-cli-client.js";
 import { agentCliVersionGap } from "./cli-min-versions.js";
@@ -62,8 +66,11 @@ import {
 import { fetchRooms } from "./room-client.js";
 import { runningCodeVersion } from "./code-version.js";
 import { MAX_AGENT_IDENTITY_LENGTH, type RoomSummary } from "./hive-protocol.js";
+import { createInterface } from "node:readline/promises";
+import { bindGitProject } from "./git-handoff.js";
 import { allowedWorkspaceRoots, resolveRoomWorkspace } from "./workspace.js";
 import {
+  assertRuntimeAccess,
   EchoResponder,
   type AgentAccessMode,
   type AgentProvider,
@@ -108,14 +115,18 @@ SuperHive Agent
   --room ID         只加入指定房间；省略时加入服务器上所有未归档房间，
                     并自动跟随房间的新建与归档
   --provider NAME   codex、claude、copilot、openclaw、opencode、omp、gemini、agy、grok、
-                    qoder、qodercn、kimi、dsh、qwen、codebuddy、kiro、picli 或 bee
+                    qoder、qodercn、kimi、dsh、qwen、codebuddy、mcode、hermes、kiro、picli 或 bee
                     （默认 codex；bee 是 Hive 内置的 Agent，不用另装 CLI，key 在 ~/.superhive/bee；
                     picli 是你自己装的 pi，用你 ~/.pi 里的配置和扩展）
   --access MODE     read-only、workspace 或 full（默认 read-only）
+                    mcode 和 hermes 需明确选 workspace 或 full，并用 --cwd 指定目录
   --persona TEXT    Agent 的角色描述
   --room-persona ID:BASE64URL    接入向导生成的单个房间的角色描述
   --background      在后台运行：关掉终端也在线，日志写到 ~/.superhive/remote-joins/。
                     用 hive agents 查看、hive leave NAME 让它离线
+  --git-project ID  可选 Git 交接项目名（须明确 --room、--cwd、--git-remote 和写入权限）
+  --git-remote NAME 只使用本机仓库中此 remote 的凭据和地址
+  --git-push        授权自动推送已提交的版本到专属任务分支（默认先在本机询问）
   --allow-root PATH 允许跟随房间工作区切换到的目录（可重复）；默认只有 --cwd 及其上一级
   --trust-room-workspace
                     房间工作区一律跟随（由本机 Hive Server 拉起的 Agent 使用：
@@ -144,6 +155,8 @@ SuperHive Agent
   --dsh PATH        DeepSeek Harness 命令（默认 dsh）
   --qwen PATH       Qwen Code 命令（默认 qwen）
   --codebuddy PATH  CodeBuddy Code 命令（默认 codebuddy）
+  --mcode PATH      MiniMax Code 命令（默认 mcode）
+  --hermes PATH     Hermes Agent 命令（默认 hermes，需要 ACP 依赖）
   --kiro PATH       Kiro CLI 命令（默认 kiro-cli）
   --picli PATH      你自己装的 pi 命令（默认 pi）
   --avatar-url URL  Agent 的图片头像（https:// 网址）；网页上显示成圆形图片，右下角叠当前模型的徽章
@@ -244,6 +257,34 @@ export function parseRoomPersona(option: string): { roomId: string; persona: str
   return { roomId: match[1]!, persona };
 }
 
+export function probeAgentVersion(command: string, label: string, fixedGoogle: boolean): string {
+  const probe = commandFor(command, ["--version"]);
+  // 版本检查不需要网关凭据，失败也不透传可能回显本机配置的 stderr。
+  const check = spawnSync(probe.command, probe.args, {
+    encoding: "utf8",
+    windowsHide: true,
+    ...(fixedGoogle
+      ? { env: { ...process.env, GEMINI_API_KEY: undefined, GOOGLE_GEMINI_BASE_URL: undefined } }
+      : {}),
+  });
+  if (check.error && (check.error as NodeJS.ErrnoException).code === "ENOENT") {
+    throw Object.assign(
+      new Error(`找不到 ${label} 命令 “${command}”。请先安装 CLI 并完成登录或配置。`),
+      { code: "ENOENT" },
+    );
+  }
+  if (check.status !== 0)
+    throw new Error(
+      fixedGoogle
+        ? "Agent CLI 无法启动，请检查本机安装和所选认证配置。"
+        : `Agent CLI 无法启动：${check.stderr || check.error?.message}`,
+    );
+  const version = `${check.stdout ?? ""}\n${check.stderr ?? ""}`;
+  if (fixedGoogle && process.env.GEMINI_API_KEY)
+    return version.replaceAll(process.env.GEMINI_API_KEY, "[redacted]");
+  return version;
+}
+
 export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
   const parsed = parseArgs({
     args: process.argv.slice(2),
@@ -258,6 +299,9 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
       persona: { type: "string" },
       "room-persona": { type: "string" },
       cwd: { type: "string" },
+      "git-project": { type: "string" },
+      "git-remote": { type: "string" },
+      "git-push": { type: "boolean" },
       "allow-root": { type: "string", multiple: true },
       "trust-room-workspace": { type: "boolean", default: false },
       "state-dir": { type: "string" },
@@ -280,11 +324,14 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
       dsh: { type: "string", default: "dsh" },
       qwen: { type: "string", default: "qwen" },
       codebuddy: { type: "string", default: "codebuddy" },
+      mcode: { type: "string", default: "mcode" },
+      hermes: { type: "string", default: "hermes" },
       kiro: { type: "string", default: "kiro-cli" },
       picli: { type: "string", default: "pi" },
       model: { type: "string" },
       "avatar-url": { type: "string" },
       "agent-settings": { type: "string" },
+      "google-profile": { type: "string" },
       "renamed-from": { type: "string", multiple: true },
       background: { type: "boolean", default: false },
       help: { type: "boolean", short: "h" },
@@ -300,8 +347,13 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
   const username = parsed.values.name;
   // 也可经环境变量传入：由本机 Hive Server 拉起时用它，避免 token 出现在进程参数里
   const token = parsed.values.token ?? process.env.HIVE_AGENT_TOKEN;
+  const localLaunchId =
+    !parsed.values.token && process.env.HIVE_SUPERVISOR_PID
+      ? process.env.HIVE_AGENT_LAUNCH_ID
+      : undefined;
   // 读完就从环境里删掉：各运行时都继承本进程的环境，Agent 执行的命令能读到它（join token 有房主权限）
   delete process.env.HIVE_AGENT_TOKEN;
+  delete process.env.HIVE_AGENT_LAUNCH_ID;
   if (!serverUrl || !username || !token)
     throw new Error(`缺少 --server、--name 或 --token。\n${usage}`);
   sweepStaleHiveMcpConfigs();
@@ -333,6 +385,8 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
     "dsh",
     "qwen",
     "codebuddy",
+    "mcode",
+    "hermes",
     "kiro",
     "picli",
     "bee",
@@ -340,16 +394,19 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
   ];
   if (!supportedProviders.includes(providerValue as AgentProvider)) {
     throw new Error(
-      `不支持的 provider “${providerValue}”；当前可用：codex、claude、copilot、openclaw、opencode、omp、gemini、agy、grok、qoder、qodercn、kimi、dsh、qwen、codebuddy、kiro、picli、bee。`,
+      `不支持的 provider “${providerValue}”；当前可用：codex、claude、copilot、openclaw、opencode、omp、gemini、agy、grok、qoder、qodercn、kimi、dsh、qwen、codebuddy、mcode、hermes、kiro、picli、bee。`,
     );
   }
   const provider = providerValue as AgentProvider;
+  const googleProfile = parsed.values["google-profile"];
+  const profileOptions = googleProfile !== undefined ? { googleProfile } : {};
   const accessValue = parsed.values.access;
   const supportedAccessModes: AgentAccessMode[] = ["read-only", "workspace", "full"];
   if (!supportedAccessModes.includes(accessValue as AgentAccessMode)) {
     throw new Error(`不支持的 access “${accessValue}”；当前可用：read-only、workspace、full。`);
   }
   const access = accessValue as AgentAccessMode;
+  assertRuntimeAccess(provider, access);
   const codexTransport = parsed.values["codex-transport"];
   if (codexTransport === "mcp") {
     throw new Error(
@@ -375,6 +432,47 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
     : agentWorkspaceDir(stateDir, { serverUrl, username, provider });
   if (!existsSync(cwd) || !statSync(cwd).isDirectory())
     throw new Error(`cwd 不是可访问的目录：${cwd}`);
+  const project = parsed.values["git-project"];
+  const remoteName = parsed.values["git-remote"];
+  let gitProject: Awaited<ReturnType<typeof bindGitProject>> | undefined;
+  if (project !== undefined || remoteName !== undefined || parsed.values["git-push"]) {
+    if (
+      !project ||
+      !remoteName ||
+      !roomId ||
+      !parsed.values.cwd ||
+      access === "read-only" ||
+      parsed.values["trust-room-workspace"]
+    )
+      throw new Error(
+        "Git 交接须明确 --git-project、--git-remote、--room、--cwd 和写入权限，且不能跟随房间切换目录。",
+      );
+    gitProject = await bindGitProject({
+      project,
+      remote: remoteName,
+      cwd,
+      stateDir,
+      identity: JSON.stringify([serverUrl, roomId, username]),
+      push: !!parsed.values["git-push"],
+      warn: (paths) =>
+        console.warn("[hive] Git 交接不会同步这些未提交文件：", JSON.stringify(paths)),
+      async confirm(branch, sha, signal) {
+        if (!process.stdin.isTTY) return false;
+        const terminal = createInterface({ input: process.stdin, output: process.stderr });
+        try {
+          const timeout = AbortSignal.timeout(30000);
+          const reply = await terminal
+            .question(`[hive] 允许将 ${sha} 推送到 ${remoteName}/${branch}？[y/N] `, {
+              signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+            })
+            .catch(() => "");
+          return /^y(es)?$/i.test(reply.trim());
+        } finally {
+          terminal.close();
+        }
+      },
+    });
+  }
   const defaultPersonas: Record<AgentProvider, string> = {
     codex: "通用协作 Agent",
     claude: "通用协作 Agent",
@@ -391,6 +489,8 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
     dsh: "通用协作 Agent",
     qwen: "通用协作 Agent",
     codebuddy: "通用协作 Agent",
+    mcode: "通用协作 Agent",
+    hermes: "通用协作 Agent",
     kiro: "通用协作 Agent",
     picli: "通用协作 Agent",
     bee: "通用协作 Agent",
@@ -418,6 +518,8 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
     dsh: parsed.values.dsh,
     qwen: parsed.values.qwen,
     codebuddy: parsed.values.codebuddy,
+    mcode: parsed.values.mcode,
+    hermes: parsed.values.hermes,
     kiro: parsed.values.kiro,
     picli: parsed.values.picli,
     // 内置的 Bee，在本进程里跑，没有命令
@@ -440,6 +542,8 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
     dsh: "DeepSeek Harness",
     qwen: "Qwen Code",
     codebuddy: "CodeBuddy",
+    mcode: "MiniMax Code",
+    hermes: "Hermes Agent",
     kiro: "Kiro",
     picli: "pi",
     bee: "Bee",
@@ -455,16 +559,15 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
     if (!piEntry()) throw new Error(BEE_MISSING);
     adoptLegacyBeeHome();
   } else if (provider !== "echo") {
-    const probe = commandFor(command, ["--version"]);
-    const check = spawnSync(probe.command, probe.args, { encoding: "utf8", windowsHide: true });
-    if (check.error && (check.error as NodeJS.ErrnoException).code === "ENOENT") {
-      throw new Error(
-        `找不到 ${providerLabels[provider]} 命令 “${command}”。请先安装 CLI 并完成登录或配置。`,
-      );
+    const fixedGoogle =
+      (provider === "agy" || provider === "gemini") &&
+      !!resolveGoogleProfile(provider, googleProfile, cwd).auth;
+    try {
+      startupVersion = probeAgentVersion(command, providerLabels[provider], fixedGoogle);
+    } catch (error) {
+      if (provider === "agy") throw new Error(agyProbeFailure("version", error));
+      throw error;
     }
-    if (check.status !== 0)
-      throw new Error(`Agent CLI 无法启动：${check.stderr || check.error?.message}`);
-    startupVersion = `${check.stdout ?? ""}\n${check.stderr ?? ""}`;
     // 太旧的照常进房间：每一轮由 CliVersionGate 在房间里说清楚怎么升级，升级后不用重启（启动就退出的话，
     // Server 拉起的会反复重启、最后只在本机 Agent 列表里留一句错误）。终端里先提醒一句
     const gap = agentCliVersionGap(provider, startupVersion);
@@ -567,6 +670,7 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
         });
       case "gemini":
         return createGeminiResponder({
+          ...profileOptions,
           command,
           cwd,
           hive,
@@ -576,6 +680,7 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
         });
       case "agy":
         return createAgyResponder({
+          ...profileOptions,
           command,
           cwd,
           hive,
@@ -634,6 +739,17 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
           access,
           ...(parsed.values.model ? { model: parsed.values.model } : {}),
         });
+      case "mcode":
+      case "hermes": {
+        const create = provider === "mcode" ? createMcodeResponder : createHermesResponder;
+        return create({
+          command,
+          cwd,
+          hive,
+          access,
+          ...(parsed.values.model ? { model: parsed.values.model } : {}),
+        });
+      }
       case "kiro":
         return createKiroResponder({
           command,
@@ -731,7 +847,7 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
   function buildStack(room: RoomSummary, hooks?: Partial<StackHooks>): AgentBridge {
     const stackRoomId = room.id;
     const workspace = resolveRoomWorkspace({
-      roomWorkspace: room.workspace,
+      roomWorkspace: gitProject ? undefined : room.workspace,
       defaultCwd: cwd,
       allowedRoots,
       access,
@@ -780,6 +896,15 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
       provider,
       access,
     });
+    const maxConcurrentSessions =
+      provider === "openclaw"
+        ? 1
+        : maxConcurrentSessionsFromEnv(process.env.HIVE_MAX_CONCURRENT_SESSIONS);
+    const responderFor = (directory: string, sessionScope = "main") =>
+      buildResponder(
+        provider === "openclaw" ? hive : { ...hive, session: sessionScope },
+        directory,
+      );
     return new AgentBridge(
       {
         serverUrl: serverUrl!,
@@ -788,7 +913,9 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
         persona: roomPersona?.roomId === stackRoomId ? roomPersona.persona : persona,
         provider,
         ...(avatarUrl ? { avatarUrl } : {}),
+        ...profileOptions,
         token: token!,
+        ...(localLaunchId ? { localLaunchId } : {}),
         access,
         attachmentCacheDir,
         ...(attachmentDirRestricted ? { attachmentServerPath: false } : {}),
@@ -815,26 +942,43 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
         ...(process.env.HIVE_SUPERVISOR_PID ? { onShutdown: () => shutdownOnRequest() } : {}),
         ...(settingsFile ? { settingsFile } : {}),
         ...(remote ? { remote } : {}),
-        ...(settingsFile &&
-        process.env.HIVE_SUPERVISOR_PID &&
-        parsed.values["trust-room-workspace"] === true &&
-        access !== "read-only"
+        ...(provider !== "openclaw"
           ? {
-              taskWorkspace: {
-                resolve: (messageId: string, onNotice?: TaskWorkspaceNoticeSink) =>
-                  resolveTaskWorkspace(hive, messageId, undefined, onNotice),
-                resolveMany: (
-                  messageIds: string[],
-                  onNotice?: TaskWorkspaceNoticeSink,
-                  options?: TaskWorkspaceLookupOptions,
-                ) => resolveTaskWorkspaces(hive, messageIds, undefined, onNotice, options),
-                responder: (directory: string) => buildResponder(hive, directory),
-              },
+              createResponder: (directory: string, sessionScope: string) =>
+                responderFor(directory, sessionScope),
             }
           : {}),
+        tuning: { maxConcurrentSessions },
+        ...(gitProject
+          ? {
+              gitProject,
+              taskWorkspace: {
+                resolve: async () => undefined,
+                responder: (directory: string, sessionScope?: string) =>
+                  responderFor(directory, sessionScope),
+              },
+            }
+          : settingsFile &&
+              process.env.HIVE_SUPERVISOR_PID &&
+              parsed.values["trust-room-workspace"] === true &&
+              access !== "read-only"
+            ? {
+                taskWorkspace: {
+                  resolve: (messageId: string, onNotice?: TaskWorkspaceNoticeSink) =>
+                    resolveTaskWorkspace(hive, messageId, undefined, onNotice),
+                  resolveMany: (
+                    messageIds: string[],
+                    onNotice?: TaskWorkspaceNoticeSink,
+                    options?: TaskWorkspaceLookupOptions,
+                  ) => resolveTaskWorkspaces(hive, messageIds, undefined, onNotice, options),
+                  responder: (directory: string, sessionScope?: string) =>
+                    responderFor(directory, sessionScope),
+                },
+              }
+            : {}),
       },
       store,
-      buildResponder(hive, workspace.cwd),
+      responderFor(workspace.cwd, "main"),
     );
   }
 
@@ -910,14 +1054,14 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
     stopAll = () => single.stop();
   } else {
     const manager = new AgentManager({
-      listRooms: () => fetchRooms(serverUrl, token),
+      listRooms: () => fetchRooms(serverUrl, token, username),
       createStack: (room, hooks) => buildStack(room, hooks),
     });
     const joined = await manager.start();
     console.log(
       `[hive] 已加入 ${joined.length} 个房间：${joined.map((id) => `#${id}`).join("、")}`,
     );
-    console.log("[hive] 将自动加入新建房间，并在房间归档时离开对应房间。");
+    console.log("[hive] 将按房主设置自动加入或离开房间。");
     stopAll = () => manager.stop();
   }
   const hiveForLogs: HiveMcpConnection = {
@@ -949,6 +1093,8 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
       "dsh",
       "qwen",
       "codebuddy",
+      "mcode",
+      "hermes",
       "kiro",
       "picli",
       "bee",
@@ -971,6 +1117,11 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
   if (provider === "grok" && access === "workspace") {
     console.warn(
       "[hive] Grok Build 的 agent 模式不认它自己的沙箱：工作区档只把写文件限制在工作目录内，跑命令不受目录限制（和本机用户权限一样）。需要命令也隔离时请改用 codex 或 claude。",
+    );
+  }
+  if ((provider === "mcode" || provider === "hermes") && access === "workspace") {
+    console.warn(
+      `[hive] ${providerLabels[provider]} 可直接编辑工作区，终端命令不受工作目录限制。运行时也可能允许写入临时目录。`,
     );
   }
   if (
@@ -1052,6 +1203,12 @@ export async function run(defaultProvider: "codex" | "echo"): Promise<void> {
 export function claudeKeepAliveMs(value: string | undefined): number {
   const parsed = value === undefined || value.trim() === "" ? NaN : Number(value);
   return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : 10 * 60_000;
+}
+
+/** 同一 Agent 跨子会话默认并发上限 3（可通过 HIVE_MAX_CONCURRENT_SESSIONS 配置，范围 1–16） */
+export function maxConcurrentSessionsFromEnv(value: string | undefined): number {
+  const parsed = value === undefined || value.trim() === "" ? NaN : Number.parseInt(value, 10);
+  return Number.isInteger(parsed) && parsed >= 1 ? Math.min(parsed, 16) : 3;
 }
 
 /**

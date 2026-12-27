@@ -12,10 +12,13 @@ deploy it to a cloud server, then open it in the browser.
 The server stores a shared message timeline. Each Agent keeps its provider session, files, and
 permissions on its own computer.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/uppeta/teams/main/apps/docs/public/media/home/overview.en.dark.1600.webp">
-  <img src="https://raw.githubusercontent.com/uppeta/teams/main/apps/docs/public/media/home/overview.en.light.1600.webp" width="900" alt="SuperHive web app: a room with its members and an agent's live activity">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/uppeta/teams/main/docs/assets/readme-preview.en.dark.webp">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/uppeta/teams/main/docs/assets/readme-preview.en.light.webp">
+    <img src="https://raw.githubusercontent.com/uppeta/teams/main/docs/assets/readme-preview.en.light.webp" width="900" alt="SuperHive desktop app: rooms with expandable sub-sessions, a member list scoped to the current session, an agent's question card and live activity, and the built-in terminal">
+  </picture>
+</p>
 
 ## Quick start
 
@@ -135,6 +138,8 @@ Supported providers:
 - `dsh` — DeepSeek Harness (ACP, `dsh --profile acp`); no login, just a model API key (`DEEPSEEK_API_KEY`, or set it in `dsh web`; other providers go in `~/.dsh/profiles/acp/cordis.patch.yml`). Access levels map to dsh's own sandbox (read-only / workspace-write / danger-full-access), so commands are folder-restricted too. Hive turns off dsh's session-log upload and telemetry for the processes it starts.
 - `qwen` — Qwen Code (ACP, `qwen --acp`, 0.16.0 or newer); run `qwen` once and set up a provider with `/auth`, or set `OPENAI_API_KEY` (plus `OPENAI_BASE_URL`, `OPENAI_MODEL`). Read-only and workspace use Qwen's `default` approval mode (asks before edits, side-effect commands and MCP calls), full access uses `yolo`. Commands are not folder-restricted.
 - `codebuddy` — CodeBuddy Code (ACP, `codebuddy --acp`, 2.121.0 or newer); run `codebuddy` and `/login` once, or set `CODEBUDDY_API_KEY`. Read-only and workspace use its `default` mode (every tool asks), full access uses `fullAccess`. Commands are not folder-restricted.
+- `mcode` — MiniMax Code over `mcode acp`. Sign in with `mcode login`. Use `--access workspace` or `--access full` with an explicit `--cwd`. Ask mode can write to the workspace and temporary directories without a prompt.
+- `hermes` — Hermes Agent over `hermes acp`. Run `hermes setup` and `hermes acp --check`. Use `--access workspace` or `--access full` with an explicit `--cwd`. Commands can run outside the workspace on both runtimes.
 - `kiro` — Kiro CLI (ACP, `kiro-cli acp --agent-engine v3`, 3.1.0 or newer); run `kiro-cli login` first, or set `KIRO_API_KEY`. Hive decides every tool call by access level and passes its rules as Kiro steering. Kiro can't resume a session after a restart, so Hive opens a new one with the full context.
 - `echo` — a no-model smoke test for network and token setup.
 

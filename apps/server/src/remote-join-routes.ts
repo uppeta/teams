@@ -7,6 +7,8 @@ import { execFile } from "node:child_process";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
   createRemoteJoinRequestSchema,
+  isGoogleAgent,
+  supportsReadOnlyAccess,
   serverText,
   type RemoteJoin,
   type RemoteJoinListResponse,
@@ -107,9 +109,37 @@ export function registerRemoteJoinRoutes(
       });
     }
     const runtime = body.runtime ?? base!.provider;
-    const access = body.access ?? base?.access ?? "read-only";
+    // 远程加入的启动记录不保存密钥。不能无提示改用终端的付费来源。
+    if (body.agentId && runtime === "claude" && base?.provider === runtime) {
+      const { resolvedProfileId, profilePendingRestart } = supervisor.get(body.agentId);
+      if (profilePendingRestart || (resolvedProfileId && resolvedProfileId !== "cli"))
+        return reply.code(409).send({
+          ...errorText(serverText("error.runtimeProfiles.localOnly")),
+          code: "RUNTIME_PROFILE_LOCAL_ONLY",
+        });
+    }
+    if (body.agentId && base && isGoogleAgent(base.provider)) {
+      const agent = supervisor.get(body.agentId);
+      if (
+        agent.profilePendingRestart ||
+        (agent.resolvedProfileId ?? "cli") !== "cli" ||
+        agent.hiveTools === "compact"
+      )
+        return reply.code(409).send({
+          ...errorText(serverText("error.runtimeProfiles.googleLocalOnly")),
+          code: "RUNTIME_PROFILE_LOCAL_ONLY",
+        });
+    }
+    // 本机 Agent 的授权只适用于原运行时。换运行时后，未指定权限时按新接入处理。
+    const access = body.access ?? (base?.provider === runtime ? base.access : "read-only");
     const cwd = body.cwd ?? base?.cwd ?? undefined;
     const model = body.model ?? base?.model ?? undefined;
+    if (access === "read-only" && !supportsReadOnlyAccess(runtime)) {
+      return reply.code(400).send({
+        ...errorText(serverText("error.localAgent.readOnlyUnsupported")),
+        code: "LOCAL_AGENT_ACCESS_UNSUPPORTED",
+      });
+    }
     if (access !== "read-only" && !cwd) {
       return reply.code(400).send({
         ...errorText(serverText("error.remoteJoin.cwdRequired")),

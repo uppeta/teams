@@ -736,6 +736,8 @@ describe("AgentCliManager detection", () => {
       "dsh",
       "qwen",
       "codebuddy",
+      "mcode",
+      "hermes",
       "kiro",
       "picli",
     ]);
@@ -1235,6 +1237,27 @@ describe("AgentCliManager Qoder, Kimi Code and dsh", () => {
   });
 });
 
+it("checks Hermes ACP dependencies even when the base CLI runs", async () => {
+  const { bin, script } = sandbox();
+  const local = bin(".local/bin");
+  script(
+    local,
+    "hermes",
+    'if [ "$*" = "acp --check" ]; then echo "missing ACP" >&2; exit 1; fi; echo "Hermes 1.0.0"',
+  );
+  script(local, "mcode", 'echo "0.8.4"');
+  const { clis } = manager({ loginPath: local });
+  const list = await clis.list();
+  expect(list.find((item) => item.tool === "hermes")?.installations[0]).toMatchObject({
+    runnable: false,
+    error: expect.stringContaining("missing ACP"),
+  });
+  expect(list.find((item) => item.tool === "mcode")).toMatchObject({
+    status: "ok",
+    version: "0.8.4",
+  });
+});
+
 describe("AgentCliManager minimum versions", () => {
   it("flags a CLI older than Hive can drive and offers the upgrade even when npm has nothing newer", async () => {
     const { bin, script } = sandbox();
@@ -1337,7 +1360,14 @@ describe("AgentCliManager command PATH for local agents", () => {
       },
     });
     try {
-      const session = (await app.inject({ method: "GET", url: "/api/local/session" })).json() as {
+      const localSecret = (app as unknown as { localSecret: string }).localSecret;
+      const session = (
+        await app.inject({
+          method: "GET",
+          url: "/api/local/session",
+          headers: { "x-hive-owner": localSecret },
+        })
+      ).json() as {
         ownerToken: string;
       };
       const owner = { "x-hive-owner": session.ownerToken };
@@ -1424,7 +1454,14 @@ describe("broken CLIs and API key billing, same in 接入 Agent and Agent 运行
         },
       },
     });
-    const session = (await app.inject({ method: "GET", url: "/api/local/session" })).json() as {
+    const localSecret = (app as unknown as { localSecret: string }).localSecret;
+    const session = (
+      await app.inject({
+        method: "GET",
+        url: "/api/local/session",
+        headers: { "x-hive-owner": localSecret },
+      })
+    ).json() as {
       ownerToken: string;
     };
     const owner = { "x-hive-owner": session.ownerToken };
@@ -2024,7 +2061,14 @@ describe("agent cli routes", () => {
       },
     });
     close = () => app.close();
-    const session = (await app.inject({ method: "GET", url: "/api/local/session" })).json() as {
+    const localSecret = (app as unknown as { localSecret: string }).localSecret;
+    const session = (
+      await app.inject({
+        method: "GET",
+        url: "/api/local/session",
+        headers: { "x-hive-owner": localSecret },
+      })
+    ).json() as {
       ownerToken: string;
     };
     return {
@@ -2220,6 +2264,8 @@ describe("official installers", () => {
       qoder: "https://qoder.com/install",
       qodercn: "https://static.qoder.com.cn/qoder-cli-cn/install.sh",
       kimi: "https://code.kimi.ai/kimi-code/install.sh",
+      mcode: "https://filecdn.minimax.chat/public/install.sh",
+      hermes: "https://hermes-agent.nousresearch.com/install.sh",
       kiro: "https://cli.kiro.dev/install",
     });
     for (const tool of Object.keys(OFFICIAL_INSTALLERS) as Array<
@@ -2585,7 +2631,14 @@ describe("AgentCliManager install", () => {
       },
     });
     try {
-      const session = (await app.inject({ method: "GET", url: "/api/local/session" })).json() as {
+      const localSecret = (app as unknown as { localSecret: string }).localSecret;
+      const session = (
+        await app.inject({
+          method: "GET",
+          url: "/api/local/session",
+          headers: { "x-hive-owner": localSecret },
+        })
+      ).json() as {
         ownerToken: string;
       };
       const owner = { "x-hive-owner": session.ownerToken };
@@ -2653,7 +2706,14 @@ describe("AgentCliManager install", () => {
       },
     });
     try {
-      const session = (await app.inject({ method: "GET", url: "/api/local/session" })).json() as {
+      const localSecret = (app as unknown as { localSecret: string }).localSecret;
+      const session = (
+        await app.inject({
+          method: "GET",
+          url: "/api/local/session",
+          headers: { "x-hive-owner": localSecret },
+        })
+      ).json() as {
         ownerToken: string;
       };
       const owner = { "x-hive-owner": session.ownerToken };

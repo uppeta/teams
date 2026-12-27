@@ -740,6 +740,11 @@ export const serverTexts = {
     zhTw: "跨站請求不能使用本機 Agent",
     en: "Cross-site requests can't use local agents",
   },
+  "error.local.credentialRequired": {
+    zh: "需要本机房主凭证：请通过启动链接打开，或输入房主凭据登录",
+    zhTw: "需要本機房主憑證：請透過啟動連結開啟，或輸入房主憑證登入",
+    en: "Local owner credential required. Open from the local launch link or sign in with owner credentials.",
+  },
   "invocation.approvalWaiting": {
     zh: "等你批准：{summary}",
     zhTw: "等你批准：{summary}",
@@ -1401,6 +1406,7 @@ export const serverTexts = {
 
   /* ---------- 操作名（嵌进错误提示里） ---------- */
   "action.createRoom": { zh: "新建房间", zhTw: "新增房間", en: "create rooms" },
+  "action.createSession": { zh: "新建子会话", zhTw: "新增子對話", en: "create sub-sessions" },
   "action.postToRoom": {
     zh: "到别的房间派活",
     zhTw: "到別的房間派活",
@@ -1580,9 +1586,19 @@ export const serverTexts = {
     en: "You're uploading too often. Try again in a moment.",
   },
   "error.attachment.roomQuota": {
-    zh: "这个房间的附件空间已满，请撤回不需要的附件。",
-    zhTw: "這個房間的附件空間已滿，請撤回不需要的附件。",
-    en: "This room's attachment storage is full. Unsend attachments you no longer need.",
+    zh: "房间附件空间不足，房主可在房间设置里提高上限或清理旧附件。",
+    zhTw: "房間附件空間不足，房主可在房間設定裡提高上限或清理舊附件。",
+    en: "Not enough attachment space. The owner can raise the limit or clear older attachments in room settings.",
+  },
+  "error.attachment.belowUsage": {
+    zh: "上限不能低于当前用量，请先清理旧附件或提高上限。",
+    zhTw: "上限不能低於目前用量，請先清理舊附件或提高上限。",
+    en: "The limit is below current usage. Clear older attachments or raise the limit.",
+  },
+  "error.attachment.previewChanged": {
+    zh: "可清理的附件已变化，请重新预览。",
+    zhTw: "可清理的附件已變化，請重新預覽。",
+    en: "The attachments have changed. Review the updated preview before clearing.",
   },
   "error.attachment.sentElsewhere": {
     zh: "附件已随另一条消息发出，请重新上传。",
@@ -2415,6 +2431,51 @@ export const serverTexts = {
     zhTw: "不能在網頁上切換：{reason}",
     en: "Can't switch here: {reason}",
   },
+  "error.runtimeProfiles.googleLocalOnly": {
+    zh: "带入其他房间需要沿用 CLI 并完整加载 Hive 工具。请在成员设置中确认这两项已生效。",
+    zhTw: "帶入其他房間需要沿用 CLI 並完整載入 Hive 工具。請在成員設定中確認這兩項已生效。",
+    en: "To bring this agent into another room, select CLI authentication and the full Hive tool list in agent settings and wait for both to take effect.",
+  },
+  "error.runtimeProfiles.changed": {
+    zh: "认证配置已更新，请刷新成员设置后重新选择模型。",
+    zhTw: "認證設定已更新，請重新整理成員設定後重新選擇模型。",
+    en: "Authentication changed. Refresh agent settings and select a model again.",
+  },
+  "error.runtimeProfiles.localOnly": {
+    zh: "独立配置仅在本机接入时使用。带进其他房间请改选使用终端配置的 Agent。",
+    zhTw: "獨立設定僅在本機接入時使用。帶進其他房間請改選使用終端機設定的 Agent。",
+    en: "Remote joins require an agent using the terminal configuration.",
+  },
+  "error.runtimeProfiles.inUse": {
+    zh: "这套配置仍是 Hive 默认或已绑定成员，请先更换配置。",
+    zhTw: "這套設定仍是 Hive 預設或已綁定成員，請先更換設定。",
+    en: "Change the Hive default or unpin this profile from agents before deleting it.",
+  },
+  "error.runtimeProfiles.unavailable": {
+    zh: "此运行时不支持独立配置。",
+    zhTw: "此執行時不支援獨立設定。",
+    en: "This runtime does not support per-agent profiles.",
+  },
+  "error.runtimeProfiles.conflict": {
+    zh: "项目或托管设置指定了其他接入方式，无法使用独立配置。请先核对 Claude Code 设置。",
+    zhTw: "專案或託管設定指定了其他接入方式，無法使用獨立設定。請先核對 Claude Code 設定。",
+    en: "Project or managed settings conflict with this profile. Check Claude Code settings first.",
+  },
+  "error.runtimeProfiles.workspaceConflict": {
+    zh: "未更改配置。请先检查这些成员的项目或托管设置：{names}。",
+    zhTw: "未更改設定。請先檢查這些成員的專案或託管設定：{names}。",
+    en: "No changes saved. Check project or managed settings for {names}.",
+  },
+  "error.runtimeProfiles.loginRequired": {
+    zh: "请先在设置 → Agent 运行时 → Claude Code → 接入，登录官方订阅。",
+    zhTw: "請先在設定 → Agent 執行時 → Claude Code → 接入，登入官方訂閱。",
+    en: "Sign in to your subscription in Settings → Agent runtimes → Claude Code → Connection.",
+  },
+  "error.runtimeProfiles.invalid": {
+    zh: "这套配置的地址或密钥无效，请在 Agent 运行时设置中检查。",
+    zhTw: "這套設定的地址或金鑰無效，請在 Agent 執行時設定中檢查。",
+    en: "Check this profile’s URL and key in Agent runtimes.",
+  },
   "error.runtimeProfiles.notFound": {
     zh: "没有这套供应商，可能已经删掉了。",
     zhTw: "沒有這套供應商，可能已經刪掉了。",
@@ -2434,6 +2495,26 @@ export const serverTexts = {
     zh: "没能打开终端，请自己在终端里运行：{command}",
     zhTw: "沒能開啟終端機，請自己在終端機裡執行：{command}",
     en: "Couldn't open a terminal; run this in a terminal yourself: {command}",
+  },
+  "error.runtimeProfiles.loginFailed": {
+    zh: "没能在浏览器中完成登录，请重试或改用「在终端登录」。",
+    zhTw: "沒能在瀏覽器中完成登入，請重試或改用「在終端機登入」。",
+    en: "Couldn't finish browser sign-in. Try again or sign in from a terminal.",
+  },
+  "error.runtimeProfiles.loginTimedOut": {
+    zh: "等待浏览器登录超时，请重新打开登录页，或改用「在终端登录」。",
+    zhTw: "等待瀏覽器登入超時，請重新開啟登入頁，或改用「在終端機登入」。",
+    en: "Timed out waiting for browser sign-in. Reopen the sign-in page or sign in from a terminal.",
+  },
+  "error.runtimeProfiles.loginCliMissing": {
+    zh: "没找到 {command} 命令，请先安装对应 CLI，或改用「在终端登录」。",
+    zhTw: "沒找到 {command} 命令，請先安裝對應 CLI，或改用「在終端機登入」。",
+    en: "Couldn't find the {command} command. Install the CLI first or sign in from a terminal.",
+  },
+  "error.runtimeProfiles.loginNotDetected": {
+    zh: "登录流程已结束，但还没检测到官方订阅登录态，请重试或改用「在终端登录」。",
+    zhTw: "登入流程已結束，但還沒檢測到官方訂閱登入態，請重試或改用「在終端機登入」。",
+    en: "Sign-in finished, but no subscription session was detected. Try again or sign in from a terminal.",
   },
   "runtimeProfiles.note.ccSwitchProxy": {
     zh: "cc-switch 正在用本机代理接管这个运行时，请先在 cc-switch 里关掉代理接管再切换",
@@ -2601,6 +2682,11 @@ export const serverTexts = {
     zhTw: "Agent 的設定在批准後變了，已停下沒有啟動，請重新申請批准。",
     en: "The agent's configuration changed after approval, so it was stopped instead of started. Request approval again.",
   },
+  "error.localAgent.memberChanged": {
+    zh: "无法确认这个成员仍对应原来的本机 Agent，请重新打开成员菜单。",
+    zhTw: "無法確認這個成員仍對應原來的本機 Agent，請重新開啟成員選單。",
+    en: "This member could not be matched to the same local agent. Reopen the member menu.",
+  },
   "error.localAgent.cwdAbsolute": {
     zh: "工作目录需要是绝对路径，例如 /Users/me/project。",
     zhTw: "工作資料夾需要是絕對路徑，例如 /Users/me/project。",
@@ -2665,6 +2751,11 @@ export const serverTexts = {
     zh: "这个 Agent 类型暂不支持在 Uppeta Teams 里切换思考强度。",
     zhTw: "這個 Agent 類型暫不支援在 Uppeta Teams 裡切換思考強度。",
     en: "Uppeta Teams can't change the reasoning effort for this kind of agent yet.",
+  },
+  "error.localAgent.readOnlyUnsupported": {
+    zh: "这个运行时不支持只读限制，请选择工作区或完全访问并指定工作目录。",
+    zhTw: "這個執行時不支援唯讀限制，請選擇工作區或完全存取並指定工作資料夾。",
+    en: "This runtime does not support read-only access. Choose workspace or full access and specify a working directory.",
   },
   "error.localAgent.contextUnsupported": {
     zh: "只有 Claude Code 能在 Uppeta Teams 里设置自动压缩和缓存时长。",
@@ -3182,6 +3273,26 @@ export const serverTexts = {
     zhTw: "#{room} 裡還沒有線上的 {agents}，稍後再試或換一個 Agent。",
     en: "{agents} isn't online in #{room} yet. Try again shortly or pick another agent.",
   },
+  "error.room.excluded": {
+    zh: "房主未允许这个 Agent 加入该房间。",
+    zhTw: "房主未允許這個 Agent 加入該房間。",
+    en: "The owner has excluded this agent from this room.",
+  },
+  "error.room.busyAgent": {
+    zh: "@{name} 在 #{room} 还有任务，请先完成或停止任务。",
+    zhTw: "@{name} 在 #{room} 還有任務，請先完成或停止任務。",
+    en: "Finish or stop @{name}’s tasks in #{room} first.",
+  },
+  "error.room.invalidScope": {
+    zh: "房间或 Agent 不存在，请刷新后重试。",
+    zhTw: "房間或 Agent 不存在，請重新整理後重試。",
+    en: "Room or agent not found. Refresh and try again.",
+  },
+  "error.room.identityScope": {
+    zh: "设置了身份的房间需要在所选范围内。",
+    zhTw: "設定了身分的房間需要在所選範圍內。",
+    en: "Include the room where you set this agent’s identity.",
+  },
   "error.room.archivedJoin": {
     zh: "这个房间已归档，不再接受新成员。",
     zhTw: "這個房間已歸檔，不再接受新成員。",
@@ -3205,6 +3316,66 @@ export const serverTexts = {
     zh: "正在删除这个房间的旧消息，等这一批删完再试。",
     zhTw: "正在刪除這個房間的舊訊息，等這一批刪完再試。",
     en: "Old messages in this room are being deleted. Try again when this batch is done.",
+  },
+  "error.session.missing": {
+    zh: "这个子话题已不存在。",
+    zhTw: "這個子話題已不存在。",
+    en: "This session no longer exists.",
+  },
+  "error.session.targetAmbiguous": {
+    zh: "#{room} 里有多个叫「{session}」的未归档子会话：{candidates}。请改用子会话 ID 重试。",
+    zhTw: "#{room} 裡有多個叫「{session}」的未歸檔子會話：{candidates}。請改用子會話 ID 重試。",
+    en: 'Multiple open sub-sessions in #{room} match "{session}": {candidates}. Retry using the sub-session ID.',
+  },
+  "error.session.targetNotFound": {
+    zh: "#{room} 里找不到未归档的子会话「{session}」。当前可用的子会话：{candidates}（主对话填 main）。",
+    zhTw: "#{room} 裡找不到未歸檔的子會話「{session}」。目前可用的子會話：{candidates}（主對話填 main）。",
+    en: 'No open sub-session named "{session}" in #{room}. Available sub-sessions: {candidates} (use "main" for the main timeline).',
+  },
+  "error.session.targetNoneAvailable": {
+    zh: "#{room} 里还没有未归档的子会话（找不到「{session}」）；主对话填 main，或先用 hive_session_create 新建。",
+    zhTw: "#{room} 裡還沒有未歸檔的子會話（找不到「{session}」）；主對話填 main，或先用 hive_session_create 新增。",
+    en: 'No open sub-sessions exist in #{room} ("{session}" not found). Use "main" for the main timeline, or create one with hive_session_create.',
+  },
+  "error.session.samePost": {
+    zh: "不能用 hive_room_post 发到当前正在执行的同一会话；当前会话内请直接用 hive_message_send 或 hive_invoke。",
+    zhTw: "不能用 hive_room_post 發到目前正在執行的同一對話；目前對話內請直接用 hive_message_send 或 hive_invoke。",
+    en: "Can't use hive_room_post to post to the same session you're currently running in. Use hive_message_send or hive_invoke instead.",
+  },
+  "error.session.remoteUnsupported": {
+    zh: "别的 Hive 上的房间暂不支持指定子会话 session；去掉 session 参数发到对方主对话，或换本机房间。",
+    zhTw: "別的 Hive 上的房間暫不支援指定子會話 session；去掉 session 引數發到對方主對話，或換本機房間。",
+    en: "Posting to a specific sub-session on another Hive isn't supported yet. Omit session to post to their main timeline, or target a local room.",
+  },
+  "error.session.sourceInvalid": {
+    zh: "sourceMessageId 必须是本房间内存在且未撤回的消息 ID。",
+    zhTw: "sourceMessageId 必須是本房間內存在且未撤回的訊息 ID。",
+    en: "sourceMessageId must be an existing, non-recalled message ID in this room.",
+  },
+  "error.session.titleInvalid": {
+    zh: "子会话标题不能为空，且不超过 80 个字符。",
+    zhTw: "子會話標題不能為空，且不超過 80 個字元。",
+    en: "Sub-session title must be 1–80 characters.",
+  },
+  "error.mcp.sessionHeaderRequired": {
+    zh: "当前有多个子会话并发执行，MCP 请求缺少 X-Hive-Session 归属头，已拒绝。",
+    zhTw: "目前有多個子會話併發執行，MCP 請求缺少 X-Hive-Session 歸屬頭，已拒絕。",
+    en: "Multiple sub-sessions are running concurrently; MCP request rejected because X-Hive-Session header is missing.",
+  },
+  "error.session.changed": {
+    zh: "子话题的消息有变化，请查看后再删除。",
+    zhTw: "子話題的訊息有變化，請查看後再刪除。",
+    en: "Messages have changed. Review the session before deleting it.",
+  },
+  "error.session.busy": {
+    zh: "请先处理子话题中未完成的任务、提问或申请。",
+    zhTw: "請先處理子話題中未完成的任務、提問或申請。",
+    en: "Finish pending tasks, questions or approvals in this session first.",
+  },
+  "error.session.linked": {
+    zh: "请先处理关联的定时任务、待办或进行中的白板事项。",
+    zhTw: "請先處理關聯的排程、待辦或進行中的白板事項。",
+    en: "Resolve linked schedules, to-dos or active whiteboard items first.",
   },
   "error.storage.compactSpace": {
     zh: "磁盘空余空间不够整理数据库，先腾出一些空间再试。",
