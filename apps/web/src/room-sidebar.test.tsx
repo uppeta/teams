@@ -65,6 +65,7 @@ function props(patch: Partial<Props> = {}): Props {
     openActivity: vi.fn(),
     openGoto: vi.fn(),
     openProgress: vi.fn(),
+    openCoworkers: vi.fn(),
     openShortcuts: vi.fn(),
     openRoomDialog: vi.fn(),
     openRoomGroupMenu: vi.fn(),
@@ -415,11 +416,18 @@ describe("sidebar 房间列表底部工具栏", () => {
   it("房主：定时任务、进展、连接 IM、连接器并成一行，各自打开对应的弹窗", () => {
     const openSchedules = vi.fn();
     const openProgress = vi.fn();
+    const openCoworkers = vi.fn();
     const setImDialogOpen = vi.fn();
     const setConnectorsOpen = vi.fn();
     render(
       <RoomSidebar
-        {...props({ openSchedules, openProgress, setImDialogOpen, setConnectorsOpen })}
+        {...props({
+          openSchedules,
+          openProgress,
+          openCoworkers,
+          setImDialogOpen,
+          setConnectorsOpen,
+        })}
       />,
     );
     const quick = screen.getByRole("navigation", { name: "快捷操作" });
@@ -433,12 +441,14 @@ describe("sidebar 房间列表底部工具栏", () => {
     expect(tools.map((tool) => tool.getAttribute("aria-label"))).toEqual([
       "定时任务",
       "所有房间的进展",
+      "同事",
       "连接 IM",
       "连接器",
     ]);
     expect(tools.map((tool) => tool.getAttribute("data-entry"))).toEqual([
       "schedules",
       "progress",
+      "coworkers",
       "im",
       "connectors",
     ]);
@@ -447,6 +457,7 @@ describe("sidebar 房间列表底部工具栏", () => {
     expect(tools.map((tool) => tool.querySelector(".sidebar-tool-label")?.textContent)).toEqual([
       "定时任务",
       "进展",
+      "同事",
       "连接 IM",
       "连接器",
     ]);
@@ -456,8 +467,10 @@ describe("sidebar 房间列表底部工具栏", () => {
     fireEvent.click(tools[1]!);
     expect(openProgress).toHaveBeenCalledWith(tools[1]);
     fireEvent.click(tools[2]!);
-    expect(setImDialogOpen).toHaveBeenCalledWith(true);
+    expect(openCoworkers).toHaveBeenCalledWith(tools[2]);
     fireEvent.click(tools[3]!);
+    expect(setImDialogOpen).toHaveBeenCalledWith(true);
+    fireEvent.click(tools[4]!);
     expect(setConnectorsOpen).toHaveBeenCalledWith(true);
   });
 
@@ -470,6 +483,7 @@ describe("sidebar 房间列表底部工具栏", () => {
       "incidents",
       "schedules",
       "progress",
+      "coworkers",
       "im",
       "connectors",
     ]);
@@ -640,6 +654,7 @@ describe("sidebar schedules entry", () => {
       ["incidents", ["2"]],
       ["schedules", ["1"]],
       ["progress", ["1"]],
+      ["coworkers", []],
       ["im", []],
       ["connectors", ["12"]],
     ]);

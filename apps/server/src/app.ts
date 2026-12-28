@@ -244,6 +244,7 @@ import {
 import { mergeShareUrls } from "./share-urls.js";
 import { NearbyService, type NearbyServiceOptions } from "./nearby.js";
 import { registerNearbyRoutes } from "./nearby-routes.js";
+import { registerCoworkerRoutes } from "./coworkers.js";
 import {
   GuestRooms,
   GuestRoomsPostIdentityError,
@@ -11981,6 +11982,16 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       ...(principal.kind === "admin" ? { host: hostDiagnostics() } : {}),
       failures,
     };
+  });
+
+  registerCoworkerRoutes(app, {
+    database,
+    guard: (request, reply) => guard(request, reply),
+    canAccessRoom,
+    isOnline: (participant) => Boolean(onlineAgent(participant.roomId, participant.username)),
+    avatarOf,
+    avatarUrlOf,
+    currentModelOf,
   });
 
   app.get("/api/invocations", async (request, reply) => {

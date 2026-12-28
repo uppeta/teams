@@ -98,6 +98,7 @@ export function RoomSidebar({
   openActivity,
   openGoto,
   openProgress,
+  openCoworkers,
   openOwnerDevices,
   openRoomDialog,
   openRoomGroupMenu,
@@ -163,6 +164,8 @@ export function RoomSidebar({
   openActivity: (view: ActivityView, trigger?: HTMLElement | null) => void;
   /** 打开（开着时关上）「进展」大面板；trigger 是关上后焦点要回去的地方 */
   openProgress: (trigger: HTMLElement) => void;
+  /** 「同事」卡片墙：房主、访客都有入口，访客只看得到同房间的 Agent */
+  openCoworkers: (trigger: HTMLElement) => void;
   /** 用户菜单「在其他设备登录」：只在这台电脑（或已登录的设备）上给房主 */
   openOwnerDevices?: (() => void) | undefined;
   openFeedback?: (() => void) | undefined;
@@ -424,6 +427,17 @@ export function RoomSidebar({
         <TaskEntry counts={taskCounts} onOpen={(trigger) => openActivity("tasks", trigger)} />
         {/* 访客没有并进最后一行的那几个入口：定时任务照旧整行带字，不留一个孤零零的图标 */}
         {!isOwner && <ScheduleEntry counts={scheduleCounts} onOpen={openSchedules} />}
+        {!isOwner && (
+          <Pressable
+            className="sidebar-action"
+            data-entry="coworkers"
+            aria-haspopup="dialog"
+            onClick={(event) => openCoworkers(event.currentTarget)}
+          >
+            <Icon name="users" size={16} />
+            <span>{t("同事")}</span>
+          </Pressable>
+        )}
       </nav>
       {attentionGroup && (
         <AttentionRoomGroup
@@ -515,6 +529,13 @@ export function RoomSidebar({
           {incidentEntry && <IncidentsEntry entry={incidentEntry} />}
           <ScheduleEntry compact counts={scheduleCounts} onOpen={openSchedules} />
           <ProgressEntry counts={progressCounts} onOpen={openProgress} />
+          <SidebarTool
+            entry="coworkers"
+            icon="users"
+            label={t("同事")}
+            detail={t("看每个 Agent 正在忙什么、谁在等人回答")}
+            onClick={openCoworkers}
+          />
           <SidebarTool
             entry="im"
             icon="message"

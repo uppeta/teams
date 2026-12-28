@@ -194,6 +194,8 @@ import { useRoomConnection, type GlobalEvents } from "./use-room-connection";
 import { roomHasUnread, useReadState } from "./read-state";
 import { TimeFormatContext } from "./message-time";
 import { useActivityData } from "./use-activity-data";
+import { useCoworkers } from "./use-coworkers";
+import { CoworkerWallPanel } from "./coworker-wall";
 import {
   announceBringAgent,
   announceSidebarToggle,
@@ -1016,6 +1018,8 @@ export function App({
    * nonce 让每次打开都从头来
    */
   const [progressPanel, setProgressPanel] = useState<{ nonce: number }>();
+  const [coworkersOpen, setCoworkersOpen] = useState(false);
+  const coworkersTriggerRef = useRef<HTMLElement | null>(null);
   const progressTriggerRef = useRef<HTMLElement | null>(null);
   // 产物和聊天附件「用本机应用打开」「在访达中显示」：只给页面开在 Server 那台电脑上的本机房主
   const { enabled: localEnabled, mode: localMode, openAttachment } = local;
@@ -1189,6 +1193,13 @@ export function App({
     attentionRef,
     globalEventsRef,
   });
+  const coworkers = useCoworkers({
+    base,
+    meta,
+    authToken,
+    open: coworkersOpen,
+    changes: activeInvocations,
+  });
   // 确认后再读两份名单期间仍可能收到任务事件。
   const removalState = { participants, invocations: room.invocations, activeInvocations };
   const removalStateRef = useRef(removalState);
@@ -1322,7 +1333,9 @@ export function App({
     setGuestAgentDialogOpen(true);
   }, [currentGuest, bringAgentToDesktop, currentRoomId, currentRoom?.name, guestExpiresAt]);
   useEffect(() => {
-    if (workspaceOpen || artifactsOpen || worktreesOpen) setProgressPanel(undefined);
+    if (!workspaceOpen && !artifactsOpen && !worktreesOpen) return;
+    setProgressPanel(undefined);
+    setCoworkersOpen(false);
   }, [workspaceOpen, artifactsOpen, worktreesOpen]);
 
   useEffect(() => {
@@ -2019,6 +2032,7 @@ export function App({
     setArtifactsOpen(false);
     setWorktreesOpen(false);
     setProgressPanel(undefined);
+    setCoworkersOpen(false);
     setMobilePanel((current) => (current === "members" ? undefined : current));
   }, [remoteShownOrigin]);
   // 对方页面顶栏的「收起左侧栏」：切的是这边的左侧栏；窄窗口里左侧栏是抽屉，打开 / 关上抽屉
@@ -2152,6 +2166,7 @@ export function App({
     setWorkspaceOpen(false);
     setArtifactsOpen(false);
     setWorktreesOpen(false);
+    setCoworkersOpen(false);
     setProgressPanel({ nonce: Date.now() });
     void whiteboardOverview.refresh().catch(() => undefined);
   }
@@ -2159,6 +2174,27 @@ export function App({
   function closeProgress() {
     setProgressPanel(undefined);
     const trigger = progressTriggerRef.current;
+    window.requestAnimationFrame(() => trigger?.focus());
+  }
+
+  /** 打开「同事」卡片墙（开着时再点入口就关上）；和「进展」这些大面板同时只开一个 */
+  function toggleCoworkers(trigger: HTMLElement | null) {
+    if (coworkersOpen) {
+      closeCoworkers();
+      return;
+    }
+    coworkersTriggerRef.current = trigger;
+    closeMobilePanel(false);
+    setWorkspaceOpen(false);
+    setArtifactsOpen(false);
+    setWorktreesOpen(false);
+    setProgressPanel(undefined);
+    setCoworkersOpen(true);
+  }
+
+  function closeCoworkers() {
+    setCoworkersOpen(false);
+    const trigger = coworkersTriggerRef.current;
     window.requestAnimationFrame(() => trigger?.focus());
   }
 
@@ -4205,6 +4241,7 @@ export function App({
             setGotoOpen(true);
           }}
           openProgress={toggleProgress}
+          openCoworkers={toggleCoworkers}
           openRoomDialog={openRoomDialog}
           openRoomGroupMenu={openRoomGroupMenu}
           openFeedback={() => {
@@ -4262,21 +4299,42 @@ export function App({
         <RoomWorkspace
           workspace={workspace}
           progressOverview={
-            progressPanel && (
-              <ProgressOverviewPanel
-                key={progressPanel.nonce}
-                entries={whiteboardOverview.entries}
-                rooms={rooms}
-                currentRoomId={currentRoomId}
-                status={whiteboardOverview.status}
-                onOpen={(entry) => {
-                  closeProgress();
-                  openWhiteboardEntry(entry);
-                }}
-                onRetry={() => void whiteboardOverview.refresh().catch(() => undefined)}
-                onClose={closeProgress}
-              />
-            )
+            <>
+              {progressPanel && (
+                <ProgressOverviewPanel
+                  key={progressPanel.nonce}
+                  entries={whiteboardOverview.entries}
+                  rooms={rooms}
+                  currentRoomId={currentRoomId}
+                  status={whiteboardOverview.status}
+                  onOpen={(entry) => {
+                    closeProgress();
+                    openWhiteboardEntry(entry);
+                  }}
+                  onRetry={() => void whiteboardOverview.refresh().catch(() => undefined)}
+                  onClose={closeProgress}
+                />
+              )}
+              {coworkersOpen && (
+                <CoworkerWallPanel
+                  coworkers={coworkers.coworkers}
+                  status={coworkers.status}
+                  rooms={rooms}
+                  currentRoomId={currentRoomId}
+                  me={{ username, isOwner }}
+                  onOpenMessage={(roomId, messageId, messageSeq) => {
+                    setCoworkersOpen(false);
+                    openRoomMessage(roomId, messageId, messageSeq);
+                  }}
+                  onOpenRoom={(roomId) => {
+                    setCoworkersOpen(false);
+                    if (roomId !== currentRoomId) switchRoom(roomId);
+                  }}
+                  onRetry={() => void coworkers.refresh()}
+                  onClose={closeCoworkers}
+                />
+              )}
+            </>
           }
           roomsCollapsed={roomsCollapsed}
           setRoomsCollapsed={setRoomsCollapsed}
