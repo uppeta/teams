@@ -48,6 +48,7 @@ import {
 import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import Database from "better-sqlite3";
+import type { DoneInvocation } from "./coworkers.js";
 import { userFs } from "./user-fs.js";
 import {
   LIMITS,
@@ -5147,6 +5148,32 @@ export class HiveDatabase {
       )
       .all(limit) as InvocationRow[];
     return rows.map(mapInvocation);
+  }
+
+  /** 没归档的房间里的 Agent 成员，不含已移出、隐藏的（「同事」卡片墙，见 coworkers.ts） */
+  listActiveAgents(): Participant[] {
+    const rows = this.db
+      .prepare(
+        `SELECT participants.* FROM participants
+         JOIN rooms ON rooms.id = participants.room_id
+         WHERE participants.type = 'agent' AND rooms.archived_at IS NULL`,
+      )
+      .all() as ParticipantRow[];
+    return rows.map(mapParticipant).filter((participant) => !participant.hidden);
+  }
+
+  /** 这个时间之后完成的调用，新的在前。子任务回执唤醒的那一轮不算一件工作 */
+  listDoneInvocations(since: string): DoneInvocation[] {
+    return this.db
+      .prepare(
+        `SELECT invocations.id, invocations.room_id AS roomId, invocations.message_id AS messageId,
+                invocations.agent_name AS agentName, invocations.finished_at AS finishedAt
+         FROM invocations LEFT JOIN messages ON messages.id = invocations.message_id
+         WHERE invocations.status = 'completed' AND invocations.finished_at >= ?
+           AND COALESCE(messages.kind, '') != 'receipt'
+         ORDER BY invocations.finished_at DESC`,
+      )
+      .all(since) as DoneInvocation[];
   }
 
   /** 跨房间列出仍需关注的调用：进行中，以及最近 7 天内失败、被拦截或结果未知的 */
