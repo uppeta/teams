@@ -6,10 +6,15 @@ import {
   slackMrkdwn,
   splitMrkdwn,
 } from "./slack-blocks.js";
+import { richElements, richInline } from "./slack-rich-text.js";
 import type { ImRich } from "./types.js";
 
 const base: ImRich = { title: "标题", tone: "reply", summary: "摘要" };
 const textOf = (blocks: Array<Record<string, any>>) => JSON.stringify(blocks);
+const plain = (value: any): string =>
+  Array.isArray(value)
+    ? value.map(plain).join("")
+    : (value.text ?? (value.elements ? plain(value.elements) : ""));
 
 describe("Markdown → Slack mrkdwn", () => {
   it("粗体、斜体、链接、标题、列表、删除线", () => {
@@ -64,23 +69,27 @@ describe("ImRich → Slack blocks", () => {
     const types = new Set(message.blocks.map((block) => block.type));
     expect(
       [...types].every((type) =>
-        ["section", "context", "actions", "divider"].includes(String(type)),
+        ["rich_text", "section", "context", "actions", "divider"].includes(String(type)),
       ),
     ).toBe(true);
     const json = textOf(message.blocks);
     expect(json).toContain("*标题*");
     expect(json).toContain("正文");
-    expect(json).toContain("> 做点事");
+    expect(json).toContain('"type":"rich_text_quote"');
+    expect(json).toContain("做点事");
     expect(json).toContain("*原因*");
   });
 
-  it("发送者那一行：名字加灰字 meta，不画标题", () => {
+  it("发送者那一行：一行小灰字「名字 · 时间」，不显示序号、不画标题", () => {
     const message = renderSlackRich({
       ...base,
       sender: { name: "rd-claude", meta: "build · #12 · 19:53" },
     });
-    expect(textOf(message.blocks)).toContain("*rd-claude*");
-    expect(textOf(message.blocks)).toContain("build · #12 · 19:53");
+    expect(message.blocks[0]).toEqual({
+      type: "context",
+      elements: [{ type: "mrkdwn", text: "rd-claude · build · 19:53" }],
+    });
+    expect(textOf(message.blocks)).not.toContain("#12");
     expect(textOf(message.blocks)).not.toContain("*标题*");
   });
 
@@ -147,22 +156,145 @@ describe("ImRich → Slack blocks", () => {
       mentions: [{ id: "U0OWNER", name: "owner", token: "mia" }],
     });
     const json = textOf(message.blocks);
-    expect(json).toContain("<@U0MEMBER> ");
-    expect(json).toContain("<@U0OWNER> 看下 &lt;!here&gt;");
+    expect((message.blocks.at(-1) as any).elements[0].elements).toEqual([
+      { type: "user", user_id: "U0MEMBER" },
+      { type: "text", text: " " },
+      { type: "user", user_id: "U0OWNER" },
+      { type: "text", text: " 看下 <!here>" },
+    ]);
+    expect(json).not.toContain('"type":"broadcast"');
   });
 
-  it("超长正文切成多段 section（每段不超过 3000 字）；block 总数不超过 50", () => {
-    const long = renderSlackRich({ ...base, body: "字".repeat(7000) });
-    const sections = long.blocks.filter((block) => block.type === "section") as Array<{
-      text?: { text: string };
-    }>;
-    expect(sections.length).toBeGreaterThan(2);
-    expect(sections.every((block) => (block.text?.text.length ?? 0) <= 3000)).toBe(true);
-    const many = renderSlackRich({
+  it("超长正文切成多个 rich_text，一字不丢", () => {
+    const body = "字".repeat(7000);
+    const long = renderSlackRich({ ...base, body });
+    const parts = long.blocks.filter((block) => block.type === "rich_text");
+    expect(parts.length).toBeGreaterThan(2);
+    expect(plain(parts)).toBe(body);
+  });
+
+  it("合并推送条数多到超过 50 个 block：并起来，每条内容和名字都还在", () => {
+    const message = renderSlackRich({
       ...base,
-      sections: Array.from({ length: 40 }, (_value, index) => ({ title: `t${index}`, body: "b" })),
+      tone: "digest",
+      sections: Array.from({ length: 60 }, (_value, index) => ({
+        title: `t${index}`,
+        body: `金额 **${index},000**，请勿付款`,
+        sender:
+          index % 2
+            ? { name: "helper", meta: `#${index}`, time: `时刻${index};` }
+            : { name: "财务", meta: `#${index}`, time: `时刻${index};` },
+      })),
     });
-    expect(many.blocks.length).toBeLessThanOrEqual(50);
+    expect(message.blocks.length).toBeLessThanOrEqual(50);
+    const json = textOf(message.blocks);
+    for (let index = 0; index < 60; index += 1) {
+      expect(json).toContain(`${index},000`);
+      expect(json).toContain(`时刻${index};`);
+    }
+    expect(json).not.toContain("…");
+  });
+
+  it("粗体紧贴中文和全角标点：用 style.bold，不露星号", () => {
+    const message = renderSlackRich({
+      ...base,
+      body: "「要确认」，**等负责人选，确认前请不要汇款**。但**另有一笔未付**的、（**12,000**）",
+    });
+    const elements = (message.blocks.at(-1) as any).elements[0].elements;
+    expect(elements.filter((item: any) => item.style?.bold).map((item: any) => item.text)).toEqual([
+      "等负责人选，确认前请不要汇款",
+      "另有一笔未付",
+      "12,000",
+    ]);
+    expect(textOf([message.blocks.at(-1)!])).not.toContain("*");
+  });
+
+  it("清单、链接、粗体里的链接和行内代码", () => {
+    const [bullets, ordered] = richElements("- 一\n- **二**\n3. 三\n4. 四") as any[];
+    expect(bullets).toMatchObject({ type: "rich_text_list", style: "bullet" });
+    expect(bullets.elements).toHaveLength(2);
+    expect(bullets.elements[1].elements[0]).toMatchObject({ text: "二", style: { bold: true } });
+    expect(ordered).toMatchObject({ style: "ordered", offset: 2 });
+    expect(richInline("见**[报告](https://x.test/a_b_c)**和 https://x.test/p。`a**b`")).toEqual([
+      { type: "text", text: "见" },
+      { type: "link", url: "https://x.test/a_b_c", text: "报告", style: { bold: true } },
+      { type: "text", text: "和 " },
+      { type: "link", url: "https://x.test/p" },
+      { type: "text", text: "。" },
+      { type: "text", text: "a**b", style: { code: true } },
+    ]);
+    expect(textOf(richInline("[点我](javascript:alert(1))") as any)).not.toContain('"link"');
+    expect(richElements("```ts\nconst x = **a** < 1;\n```")).toEqual([
+      {
+        type: "rich_text_preformatted",
+        elements: [{ type: "text", text: "const x = **a** < 1;" }],
+      },
+    ]);
+    expect(richElements("")).toEqual([]);
+  });
+
+  it("合并多则：每则一行小灰字加内文，整行粗体的第一行是大标题；多个房间时灰字里带房间名", () => {
+    const message = renderSlackRich({
+      ...base,
+      tone: "digest",
+      sections: [
+        {
+          title: "a",
+          body: "**🔴 要你决定｜场地费 100 元**\n选一个方案。",
+          sender: { name: "财务", meta: "#8 · 14:16", time: "14:16" },
+        },
+        {
+          title: "b",
+          body: "收到",
+          sender: {
+            name: "助手",
+            meta: "dev · #9 · 14:17",
+            time: "14:17",
+            room: "dev",
+            tags: [{ text: "@你", color: "wathet" }],
+          },
+        },
+      ],
+    });
+    const items = message.blocks.slice(1);
+    expect(items.map((block) => block.type)).toEqual([
+      "divider",
+      "context",
+      "header",
+      "rich_text",
+      "divider",
+      "context",
+      "rich_text",
+    ]);
+    expect(textOf([items[1]!])).toContain('"财务 · 14:16"');
+    expect(items[2]).toMatchObject({ text: { text: "🔴 要你决定｜场地费 100 元" } });
+    expect(textOf([items[5]!])).toContain(":bell: 助手 · dev · 14:17 · @你");
+    expect(textOf(message.blocks)).not.toContain("#9");
+  });
+
+  it("header 的条件：第一行整行粗体；超过 150 字、带链接或提及、只有部分粗体时留在正文", () => {
+    const of = (body: string) =>
+      renderSlackRich({ ...base, body, mentions: [{ id: "U1", name: "o", token: "mia" }] }).blocks;
+    const headers = (body: string) => of(body).filter((block) => block.type === "header");
+    expect(headers("**结论**\n其余")).toHaveLength(1);
+    expect(headers(`**${"长".repeat(150)}**`)).toHaveLength(1);
+    for (const body of [
+      `**${"长".repeat(151)}**`,
+      "**看 [报告](https://x.test)**",
+      "**见 https://x.test**",
+      "**@mia 请看**",
+      "**部分**粗体",
+      "**一** 和 **二**",
+      "正文\n**不是第一行**",
+    ]) {
+      expect(headers(body), body).toHaveLength(0);
+      expect(textOf(of(body))).toContain('"bold":true');
+    }
+    expect(plain(of(`**${"长".repeat(151)}**`).slice(1))).toBe("长".repeat(151));
+  });
+
+  it("通知预览的文字不带 **", () => {
+    expect(renderSlackRich({ ...base, summary: "财务：**结论**" }).text).toBe("财务：结论");
   });
 
   it("网页链接：普通是灰字链接，button 为真时是主按钮（带 url、不带 value）", () => {

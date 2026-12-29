@@ -248,8 +248,8 @@ describe("Slack 接进 Server", () => {
     expect(reply.body).toMatchObject({ channel: "C0ROOM", thread_ts: ts });
     expect(reply.body).not.toHaveProperty("attachments");
     expect(typeof reply.body.text).toBe("string");
-    expect(JSON.stringify(reply.body.blocks)).toContain("*构建通过*");
-    expect(JSON.stringify(reply.body.blocks)).toContain("<https://ci.test/1|报告>");
+    expect(JSON.stringify(reply.body.blocks)).toContain('"text":"构建通过","style":{"bold":true}');
+    expect(JSON.stringify(reply.body.blocks)).toContain('"url":"https://ci.test/1","text":"报告"');
     // 在这个串里再问一句，回复仍在同一个串
     slack.channelMessage({
       user: "U0MEMBER",
