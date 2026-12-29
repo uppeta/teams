@@ -141,9 +141,9 @@
  * 看起来是分开的一颗。头像按内联宽度做容器（cqw 随头像大小缩放；contain: layout 同时让它成为徽章的定位参照），
  * 徽章最小 12px 保证 24px 的头像上还认得出图标，头像小于 20px 就不显示。
  */
-.avatar:has(> .avatar-badge),
-.mention-avatar:has(> .avatar-badge),
-.identity-avatar:has(> .avatar-badge) {
+/* 类名放进 :where()：这只是默认定位，不能盖掉别处给头像定的位置。
+   消息里的提及头像是 absolute（messages.css），被改成 relative 会跑到名字上方。 */
+:where(.avatar, .mention-avatar, .identity-avatar):has(> .avatar-badge) {
   /* 徽章按头像定位（头像是 grid，不设 position 徽章会飘到外层去） */
   position: relative;
   container-type: inline-size;
