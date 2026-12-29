@@ -27,3 +27,7 @@ osudo herdr 'install -m 755 -o root -g root /tmp/ut/uppeta-teams-deploy /tmp/ut/
 ```
 
 runner 設定在 `deploy/github-runner/`（ops：`~/github-runner-teams/`）。
+
+## 重裝 systemd 服務
+
+對外網址不寫在 repo。先在主機建 `/etc/uppeta-teams.env`，內容一行 `HIVE_PUBLIC_ADDRESS=https://<對外網址>`，再安裝 `uppeta-teams.service` 並 `systemctl daemon-reload`。缺這個檔服務不會啟動。

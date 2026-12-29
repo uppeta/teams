@@ -209,9 +209,9 @@ IM 连接让你离开 Hive 网页时仍能给房间发消息、收任务结果�
 
 ## 图示：消息通道不改变执行位置
 
-![IM 流程示意：手机消息进入 Hive 房间，由 Agent 所在电脑处理，任务记录再通过飞书卡片或微信文字推送](/media/codex2/im-flow.svg)
+![IM 流程示意：手机消息进入 Hive 房间，由 Agent 所在电脑处理，任务记录再通过飞书或 Slack 卡片、微信文字推送](/media/codex2/im-flow.svg)
 
-这是原创消息通道示意，不是飞书或微信截图。IM 连接和房主设备登录都不意味着手机拥有 Server 电脑的终端权限；管理电脑还需要相应授权。任务最终在 Agent 所在电脑执行。
+这是原创消息通道示意，不是飞书、Slack 或微信截图。Slack 的接入步骤见 [日常使用](https://github.com/uppeta/teams/blob/main/docs/usage.md#在-slack-里使用)。IM 连接和房主设备登录都不意味着手机拥有 Server 电脑的终端权限；管理电脑还需要相应授权。任务最终在 Agent 所在电脑执行。
 
 ## 网页登录票和附件边界
 
