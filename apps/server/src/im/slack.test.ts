@@ -385,8 +385,8 @@ describe("Slack 渠道", () => {
       expect(body.text).toBe("rd-claude 的回复");
       expect(Array.isArray(body.blocks)).toBe(true);
       expect(body).not.toHaveProperty("attachments");
-      expect(JSON.stringify(body.blocks)).toContain("*完成*");
-      expect(JSON.stringify(body.blocks)).toContain("<https://x.test|文档>");
+      expect(JSON.stringify(body.blocks)).toContain('"text":"完成","style":{"bold":true}');
+      expect(JSON.stringify(body.blocks)).toContain('"url":"https://x.test","text":"文档"');
       await t.sendText("C0ROOM", "纯文字");
       expect(slack.callsOf("chat.postMessage")[1]!.body).not.toHaveProperty("attachments");
       // 令牌只在请求头里

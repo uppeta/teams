@@ -230,6 +230,8 @@ export type ImRichSender = {
   time?: string;
   /** 名字后面的小标签：进度、@你、其它房间 */
   tags?: Array<{ text: string; color: string }>;
+  /** 合并推送里混着几个房间时这一条的房间名（只显示名字和时间的渠道用） */
+  room?: string;
 };
 
 /**

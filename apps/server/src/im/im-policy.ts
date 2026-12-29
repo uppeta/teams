@@ -15,6 +15,9 @@ export type ImMessageContext = {
   reportsBack: boolean;
 };
 
+/** 机器人账号（名字以 -bot 结尾的成员）：脚本自动发的触发消息 */
+const BOT_ACCOUNT = /[-_]bot$/i;
+
 export function decideImDelivery(
   connection: Pick<StoredConnection, "level" | "roomId" | "config">,
   message: ChatMessage,
@@ -24,6 +27,14 @@ export function decideImDelivery(
   // 新邮件提醒由邮箱连接器自己推给房主（开头带房间名），这里再推就重复了
   if (message.kind === "mail") return "skip";
   if (message.senderType === "human" && message.senderId === context.ownerId) return "skip";
+  // 机器人账号的触发消息是发给 Agent 的，人看 Agent 的回复就够了；@ 到房主的照推
+  if (
+    message.senderType === "human" &&
+    !context.mentionsOwner &&
+    BOT_ACCOUNT.test(message.senderName)
+  ) {
+    return "skip";
+  }
   const level =
     connection.level === "all" &&
     message.roomId !== connection.roomId &&

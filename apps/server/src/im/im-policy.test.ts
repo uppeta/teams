@@ -52,6 +52,21 @@ describe.each(levels)("IM 降噪：%s", (level) => {
     expect(decide({ kind: "notice" }, { mentionsOwner: true, ownersTask: true })).toBe("skip");
   });
 
+  it("机器人账号（-bot）的触发消息不推，除非 @ 到房主", () => {
+    const bot = { senderType: "human" as const, senderId: "script", senderName: "ci-bot" };
+    expect(decide(bot, { mentionsAgent: true })).toBe("skip");
+    expect(decide({ ...bot, senderName: "CI_Bot" }, { fromIm: true })).toBe("skip");
+    expect(decide(bot, { mentionsOwner: true })).toBe("now");
+  });
+
+  it("真人消息照旧：只有「全部」档合并推；Agent 回复机器人触发的消息照旧推", () => {
+    const human = { senderType: "human" as const, senderId: "guest", senderName: "robot" };
+    expect(decide(human)).toBe(level === "all" ? "batch" : "skip");
+    expect(decide({ senderName: "helper-bot" }, { parentSenderType: "human" })).toBe(
+      level === "agents" || level === "all" ? "batch" : "skip",
+    );
+  });
+
   it("不回显房主自己发的消息，即使提到自己", () => {
     expect(decide({ senderType: "human", senderId: "owner" }, { mentionsOwner: true })).toBe(
       "skip",

@@ -8679,7 +8679,15 @@ function combineRich(locale: ImLocale, items: ImRich[]): ImRich {
       return {
         title: rooms.length > 1 && item.room ? `${item.room}｜${item.title}` : item.title,
         ...(item.subtitle ? { subtitle: item.subtitle } : {}),
-        ...(item.sender ? { sender: { ...item.sender, meta } } : {}),
+        ...(item.sender
+          ? {
+              sender: {
+                ...item.sender,
+                meta,
+                ...(rooms.length > 1 && item.room ? { room: item.room } : {}),
+              },
+            }
+          : {}),
         ...(follow.length
           ? { menu: follow.map((action) => ({ label: action.label, value: action.value })) }
           : {}),

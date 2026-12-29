@@ -1,12 +1,14 @@
 import { linkMentions } from "./im-mentions.js";
 import { imLocaleOf, imText } from "./im-texts.js";
 import { OPTION_FIELD_PREFIX, OTHER_FIELD } from "./feishu-card.js";
-import type { ImRich } from "./types.js";
+import { richElements, richInline, userToken, type RichTextBlock } from "./slack-rich-text.js";
+import type { ImRich, ImRichSender } from "./types.js";
 
 /**
  * 把与平台无关的 ImRich 画成 Slack 的顶层 text + 顶层 blocks。
  * 永远不用 attachments：Slack 的 attachments（旧式卡片）会把内容在频道里重复显示一遍（和 blocks 并存时尤其明显），
- * 所以这里只出 section / context / actions / divider 这几种 block。
+ * 所以这里只出 header / rich_text / section / context / actions / divider 这几种 block。
+ * 正文一律用 rich_text（见 slack-rich-text.ts）。
  */
 
 export type SlackBlock = Record<string, unknown>;
@@ -19,6 +21,7 @@ const CONTEXT_TEXT = 2900;
 const MAX_ACTIONS = 25;
 const BUTTON_VALUE_MAX = 2000;
 const BUTTON_TEXT_MAX = 75;
+const HEADER_TEXT = 150;
 
 /** 文字里的 & < > 要转义，免得 Agent 写出来的 <!channel>、<@U…> 变成真提及 */
 export function slackEscape(text: string): string {
@@ -212,22 +215,115 @@ export function formOfState(state: unknown): Record<string, unknown> | undefined
 /** Slack 提及：<@用户 ID>，ID 只留字母数字 */
 const slackAt = (id: string) => `<@${id.replace(/[^A-Za-z0-9]/g, "")}>`;
 
+const header = (text: string): SlackBlock => ({
+  type: "header",
+  text: { type: "plain_text", text: text.slice(0, HEADER_TEXT), emoji: true },
+});
+const richBlock = (elements: RichTextBlock["elements"]): RichTextBlock => ({
+  type: "rich_text",
+  elements,
+});
+const boldLine = (text: string) => ({
+  type: "rich_text_section",
+  elements: [{ type: "text", text, style: { bold: true } }],
+});
+
+/** 序号只在网页上有用，Slack 上不显示 */
+const withoutSeq = (text: string) => text.replace(/(^|· )#\d+(?: · |$)/, "$1");
+
+/**
+ * 谁说的：内文上方一行小灰字「名字 · 时间」。
+ * compact（block 超过上限时）改成一行 rich_text，能和正文并进同一个 block
+ */
+function speaker(parts: Array<string | undefined>, icon: string, compact: boolean): SlackBlock {
+  const line = parts.filter(Boolean).join(" · ");
+  if (!compact) return context(`${icon}${slackEscape(line)}`);
+  return richBlock([{ type: "rich_text_section", elements: [{ type: "text", text: line }] }]);
+}
+
+const senderLine = (sender: ImRichSender) => [
+  sender.name,
+  sender.room,
+  sender.time ?? withoutSeq(sender.meta),
+  ...(sender.tags ?? []).map((tag) => tag.text),
+];
+
+/**
+ * 正文第一行整行是粗体时拿出来当大标题。header 只能放纯文字、最多 150 字：
+ * 超长、带链接或提及的照旧留在正文里（不截断）
+ */
+function headline(markdown: string): { title: string; rest: string } | undefined {
+  const [first = "", ...others] = markdown.trim().split("\n");
+  const bold = /^\*\*((?:(?!\*\*).)+)\*\*$/.exec(first.trim());
+  if (!bold) return undefined;
+  let title = "";
+  for (const part of richInline(bold[1]!)) {
+    if (part.type !== "text") return undefined;
+    title += part.text;
+  }
+  if (!title.trim() || title.length > HEADER_TEXT) return undefined;
+  return { title, rest: others.join("\n").trim() };
+}
+
+/** 超过 50 个 block 时：去掉分隔线，相邻的 rich_text、灰字各自并成一个，内容一字不丢 */
+function mergeBlocks(blocks: SlackBlock[]): SlackBlock[] {
+  const out: SlackBlock[] = [];
+  for (const block of blocks) {
+    if (block.type === "divider") continue;
+    const last = out.at(-1);
+    if (block.type === "rich_text" && last?.type === "rich_text") {
+      (last.elements as unknown[]).push(
+        { type: "rich_text_section", elements: [{ type: "text", text: "\n" }] },
+        ...(block.elements as unknown[]),
+      );
+    } else if (
+      block.type === "context" &&
+      last?.type === "context" &&
+      (last.elements as unknown[]).length + (block.elements as unknown[]).length <= 10
+    ) {
+      (last.elements as unknown[]).push(...(block.elements as unknown[]));
+    } else {
+      out.push(Array.isArray(block.elements) ? { ...block, elements: [...block.elements] } : block);
+    }
+  }
+  return out;
+}
+
 export function renderSlackRich(rich: ImRich): SlackMessage {
+  let blocks = layout(rich, false);
+  if (blocks.length > MAX_BLOCKS) blocks = mergeBlocks(layout(rich, true));
+  if (blocks.length > MAX_BLOCKS) {
+    blocks.length = MAX_BLOCKS - 1;
+    blocks.push(context("…"));
+  }
+  // 通知预览显示的是这段文字，里面的 ** 会原样露出来
+  return { text: (rich.summary || rich.title).replace(/\*\*/g, ""), blocks };
+}
+
+function layout(rich: ImRich, compact: boolean): SlackBlock[] {
   const mrkdwn = (markdown: string) =>
     linkMentions(slackMrkdwn(markdown), rich.mentions, (mention) => slackAt(mention.id));
+  const markdownElements = (markdown: string) =>
+    richElements(linkMentions(markdown, rich.mentions, (mention) => userToken(mention.id)));
+  // 太长的正文先在换行处切开，一段一个 rich_text block
+  const richParts = (markdown: string) =>
+    splitMrkdwn(markdown)
+      .map(markdownElements)
+      .filter((elements) => elements.length);
+  // 一条消息的正文：第一行是结论（整行粗体）时用大标题
+  const message = (markdown: string): SlackBlock[] => {
+    // 先认提及再判断：带提及的行放不进 header
+    const head = headline(
+      linkMentions(markdown, rich.mentions, (mention) => userToken(mention.id)),
+    );
+    const title = head ? [compact ? richBlock([boldLine(head.title)]) : header(head.title)] : [];
+    return [...title, ...richParts(head ? head.rest : markdown).map(richBlock)];
+  };
   const blocks: SlackBlock[] = [];
 
   // 第一行：发消息的人 / Agent，或卡片标题
-  const tags = (rich.sender?.tags ?? []).map((tag) => `\`${tag.text}\``).join(" ");
   if (rich.sender) {
-    blocks.push(
-      section(
-        `${TONE_ICON[rich.tone]}*${slackEscape(rich.sender.name)}*${tags ? ` ${tags}` : ""}${
-          rich.tag ? `  \`${slackEscape(rich.tag)}\`` : ""
-        }`,
-      ),
-    );
-    if (rich.sender.meta) blocks.push(context(slackEscape(rich.sender.meta)));
+    blocks.push(speaker(senderLine(rich.sender).concat(rich.tag), TONE_ICON[rich.tone], compact));
   } else {
     blocks.push(
       section(
@@ -236,18 +332,23 @@ export function renderSlackRich(rich: ImRich): SlackMessage {
         }`,
       ),
     );
-    const sub = [rich.room ? `#${rich.room}` : "", rich.subtitle ?? ""].filter(Boolean).join(" · ");
+    const sub = [rich.room ? `#${rich.room}` : "", withoutSeq(rich.subtitle ?? "")]
+      .filter(Boolean)
+      .join(" · ");
     if (sub) blocks.push(context(slackEscape(sub)));
   }
   if (rich.otherRoom) blocks.push(context(`#${slackEscape(rich.otherRoom.name)}`));
   if (rich.moved) blocks.push(context(slackEscape(rich.moved.text)));
 
-  const at = (rich.atUsers ?? []).map((user) => slackAt(user.id)).join(" ");
+  const at = (rich.atUsers ?? []).map((user) => ({
+    type: "user",
+    user_id: user.id.replace(/[^A-Za-z0-9]/g, ""),
+  }));
   const quote = () => {
     if (!rich.quote) return;
     blocks.push(context(`*${slackEscape(rich.quote.label)}*`));
-    for (const part of splitMrkdwn(mrkdwn(rich.quote.text))) {
-      blocks.push(section(part.replace(/^(?!>)/gm, "> ")));
+    for (const elements of richParts(rich.quote.text.replace(/^(?!>)/gm, "> "))) {
+      blocks.push(richBlock(elements));
     }
   };
   const fields = () => {
@@ -266,12 +367,20 @@ export function renderSlackRich(rich: ImRich): SlackMessage {
   fields();
   if (rich.quote?.afterFields) quote();
 
-  const bodyParts = rich.body ? splitMrkdwn(mrkdwn(rich.body)) : [];
-  if (at) {
-    if (bodyParts.length) bodyParts[0] = `${at} ${bodyParts[0]}`;
-    else bodyParts.push(at);
+  const body = rich.body ? message(rich.body) : [];
+  if (at.length) {
+    const mentioned = at.flatMap((user) => [user, { type: "text", text: " " }]);
+    const target = body.find((block) => block.type === "rich_text");
+    const first = (target?.elements as Array<Record<string, unknown>> | undefined)?.[0];
+    if (first?.type === "rich_text_section") {
+      (first.elements as unknown[]).unshift(...mentioned);
+    } else {
+      const lead = { type: "rich_text_section", elements: mentioned };
+      if (target) (target.elements as unknown[]).unshift(lead);
+      else body.push(richBlock([lead]));
+    }
   }
-  for (const part of bodyParts) blocks.push(section(part));
+  blocks.push(...body);
 
   const settled = Boolean(rich.resolved || rich.moved);
   if (rich.options?.length) {
@@ -301,23 +410,19 @@ export function renderSlackRich(rich: ImRich): SlackMessage {
   }
   for (const item of rich.sections ?? []) {
     blocks.push({ type: "divider" });
-    const head = [
-      item.sender ? `*${slackEscape(item.sender.name)}*` : `*${slackEscape(item.title)}*`,
-      item.sender?.meta
-        ? slackEscape(item.sender.meta)
-        : item.subtitle
-          ? slackEscape(item.subtitle)
-          : "",
-    ]
-      .filter(Boolean)
-      .join("  ");
-    const parts = splitMrkdwn(`${head}\n${mrkdwn(item.body)}`);
-    for (const part of parts) blocks.push(section(part));
+    const mentioned = item.sender?.tags?.some((tag) => tag.color === "wathet");
+    blocks.push(
+      speaker(
+        item.sender ? senderLine(item.sender) : [item.title, withoutSeq(item.subtitle ?? "")],
+        mentioned ? TONE_ICON.mention : "",
+        compact,
+      ),
+      ...message(item.body),
+    );
   }
   for (const detail of rich.details ?? []) {
-    for (const part of splitMrkdwn(`*${slackEscape(detail.title)}*\n${mrkdwn(detail.body)}`)) {
-      blocks.push(section(part));
-    }
+    blocks.push(richBlock([boldLine(detail.title)]));
+    for (const elements of richParts(detail.body)) blocks.push(richBlock(elements));
   }
   if (rich.attachments?.length) {
     blocks.push(
@@ -424,10 +529,5 @@ export function renderSlackRich(rich: ImRich): SlackMessage {
     }
   }
   if (rich.footer) blocks.push(context(mrkdwn(rich.footer)));
-
-  if (blocks.length > MAX_BLOCKS) {
-    blocks.length = MAX_BLOCKS - 1;
-    blocks.push(context("…"));
-  }
-  return { text: rich.summary || rich.title, blocks };
+  return blocks;
 }
