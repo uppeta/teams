@@ -2,7 +2,7 @@ import { linkMentions } from "./im-mentions.js";
 import { imLocaleOf, imText } from "./im-texts.js";
 import { OPTION_FIELD_PREFIX, OTHER_FIELD } from "./feishu-card.js";
 import { richElements, richInline, userToken, type RichTextBlock } from "./slack-rich-text.js";
-import type { ImRich, ImRichSender } from "./types.js";
+import type { ImRich, ImRichMenuItem, ImRichSender } from "./types.js";
 
 /**
  * 把与平台无关的 ImRich 画成 Slack 的顶层 text + 顶层 blocks。
@@ -21,6 +21,9 @@ const CONTEXT_TEXT = 2900;
 const MAX_ACTIONS = 25;
 const BUTTON_VALUE_MAX = 2000;
 const BUTTON_TEXT_MAX = 75;
+/** 「⋯」（overflow）最多 5 项，再多改用下拉框；两者每项的 value 都不能超过 150 */
+const OVERFLOW_MAX = 5;
+const OPTION_VALUE_MAX = 150;
 const HEADER_TEXT = 150;
 
 /** 文字里的 & < > 要转义，免得 Agent 写出来的 <!channel>、<@U…> 变成真提及 */
@@ -167,6 +170,26 @@ function button(
     ...(url ? { url } : {}),
     ...(style ? { style } : {}),
   };
+}
+
+/**
+ * 次要操作收成一个元素，不和主按钮抢眼（手机上每个按钮占一整行）。
+ * 选中一项等于点了那个按钮：value 同样是 JSON，回传在 selected_option.value
+ */
+function menuOf(items: ImRichMenuItem[], index: number, placeholder: string): SlackBlock {
+  const options = items.map((item) => ({
+    text: { type: "plain_text", text: item.label.slice(0, BUTTON_TEXT_MAX) || "·", emoji: true },
+    value: JSON.stringify(item.value),
+  }));
+  const action_id = `hive_${index}`;
+  return options.length <= OVERFLOW_MAX
+    ? { type: "overflow", action_id, options }
+    : {
+        type: "static_select",
+        action_id,
+        placeholder: { type: "plain_text", text: placeholder },
+        options: options.slice(0, 100),
+      };
 }
 
 /** 按钮的 action_id 是 hive_<序号>，点击时用 value 里的 JSON 还原成 ImAction.value */
@@ -444,7 +467,7 @@ function layout(rich: ImRich, compact: boolean): SlackBlock[] {
   } else if (settled) {
     // 已经重新发到下面：这张只留文字，按钮在下面那张上
   } else {
-    // 可点的按钮：主操作在前，「…」里的次要操作和下拉里的其余选项接在后面，一共不超过 25 个
+    // 可点的按钮：主操作在前，下拉里的其余选项接在后面，次要操作收进末尾的「⋯」，一共不超过 25 个
     const elements: SlackBlock[] = [];
     let index = 0;
     const add = (
@@ -498,16 +521,28 @@ function layout(rich: ImRich, compact: boolean): SlackBlock[] {
         add(submit, { do: "answer_form" }, "primary");
       }
     }
+    // 「回复它」本来就会先切到那个房间：同一张卡片上的「切到 #房间」收进「⋯」
+    const follows = rich.actions?.some((action) => action.value.do === "follow");
+    const tucked = (action: { value: Record<string, string> }) =>
+      Boolean(follows) && action.value.do === "goto";
     for (const action of rich.actions ?? []) {
+      if (tucked(action)) continue;
       add(
         action.label,
         action.value,
         action.style === "primary" ? "primary" : action.style === "danger" ? "danger" : undefined,
       );
     }
-    for (const item of rich.menu ?? []) add(item.label, item.value);
-    for (const item of rich.more?.actions ?? []) add(item.label, item.value);
     if (rich.link?.button) add(rich.link.label, undefined, "primary", rich.link.url);
+    for (const item of rich.more?.actions ?? []) add(item.label, item.value);
+    const menu = [...(rich.actions ?? []).filter(tucked), ...(rich.menu ?? [])];
+    const fits = menu.filter((item) => JSON.stringify(item.value).length <= OPTION_VALUE_MAX);
+    // 放不进「⋯」的（value 太长）照旧是按钮
+    for (const item of menu) if (!fits.includes(item)) add(item.label, item.value);
+    if (fits.length) {
+      if (elements.length >= MAX_ACTIONS) elements.pop();
+      elements.push(menuOf(fits, index, imText(imLocaleOf(rich.locale), "im.botMenu.more")));
+    }
     for (let from = 0; from < elements.length; from += 5) {
       blocks.push({ type: "actions", elements: elements.slice(from, from + 5) });
     }

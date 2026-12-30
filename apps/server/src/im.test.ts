@@ -2816,7 +2816,9 @@ describe("IM 推送档位", () => {
     // 「继续问它」是按钮，换对象、换房间、菜单收进「…」；底部写的是接着直接打字会发给谁（不是这张卡片是谁发的）
     expect(card.rich).toMatchObject({
       footer: "直接打字会发给 rd-codex",
-      actions: [{ label: "继续问它", value: { do: "follow", agent: "helper" } }],
+      actions: [
+        { label: expect.stringMatching(/^回复 /), value: { do: "follow", agent: "helper" } },
+      ],
       menu: [
         { label: "切换对象", value: { do: "to" } },
         { label: "切换房间", value: { do: "room" } },
@@ -2846,7 +2848,7 @@ describe("IM 推送档位", () => {
         footer: "直接打字就是接着问它",
         actions: [],
         menu: [
-          { label: "继续问它", value: { do: "follow", agent: "helper" } },
+          { label: expect.stringMatching(/^回复 /), value: { do: "follow", agent: "helper" } },
           { label: "切换对象", value: { do: "to" } },
           { label: "切换房间", value: { do: "room" } },
           { label: "菜单", value: { do: "menu" } },
@@ -3578,7 +3580,10 @@ describe("IM 推送档位", () => {
       await reply(trigger, `${text}：好了`, `footer-proj-reply-${seq}`);
       return until(() => fake.sent.find((item) => item.text.includes(`${text}：好了`)));
     };
-    const follow = { label: "继续问它", value: { do: "follow", agent: "helper" } };
+    const follow = {
+      label: expect.stringMatching(/^回复 /),
+      value: { do: "follow", agent: "helper" },
+    };
 
     // 没选对话对象、也没主 Agent：直接打字只是发进房间
     expect((await helperCard("看日志")).rich!.footer).toBe("直接打字会发到 general，没选对话对象");

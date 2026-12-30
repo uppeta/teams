@@ -4685,7 +4685,7 @@ export class ImHub {
     return {
       actions: [
         {
-          label: this.t(connection, "im.button.follow"),
+          label: this.t(connection, "im.button.follow", { name: agent }),
           value: { do: "follow", agent },
           style: "primary",
         },
