@@ -495,6 +495,28 @@ describe("Slack 渠道", () => {
       });
     });
 
+    it("选「⋯」里的一项：等于点了那个按钮", async () => {
+      await connect();
+      slack.send({
+        type: "interactive",
+        payload: {
+          type: "block_actions",
+          user: { id: "U0OWNER", team_id: FAKE_TEAM },
+          channel: { id: "D0OWNER" },
+          message: { ts: "1700000000.000300" },
+          actions: [
+            {
+              type: "overflow",
+              action_id: "hive_1",
+              selected_option: { value: JSON.stringify({ do: "room" }) },
+            },
+          ],
+        },
+      });
+      await until(() => actions.length > 0);
+      expect(actions[0]).toMatchObject({ value: { do: "room" } });
+    });
+
     it("访客点按钮也被忽略", async () => {
       await connect();
       slack.send({

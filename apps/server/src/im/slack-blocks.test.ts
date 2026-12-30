@@ -93,7 +93,7 @@ describe("ImRich → Slack blocks", () => {
     expect(textOf(message.blocks)).not.toContain("*标题*");
   });
 
-  it("按钮：value 是 JSON，点击时能原样还原；样式对应；最多 25 个，每 5 个一行", () => {
+  it("按钮：value 是 JSON，点击时能原样还原；样式对应；每 5 个一行；次要操作超过 5 项收成一个下拉框", () => {
     const message = renderSlackRich({
       ...base,
       actions: [
@@ -108,14 +108,54 @@ describe("ImRich → Slack blocks", () => {
     const actions = message.blocks.filter((block) => block.type === "actions") as Array<{
       elements: Array<Record<string, any>>;
     }>;
-    expect(actions.length).toBe(5);
-    expect(actions.flatMap((block) => block.elements)).toHaveLength(25);
-    const [allow, deny] = actions[0]!.elements;
+    expect(actions.length).toBe(1);
+    expect(actions[0]!.elements).toHaveLength(3);
+    const [allow, deny, more] = actions[0]!.elements;
+    expect(more).toMatchObject({ type: "static_select", action_id: "hive_2" });
+    expect(more!.options).toHaveLength(30);
     expect(allow).toMatchObject({ type: "button", style: "primary", action_id: "hive_0" });
     expect(deny).toMatchObject({ style: "danger" });
     expect(actionValueOf(allow!.value)).toEqual({ do: "allow", id: "1" });
     expect(actionValueOf("{坏")).toBeUndefined();
     expect(actionValueOf(JSON.stringify([1]))).toBeUndefined();
+  });
+
+  it("回复卡片：只有「回复它」是按钮，切房间和其他次要操作收进「⋯」", () => {
+    const message = renderSlackRich({
+      ...base,
+      actions: [
+        { label: "回覆 EDM", value: { do: "follow", agent: "EDM" }, style: "primary" },
+        { label: "切到 #行銷 房間", value: { do: "goto", room: "marketing" } },
+      ],
+      menu: [
+        { label: "改找別的 AI", value: { do: "to" } },
+        { label: "超長", value: { do: "x", blob: "a".repeat(200) } },
+      ],
+    });
+    const [row] = message.blocks.filter((block) => block.type === "actions") as Array<{
+      elements: Array<Record<string, any>>;
+    }>;
+    expect(row!.elements.map((element) => element.text?.text ?? element.type)).toEqual([
+      "回覆 EDM",
+      "超長",
+      "overflow",
+    ]);
+    const options = row!.elements[2]!.options as Array<{ value: string }>;
+    expect(options.map((option) => actionValueOf(option.value))).toEqual([
+      { do: "goto", room: "marketing" },
+      { do: "to" },
+    ]);
+  });
+
+  it("没有「回复它」时，切到别的房间仍是按钮", () => {
+    const message = renderSlackRich({
+      ...base,
+      actions: [{ label: "切到 #行銷 房間", value: { do: "goto", room: "marketing" } }],
+    });
+    expect(message.blocks.at(-1)).toMatchObject({
+      type: "actions",
+      elements: [{ type: "button", text: { text: "切到 #行銷 房間" } }],
+    });
   });
 
   it("太长的 value 的按钮跳过，不让整条消息被 Slack 拒绝", () => {

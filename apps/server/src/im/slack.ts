@@ -500,8 +500,10 @@ class SlackTransport implements ImTransport {
     const user = (payload.user as { id?: string; team_id?: string } | undefined) ?? {};
     const channel = (payload.channel as { id?: string } | undefined)?.id;
     const message = payload.message as { ts?: string } | undefined;
-    const action = (payload.actions as Array<{ value?: string }> | undefined)?.[0];
-    const value = actionValueOf(action?.value);
+    const action = (
+      payload.actions as Array<{ value?: string; selected_option?: { value?: string } }> | undefined
+    )?.[0];
+    const value = actionValueOf(action?.value ?? action?.selected_option?.value);
     if (!user.id || !channel || !message?.ts || !value) return;
     if (!(await this.isMember(user.id, user.team_id))) return;
     const form = value.do === "answer_form" ? formOfState(payload.state) : undefined;
