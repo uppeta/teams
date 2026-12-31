@@ -209,7 +209,7 @@ Messages sent to the bot in a private chat, messages that @ the bot in a group, 
 
 ## Diagram: the message channel doesn't change where work runs
 
-![IM flow diagram: a phone message enters the Hive room, the computer hosting the agent processes it, and the task record is pushed back as a Feishu card or WeChat text](/media/codex2/im-flow.svg)
+![IM flow diagram: a phone message enters the Hive room, the computer hosting the agent processes it, and the task record is pushed back as a Feishu or Slack card, or WeChat text](/media/codex2/im-flow.svg)
 
 This is an original diagram of the message channel, not a Feishu or WeChat screenshot. Neither the IM connection nor an owner device login gives your phone terminal access to the Server computer; managing that computer needs its own authorization. Tasks always run on the computer hosting the agent.
 

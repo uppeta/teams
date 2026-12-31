@@ -17,7 +17,7 @@
 ## 架构
 
 ```text
-浏览器 Web UI / 飞书 / 微信 ── WebSocket / REST ── Hive Server
+浏览器 Web UI / 飞书 / 微信 / Slack ── WebSocket / REST ── Hive Server
                                                     │
                                                     ├─ SQLite 公共消息时间线、调用记录、白板、定时任务
                                                     ├─ @mention / 主 Agent 路由和房间注册表
